@@ -17,7 +17,7 @@ export function mountImport(
     image: get("#image", HTMLSelectElement),
     audio: get("#audio", HTMLSelectElement),
   };
-  get("#import", HTMLButtonElement).onclick = () => dialog.showModal();
+
   get("#close", HTMLButtonElement).onclick = () => dialog.close();
   media.onchange = () => {
     const files = new Map<string, File>();

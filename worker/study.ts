@@ -43,7 +43,7 @@ async function queue(db: D1Database) {
   const first = ranked[0]?.row;
   if (!first) return stats;
   const notes = await db.batch(ranked.slice(0,3).map(({row}) =>
-    db.prepare("SELECT sentence ja,target,definition,coalesce(audio_key,'') audio,coalesce(image_key,'') image FROM cards WHERE id=?").bind(row.card_id)
+    db.prepare("SELECT sentence ja,target,definition,coalesce(audio_key,'') audio,coalesce(image_key,'') image,detail FROM cards LEFT JOIN lookup_details USING(id) WHERE id=?").bind(row.card_id)
   ));
   const [note, ...upcoming] = notes.flatMap(result => result.results);
   const grades: Grade[] = [1,2,3,4];
@@ -59,18 +59,23 @@ export async function today(db: D1Database) {
 
 export async function stats(db: D1Database) {
   const start = Math.floor((Date.now()+18000000)/86400000)*86400000-18000000-6*86400000;
-  const {results} = await db.prepare(`SELECT CAST((reviewed_ms-?)/86400000 AS INTEGER) AS day,count(*) AS total,sum(rating=1) AS again
-    FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL GROUP BY day`)
-    .bind(start,start).all<{day:number;total:number;again:number}>();
+  const {results} = await db.prepare(`SELECT CAST((reviewed_ms-?)/86400000 AS INTEGER) AS day,count(*) AS total,sum(rating=1) AS again,
+    sum(CASE WHEN duration>0 THEN min(duration,60000) ELSE 0 END) AS elapsed,
+    count(CASE WHEN duration>0 THEN 1 END) AS timed
+    FROM (SELECT reviewed_ms,rating,CAST(coalesce(event_json->>'$.elapsedMs',event_json->>'$.time') AS INTEGER) AS duration
+    FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL) GROUP BY day`)
+    .bind(start,start).all<{day:number;total:number;again:number;elapsed:number;timed:number}>();
   return Response.json(Array.from({length:7}, (_,i) => {
     const row = results.find(day => day.day === i);
     const day = new Date(start+i*86400000+32400000).toISOString().slice(5,10);
-    return {day,total:row?.total ?? 0,again:row?.again ?? 0};
+    return {day,total:row?.total ?? 0,again:row?.again ?? 0,elapsed:row?.elapsed ?? 0,timed:row?.timed ?? 0};
   }));
 }
 
 export async function rate(db: D1Database, request: Request) {
-  const { id, revision, rating } = await request.json<{ id:string; revision:number; rating:Grade }>();
+  const { id, revision, rating, elapsedMs } = await request.json<{ id:string; revision:number; rating:Grade; elapsedMs?:number }>();
+  if (elapsedMs !== undefined && (!Number.isInteger(elapsedMs) || elapsedMs < 0 || elapsedMs > 60000))
+    return new Response(null,{status:400});
   if (![1,2,3,4].includes(rating) || !Number.isInteger(revision)) return new Response(null,{status:400});
   const now = new Date();
   const row = await db.prepare("SELECT * FROM schedules WHERE card_id=? AND revision=? AND suspended=0 AND due_ms<=?")
@@ -82,7 +87,7 @@ export async function rate(db: D1Database, request: Request) {
   const eventId = crypto.randomUUID();
   const [event, changed] = await db.batch([
     db.prepare("INSERT INTO reviews(event_id,card_id,skill,reviewed_ms,rating,event_json) SELECT ?,card_id,skill,?,?,? FROM schedules WHERE card_id=? AND skill=? AND revision=? AND suspended=0")
-      .bind(eventId,+now,rating,JSON.stringify({before,after:card,log,revision}),id,row.skill,revision),
+      .bind(eventId,+now,rating,JSON.stringify({before,after:card,log,revision,elapsedMs}),id,row.skill,revision),
     db.prepare("UPDATE schedules SET due_ms=?,state_json=?,revision=revision+1 WHERE card_id=? AND skill=? AND revision=? AND suspended=0")
       .bind(+card.due,JSON.stringify(card),id,row.skill,revision),
   ]);

@@ -44,6 +44,8 @@ export function plain(value: string) {
 function japanese(value: string) {
   return plain(value)
     .replace(/\[[^\]\n]*;[^\]\n]*\]/g, "")
+    .replace(/([一-龯々])\[[ぁ-ゖァ-ヺー]+\]/g, "$1")
+    .replace(/[{}]/g, "")
     .replace(/[ \t　]+/g, "");
 }
 

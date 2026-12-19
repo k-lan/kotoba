@@ -34,7 +34,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     if (path === "/api/rate") return rate(DB,request);
     if (path === "/api/media") return media(DB,MEDIA,url.searchParams.get("name") ?? "");
     if (path === "/api/words") {
-      const { results } = await DB.prepare("SELECT term word,reading,source_status status FROM vocabulary ORDER BY term").all();
+      const { results } = await DB.prepare("SELECT term word,reading,source_status status,detail FROM vocabulary LEFT JOIN lookup_details USING(id) ORDER BY term").all();
       return Response.json(results);
     }
   }

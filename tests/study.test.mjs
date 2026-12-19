@@ -151,3 +151,23 @@ test("project staged rows without overwriting subsequent study", async () => {
   assert.equal(db.prepare("SELECT term FROM vocabulary").get().term, "朝");
   db.close();
 });
+
+test("time only active review segments, discard idle gaps and cap long cards", async () => {
+  const {reviewTimer} = await import("../src/features/flashcards/timer.ts");
+  let time = 0;
+  const timer = reviewTimer(() => time);
+  timer.reset(true);
+  time += 2400;
+  timer.update(false);
+  time += 15000;
+  timer.update(true);
+  time += 3600000;
+  timer.update(true);
+  time += 1100;
+  assert.equal(timer.finish(),3500);
+  timer.reset(true);
+  time += 40000;
+  timer.update(true);
+  time += 35000;
+  assert.equal(timer.finish(),60000);
+});

@@ -3,6 +3,9 @@ import ts from "typescript";
 
 export function createChecker() {
   const dependencies = new Map([
+    ["vite.config.mjs", ["@tailwindcss/vite"]],
+    ["src/features/controls/menu.tsx", ["react", "react-dom/client", "@phosphor-icons/react"]],
+    ["src/features/controls/primitives.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
     ["worker/index.ts", ["./auth.ts", "./study.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],
     ["worker/study.ts", ["ts-fsrs"]],
@@ -22,7 +25,7 @@ export function createChecker() {
         fail("No comments");
       return;
     }
-    if (file.startsWith("src/") && !file.endsWith(".ts")) fail("TypeScript only");
+    if (file.startsWith("src/") && !file.endsWith(".ts") && !file.endsWith(".tsx")) fail("TypeScript only");
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const seen = new Set();
     function inspect(node) {

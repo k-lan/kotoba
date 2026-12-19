@@ -21,14 +21,14 @@ export function tapZones(article: HTMLElement, tap: (zone: "left" | "middle" | "
   };
 }
 
-export function enableShake(button: HTMLButtonElement, undo: () => void) {
+export function enableShake(undo: () => void) {
   if (typeof DeviceMotionEvent === "undefined" || !navigator.maxTouchPoints) return;
-  button.hidden = false;
+
   let previous = 0;
   let last = -Infinity;
   function motion(event: DeviceMotionEvent) {
     const data = event.accelerationIncludingGravity;
-    if (!data || document.hidden || document.querySelector("dialog[open]")) return;
+    if (!data || document.hidden || document.querySelector('dialog[open],[role="dialog"],[role="menu"]')) return;
     const {x,y,z} = data;
     if (x === null || y === null || z === null) return;
     const magnitude = Math.hypot(x,y,z);
@@ -43,21 +43,17 @@ export function enableShake(button: HTMLButtonElement, undo: () => void) {
       undo();
     }
   }
-  button.onclick = async () => {
-    const enable = button.getAttribute("aria-pressed") !== "true";
+  return async (enable: boolean) => {
     if (enable) {
       try {
         if ("requestPermission" in DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function"
           && await DeviceMotionEvent.requestPermission() !== "granted") throw new Error();
       } catch {
-        button.textContent = "Motion unavailable";
-        button.disabled = true;
-        return;
+        return false;
       }
       last = -Infinity;
       window.addEventListener("devicemotion", motion);
     } else window.removeEventListener("devicemotion", motion);
-    button.setAttribute("aria-pressed", String(enable));
-    button.textContent = enable ? "Shake to undo · On" : "Shake to undo";
+    return true;
   };
 }

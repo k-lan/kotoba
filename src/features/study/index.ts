@@ -19,14 +19,14 @@ export async function today() {
     cache.set(item.id, pending);
     void pending.catch(() => cache.delete(item.id));
   }
-  const choices: { name: string; wait: string; submit: () => ReturnType<typeof grade> }[] = [];
+  const choices: { name: string; wait: string; submit: (elapsedMs:number) => ReturnType<typeof grade> }[] = [];
   if (first) {
     const choice = (rating: Grade, name: string) => {
       const { card } = schedulerFor(first).next(first.schedule, now, rating);
       return {
         name,
         wait: interval(+card.due - +now),
-        submit: () => grade(first, rating),
+        submit: (elapsedMs:number) => grade(first, rating, elapsedMs),
       };
     };
     choices.push(choice(1, "Again"), choice(2, "Hard"), choice(3, "Good"), choice(4, "Easy"));

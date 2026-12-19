@@ -1,5 +1,6 @@
 export type Card = {
   ja: string;
+  detail?: string;
   target: string;
   definition: string;
   image: string;

@@ -88,7 +88,7 @@ test("the signed-out page has no product identity", () => {
 
 test("look ahead two cards and undo only the latest unchanged rating once", async () => {
   const db = database();
-  for (const name of ["0001_study","0003_fsrs"])
+  for (const name of ["0001_study","0003_fsrs","0005_lookup"])
     db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
   db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
   const before = createEmptyCard(new Date(1000));
@@ -99,7 +99,7 @@ test("look ahead two cards and undo only the latest unchanged rating once", asyn
   const view = async () => (await today(db)).json();
   const first = await view();
   assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c"]);
-  const submit = (id,revision=0) => rate(db,post({id,revision,rating:3}));
+  const submit = (id,revision=0) => rate(db,post({id,revision,rating:3,elapsedMs:3500}));
   const a = await (await submit("a")).json();
   const b = await (await submit("b")).json();
   assert.equal((await undo(db,post(a))).status,409);
@@ -114,6 +114,8 @@ test("look ahead two cards and undo only the latest unchanged rating once", asyn
   assert.equal(week.length,7);
   assert.equal(week.at(-1).total,1);
   assert.equal(week.at(-1).again,0);
+  assert.equal(week.at(-1).timed,1);
+  assert.equal(week.at(-1).elapsed,3500);
   assert.equal(restored.due,3);
   const row = db.sql.prepare("SELECT * FROM schedules WHERE card_id='b'").get();
   assert.equal(row.due_ms,1000);

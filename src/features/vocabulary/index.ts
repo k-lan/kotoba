@@ -1,7 +1,7 @@
 import { load, save } from "./data.ts";
 import { parse, mapWords } from "./parse.ts";
 
-type Word = {word:string;reading:string;status:string};
+type Word = {word:string;reading:string;status:string;detail?:string};
 let cached: Promise<Word[]> | undefined;
 
 function normalize(value: string) {
@@ -15,7 +15,7 @@ async function vocabulary(): Promise<Word[]> {
   return response.json();
 }
 
-export async function open(get: <T extends HTMLElement>(selector: string, type: new () => T) => T) {
+export async function open(get: <T extends HTMLElement>(selector: string, type: new () => T) => T, lookup:(detail:readonly string[]) => void) {
   const dialog = get("#words", HTMLDialogElement);
   const file = get("#json", HTMLInputElement);
   const form = get("#words form", HTMLFormElement);
@@ -64,7 +64,17 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
       words.length.toLocaleString() + " entries" + (hits.length > 50 ? " · first 50 shown" : "");
     results.replaceChildren(...hits.slice(0, 50).map((w) => {
       const li = document.createElement("li");
-      li.textContent = [w.word, w.reading, w.status].filter(Boolean).join(" · ");
+      const button = document.createElement("button");
+      button.className = "flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/5";
+      const reading = document.createElement("span");
+      reading.className = "text-sm text-neutral-400";
+      reading.textContent = w.reading === w.word ? "" : w.reading;
+      const state = document.createElement("small");
+      state.className = "ml-auto text-xs text-neutral-400";
+      state.textContent = w.status;
+      button.append(w.word,reading,state);
+      button.onclick = () => lookup(w.detail ? JSON.parse(w.detail) : [w.word,w.reading]);
+      li.append(button);
       return li;
     }));
   }

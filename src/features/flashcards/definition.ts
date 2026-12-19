@@ -3,7 +3,7 @@ export function renderDefinition(container: HTMLElement, text: string) {
   const clean = text.replace(/[{}]/g, "").replace(/\[;[^\]]*\]/g, "")
     .replace(/(?<=[ぁ-んァ-ヶ一-龯]) +(?=[ぁ-んァ-ヶ一-龯])/g, "");
   let start = 0;
-  for (const match of clean.matchAll(/([一-龯々]+)\[([^;\]]+);[^\]]*\]/g)) {
+  for (const match of clean.matchAll(/([一-龯々]+)\[([^;\]]+)(?:;[^\]]*)?\]/g)) {
     container.append(clean.slice(start, match.index));
     const ruby = document.createElement("ruby");
     const rt = document.createElement("rt");

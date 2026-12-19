@@ -15,6 +15,7 @@ interface Study extends DBSchema {
       reviewed: number | null;
       undoneReview?: number;
       rating: Grade;
+      elapsedMs?: number;
       before: Item["schedule"];
       after: Item["schedule"];
     };
@@ -110,7 +111,7 @@ export async function snapshot(now: Date) {
   return { items, reviewed };
 }
 
-export async function grade(item: Item, rating: Grade) {
+export async function grade(item: Item, rating: Grade, elapsedMs:number) {
   const tx = (await db).transaction(["cards", "reviews"], "readwrite");
   const cards = tx.objectStore("cards");
   const saved = await cards.get(item.id);
@@ -125,7 +126,7 @@ export async function grade(item: Item, rating: Grade) {
       id,
       skill: saved.note.audio ? "listening" : "reading",
       cardId: saved.id,
-      reviewed: +now, rating, before: saved.schedule, after: card,
+      reviewed: +now, rating, elapsedMs, before: saved.schedule, after: card,
     }),
     tx.done,
   ]);

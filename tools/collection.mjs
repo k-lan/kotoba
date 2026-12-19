@@ -51,6 +51,9 @@ const result = await inspect(sourcePath("anki"), db => {
     };
   });
   if (cards.length !== 5199 || events.length !== 81829) throw new Error("Expected the December baseline");
+  writeFileSync("private/notes.json", JSON.stringify(Object.fromEntries(
+    rows.map(row => ["anki:" + row.id, row.flds.split("\x1f")]),
+  )));
   writeFileSync("private/collection.json", JSON.stringify({ cards, weights }));
   return { count: cards.length, reviews: events.length, suspended: cards.filter(c => c.suspended).length,
     due: cards.filter(c => !c.suspended && c.schedule.due <= new Date()).length, epoch };

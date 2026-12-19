@@ -37,3 +37,7 @@ test("reject inconsistent fields, missing sentences and duplicate mappings", () 
   const { rows, fields } = readNotes("一\t二");
   assert.throws(() => mapNotes(rows, { ...fields, target: 0 }));
 });
+
+test("clean reading-only tags and keep punctuation from Migaku braces", () => {
+  assert.equal(importNotes("朝[あさ]{ } 雨[あめ;a]{。}")[0].ja, "朝雨。");
+});

@@ -7,64 +7,50 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Kotoba · Listening</title>
   <link rel="stylesheet" href="/src/style.css" />
-  <main>
-    <header>
-      <button id="undo" aria-label="Undo last rating" disabled>↶</button>
-      <span><span id="deck"></span><span id="count"></span></span>
-      <nav>
-        <button id="vocab">Words</button>
-        <button id="menu" aria-label="Menu" aria-haspopup="dialog">•••</button>
-      </nav>
+  <body class="overscroll-y-none bg-black font-sans text-neutral-100 scheme-dark [-webkit-tap-highlight-color:transparent] [&_button]:cursor-pointer [&_button]:touch-manipulation [&_button]:transition-transform [&_button:active]:scale-95 [&_button:disabled]:opacity-35">
+  <main class="relative mx-auto flex h-dvh max-w-230 flex-col items-center">
+    <header class="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium">
+      <button class="grid size-11 place-items-center rounded-full bg-white/10 backdrop-blur-xl" id="undo" aria-label="Undo last rating" disabled></button>
+      <span class="mr-auto rounded-full px-2 py-1 text-neutral-300 backdrop-blur-md tabular-nums"><span id="deck"></span><span id="count"></span></span>
+      <button class="min-h-11 rounded-full bg-white/10 px-4 backdrop-blur-xl" id="vocab">Words</button>
+      <div id="controls"></div>
     </header>
-    <p role="status" id="notice"></p>
-    <button id="save" hidden>Save to device</button>
-    <article>
-      <div id="summary" hidden>
-        <h2 id="headline"></h2><p id="stats"></p><p id="wake"></p>
+    <p class="absolute top-16 z-10 rounded-full bg-neutral-900/90 px-4 py-2 text-center text-emerald-200 empty:hidden" role="status" id="notice"></p>
+    <button id="save" class="absolute top-16 z-10 rounded-xl bg-emerald-900 px-4 py-3" hidden>Save to device</button>
+    <article class="group flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center overflow-y-auto overscroll-contain px-[min(5vw,40px)] pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] scroll-pt-20 scroll-pb-24 [&:not(.listening)]:[mask-image:linear-gradient(to_bottom,transparent,black_4rem,black_calc(100%_-_5rem),transparent)] [&>*]:shrink-0 [&.listening]:touch-pinch-zoom [&.listening]:overflow-hidden [&.listening]:pb-[max(6dvh,env(safe-area-inset-bottom))] [&.listening]:select-none [@media(max-height:450px)]:[&.listening]:flex-row [@media(max-height:450px)]:[&.listening]:justify-evenly">
+      <div id="summary" class="m-auto text-center leading-loose" hidden>
+        <h2 id="headline" class="text-3xl"></h2><p id="stats"></p><p id="wake" class="text-emerald-200"></p>
       </div>
-      <h1 id="passage" lang="ja" hidden></h1>
-      <img id="scene" draggable="false" alt="" hidden />
-      <button id="play" aria-label="Play sentence">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 3L21 12L6 21Z" fill="currentColor"/>
-        </svg>
+      <h1 class="m-auto max-w-[24em] font-serif text-[clamp(21px,3.2vw,31px)] leading-loose whitespace-pre-line wrap-anywhere" id="passage" lang="ja" hidden></h1>
+      <img class="max-h-[min(25dvh,max(0px,100%_-_132px))] w-[min(48%,180px)] rounded-xl object-contain group-[.revealed]:max-h-[32dvh] group-[.revealed]:w-[min(80%,300px)] [@media(max-height:450px)]:group-[.listening]:max-h-[90%]" id="scene" draggable="false" alt="" hidden />
+      <button class="mt-auto grid size-20 place-items-center rounded-full bg-white/10 p-5 text-white shadow-lg backdrop-blur-lg hover:bg-white/15 group-[.revealed]:mt-5 group-[.revealed]:mb-3 group-[.revealed]:size-11 group-[.revealed]:p-2.5 group-[.reading]:my-5 group-[.reading]:size-14 group-[.reading]:p-3" id="play" aria-label="Play sentence" aria-keyshortcuts="R">
       </button>
-      <div id="answer" lang="ja" hidden>
-        <h1 id="ja"></h1>
-        <section>
-          <h2 id="target"></h2>
+      <div id="answer" lang="ja" class="w-full font-serif whitespace-pre-line wrap-anywhere motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150" hidden>
+        <h1 id="ja" class="mx-auto max-w-[16em] text-center text-[clamp(25px,4.4vw,40px)] leading-relaxed"></h1>
+        <section class="mt-6 border-t border-white/10 px-[5%] py-6 text-[clamp(19px,3vw,28px)]">
+          <h2 id="target" class="mb-2 text-[1.8em] empty:hidden"></h2>
           <div id="definition"></div>
         </section>
       </div>
-      <p role="status" id="status"></p>
+      <p class="mt-3 text-center text-sm text-neutral-400 empty:hidden" role="status" id="status"></p>
     </article>
-    <footer>
-      <div id="ratings" hidden></div>
-      <button id="back" aria-label="Previous card">←</button>
-      <button id="flip" aria-controls="answer">Show answer</button>
-      <button id="next" aria-label="Next card">→</button>
+    <footer class="pointer-events-none absolute bottom-0 z-10 flex w-full shrink-0 items-center justify-center [&_button]:pointer-events-auto gap-3 px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] [&.prompt:not(:focus-within)]:sr-only">
+      <div id="ratings" class="flex w-full max-w-120 gap-1.5 [&>button]:flex-1 [&>button]:rounded-2xl [&>button]:bg-neutral-800/80 [&>button]:py-2 [&>button]:font-medium [&>button]:backdrop-blur-md [&>button:first-child]:text-red-300 [&>button:nth-child(3)]:bg-emerald-200 [&>button:nth-child(3)]:text-emerald-950 [&_small]:block [&_small]:font-normal [&_small]:opacity-80" hidden></div>
+      <button id="back" class="grid size-11 place-items-center" aria-label="Previous card"></button>
+      <button id="flip" class="rounded-xl bg-neutral-100 px-4 py-3 text-neutral-900" aria-controls="answer">Show answer</button>
+      <button id="next" class="grid size-11 place-items-center" aria-label="Next card"></button>
     </footer>
   </main>
-  <dialog id="options" aria-label="Menu">
-    <button id="closeOptions" aria-label="Close menu">×</button>
-    <h2>Menu</h2>
-    <nav>
-      <button id="statsButton">Statistics</button>
-      <button id="today">Refresh queue</button>
-      <button id="shake" aria-pressed="false" hidden>Shake to undo</button>
-      <button id="import">Import</button>
-    </nav>
-    <p>Tap the middle to reveal. On the answer, tap left for Again or right for Good.</p>
-    <p>Space reveals or grades Good. ⌘Z undoes the last rating.</p>
-  </dialog>
+  <div id="lookup"></div>
+  <div class="[&>dialog]:m-auto [&>dialog]:max-h-[85dvh] [&>dialog]:w-[min(94%,450px)] [&>dialog]:overscroll-contain [&>dialog]:rounded-3xl [&>dialog]:bg-neutral-900 [&>dialog]:p-5 [&>dialog]:text-neutral-100 [&>dialog]:backdrop:bg-black/60 [&>dialog]:backdrop:backdrop-blur-sm [&>dialog]:open:animate-in [&>dialog]:open:fade-in [&>dialog]:open:duration-150 [&>dialog>button]:float-right [&>dialog>button]:grid [&>dialog>button]:place-items-center [&>dialog>button]:size-11 [&>dialog>button]:text-2xl [&>dialog>h2]:mb-4 [&>dialog>h2]:text-xl [&>dialog>h2]:leading-11 [&>dialog>h2]:font-semibold [&>dialog_p]:my-2 [&>dialog_p]:text-sm [&>dialog_p]:text-neutral-400 [&>dialog_input]:my-3 [&>dialog_input]:w-full [&>dialog_input]:rounded-xl [&>dialog_input]:bg-white/10 [&>dialog_input]:p-3 [&>dialog_select]:my-2 [&>dialog_select]:w-full [&>dialog_select]:rounded-xl [&>dialog_select]:bg-neutral-800 [&>dialog_select]:p-3 [&>dialog_form_button]:rounded-xl [&>dialog_form_button]:bg-white/10 [&>dialog_form_button]:p-3">
   <dialog id="statistics" aria-labelledby="statsTitle">
-    <button id="closeStats" aria-label="Close statistics">×</button>
+    <button id="closeStats" aria-label="Close statistics"></button>
     <h2 id="statsTitle">Statistics</h2>
     <div id="metrics"></div>
-    <div id="week" role="status"></div>
+    <div class="mt-5 [&>div]:mt-3 [&>div]:grid [&>div]:grid-cols-[52px_1fr_44px] [&>div]:items-center [&>div]:gap-2 [&>div]:text-right [&>div]:tabular-nums" id="week" role="status"></div>
   </dialog>
   <dialog id="anki" aria-labelledby="title">
-    <button id="close" aria-label="Close">×</button>
+    <button id="close" aria-label="Close"></button>
     <h2 id="title">Preview Anki notes</h2>
     <p>Choose a tab-separated text export. Preview first. Save to device stores cards and matching files in this browser with fresh schedules.</p>
     <label>Notes<input id="notes" type="file" accept=".txt,.tsv" /></label>
@@ -80,7 +66,7 @@
     <p role="alert" id="error"></p>
   </dialog>
   <dialog id="words" aria-labelledby="wordTitle">
-    <button id="exitWords" aria-label="Close">×</button>
+    <button id="exitWords" aria-label="Close"></button>
     <h2 id="wordTitle">Vocabulary</h2>
     <p>Choose a Migaku JSON word list. Map the columns to save a local copy. Your source file stays unchanged.</p>
     <label>Word list<input type="file" id="json" accept=".json" /></label>
@@ -92,8 +78,10 @@
       <button>Save words to device</button>
     </form>
     <p id="feedback" role="status"></p>
-    <label>Search words<input type="search" id="search" lang="ja" /></label>
-    <p id="matches"></p><ul id="results"></ul>
+    <input class="text-lg" type="search" id="search" lang="ja" aria-label="Search words" placeholder="Word, reading or status" />
+    <p id="matches"></p><ul class="h-[min(48dvh,380px)] divide-y divide-white/10 overflow-auto overscroll-contain" id="results"></ul>
   </dialog>
+  </div>
   <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

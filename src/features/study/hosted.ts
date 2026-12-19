@@ -61,8 +61,8 @@ export async function hosted() {
   const choices = (result.intervals ?? []).map((ms, index) => ({
     name: ["Again","Hard","Good","Easy"][index] ?? "",
     wait: interval(ms),
-    async submit() {
-      const response = await post("rate", JSON.stringify({ id:result.id, revision:result.revision, rating:index+1 }));
+    async submit(elapsedMs:number) {
+      const response = await post("rate", JSON.stringify({ id:result.id, revision:result.revision, rating:index+1, elapsedMs }));
       const receipt: { eventId:string; next?:Today } = await response.json();
       next = receipt.next;
       return async () => { await post("undo", JSON.stringify({ eventId:receipt.eventId })); };

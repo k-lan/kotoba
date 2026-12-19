@@ -7,8 +7,7 @@ const files = {
   "/login.js": login.outputFiles[0].text,
   "/login.html": readFileSync("worker/login.html","utf8"),
   "/index.html": readFileSync("dist/index.html","utf8")
-    .replace('<html lang="en">','<html lang="en" data-study="cloud">')
-    .replace('<button id="import">Import</button>', '<button id="import" hidden>Import</button><button id="logout">Sign out</button>'),
+    .replace('<html lang="en">','<html lang="en" data-study="cloud">'),
 };
 for (const name of readdirSync("dist/assets")) {
   if (/\.(js|css)$/.test(name)) files["/assets/"+name] = readFileSync("dist/assets/"+name, "utf8");
