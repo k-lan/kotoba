@@ -15,9 +15,9 @@ copyFileSync("src/extension/player.css", outdir + "/player.css");
 const app = origin + "/*";
 const manifest = {
   manifest_version: 3, version: "0.1.0",
-  name: "Kotoba" + (local ? " (Local)" : ""),
+  name: "字幕とカード" + (local ? " (Local)" : ""),
   description: "YouTubeの字幕から音声と画像付きの例文カードを作成します。",
-  action: { default_title: "Kotoba · YouTubeで例文を追加" },
+  action: { default_title: "YouTubeで例文を追加" },
   host_permissions: [app],
   background: { service_worker: "background.js" },
   content_scripts: [

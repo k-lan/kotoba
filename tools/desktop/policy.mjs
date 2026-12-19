@@ -6,8 +6,26 @@ export function trusted(url) {
   return parsed?.protocol === "kotoba:" && parsed.host === "library" && !parsed.username && !parsed.password;
 }
 
+const accounts = new Set([
+  "https://accounts.google.com", "https://accounts.youtube.com", "https://consent.youtube.com",
+]);
+
+function origin(url) {
+  const page = URL.parse(url);
+  return page?.protocol === "https:" && !page.username && !page.password ? page.origin : "";
+}
+
 export function youtubePage(url) {
-  return URL.parse(url)?.origin === youtubeOrigin;
+  return origin(url) === youtubeOrigin;
+}
+
+export function accountOrigin(url) {
+  const site = origin(url);
+  return accounts.has(site) ? site : "";
+}
+
+export function allowedPage(url) {
+  return youtubePage(url) || !!accountOrigin(url);
 }
 
 export function destination(text) {

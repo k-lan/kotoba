@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { desktopService } from "../tools/desktop/service.mjs";
-import { destination, libraryOrigin, trusted, youtubePage } from "../tools/desktop/policy.mjs";
+import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubePage } from "../tools/desktop/policy.mjs";
 
 function fixture(t) {
   let app;
@@ -70,6 +70,26 @@ test("the isolated browser can only save captures from its current YouTube video
   assert.equal(app.updates(), 0);
   assert.equal(destination("雨"), "https://www.youtube.com/results?search_query=%E9%9B%A8");
   assert.equal(destination("youtu.be/" + id), page);
+});
+
+test("YouTube sign-in pages can navigate without access to captions, cards or vocabulary", async t => {
+  const app = await fixture(t)();
+  assert.equal(allowedPage(page), true);
+  assert.equal(accountOrigin(page), "");
+  for (const host of ["accounts.google.com", "accounts.youtube.com", "consent.youtube.com"]) {
+    const url = "https://" + host + "/signin?continue=private&v=" + id;
+    assert.equal(allowedPage(url), true);
+    assert.equal(accountOrigin(url), "https://" + host);
+    assert.equal(youtubePage(url), false);
+    for (const request of [{ kind: "words" }, { kind: "captions", id }, message])
+      assert.ok((await app.fromYoutube(url, request)).error);
+  }
+  for (const url of [
+    "https://accounts.google.com.example.org/", "https://accounts.google.com@www.youtube.com/",
+    "https://accounts.google.com:8888/", "http://accounts.google.com/", "https://www.google.com/",
+    "blob:https://accounts.google.com/example", "javascript:alert(1)", "kotoba://library/",
+  ]) assert.equal(allowedPage(url), false);
+  assert.equal(app.updates(), 0);
 });
 
 test("Migaku vocabulary import accepts Japanese entries and preserves existing word status", async t => {

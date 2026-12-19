@@ -92,7 +92,7 @@ function imageSource(file: File) {
   };
 }
 
-const icon = "grid size-11 place-items-center rounded-full bg-white/10 backdrop-blur-xl";
+const icon = "grid size-11 place-items-center rounded-full bg-white/10 backdrop-blur-xl hover:bg-white/20";
 const grades = ["もう一度", "難しい", "正解", "簡単"];
 
 export function Review({

@@ -7,7 +7,7 @@ async function forward(request: Request): Promise<Reply> {
   const tab = tabs.find(t => t.id && !t.discarded && t.url && new URL(t.url).origin === KOTOBA);
   if (!tab?.id) return { error: "別のタブで " + KOTOBA + " を開いてください。" };
   return chrome.tabs.sendMessage(tab.id, request, { frameId: 0 })
-    .catch(() => ({ error: "Kotobaのタブを再読み込みしてください。" }));
+    .catch(() => ({ error: "学習ページを再読み込みしてください。" }));
 }
 
 chrome.runtime.onMessage.addListener((request: Request, sender, reply) => {

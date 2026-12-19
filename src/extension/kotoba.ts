@@ -8,7 +8,7 @@ async function handle(request: Request): Promise<Reply> {
   if (request.kind === "captions") return { cues: await youtubeCaptions(request.id) };
   if (request.kind === "words") {
     const response = await fetch("/api/words", { method: "POST" });
-    if (!response.ok) return { error: "Kotobaにログインしてからもう一度お試しください。" };
+    if (!response.ok) return { error: "学習ページにログインしてからもう一度お試しください。" };
     const words: { word: string; reading: string; status: string }[] = await response.json();
     return { words: words.map(({ word, reading, status }) => ({ word, reading, status })) };
   }

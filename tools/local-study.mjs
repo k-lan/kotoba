@@ -22,7 +22,7 @@ function examples(db) {
 function initialize(db, directory, sample) {
   const { sql } = db;
   const version = sql.prepare("PRAGMA user_version").get().user_version;
-  if (version > migrations.length) throw new Error("This library requires a newer version of Kotoba.");
+  if (version > migrations.length) throw new Error("This library requires a newer version of the app.");
   sql.exec("BEGIN");
   try {
     for (const name of migrations.slice(version)) {

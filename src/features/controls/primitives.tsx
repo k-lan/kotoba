@@ -7,6 +7,31 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const variants = {
+  default: "bg-emerald-200 text-emerald-950 hover:bg-emerald-100 active:bg-emerald-300",
+  secondary: "bg-white/10 backdrop-blur-xl hover:bg-white/20 data-[state=open]:bg-white/20",
+  ghost: "text-neutral-300 hover:bg-white/10 hover:text-white",
+};
+
+export function Button({
+  variant = "secondary", size = "default", className, type = "button", ...props
+}: React.ComponentProps<"button"> & {
+  variant?: keyof typeof variants;
+  size?: "default" | "icon" | "lg";
+}) {
+  return <button
+    type={type}
+    data-slot="button"
+    className={cn(
+      "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap disabled:pointer-events-none",
+      variants[variant],
+      size === "icon" ? "size-11" : size === "lg" ? "min-h-14 gap-3 px-6 font-semibold" : "min-h-11 px-4",
+      className,
+    )}
+    {...props}
+  />;
+}
+
 export function WordPopover({anchor, container, close, children}: {
   anchor: HTMLElement;
   container: HTMLElement;

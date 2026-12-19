@@ -10,9 +10,9 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { Dialog, Lookup, Menu } from "./features/controls/index.ts";
+import { Button, Dialog, Lookup, Menu } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
 import { createCard, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
 import { annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
@@ -185,13 +185,12 @@ function Tools() {
   const { actions, open } = usePage();
   return (
     <>
-      <button
-        id="vocab"
-        className="min-h-11 rounded-full bg-white/10 px-4 backdrop-blur-xl"
-        onClick={() => open("words")}
-      >
-        単語
-      </button>
+      {window.kotoba && (
+        <Button id="watch" title="⌘2" onClick={() => window.kotoba?.navigate("youtube")}>
+          <YoutubeLogoIcon size={20} weight="fill" />YouTube
+        </Button>
+      )}
+      <Button id="vocab" onClick={() => open("words")}>単語</Button>
       <Menu actions={actions} />
     </>
   );
@@ -243,10 +242,10 @@ function Home() {
   return (
     <>
       <header className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium">
-        <button id="mine" className="mr-auto min-h-11 rounded-full bg-white/10 px-4 text-emerald-200"
+        <Button id="mine" className="mr-auto text-emerald-200"
           disabled={busy} onClick={() => void router.navigate({ to: "/mine" })}>
           ＋ 例文を追加
-        </button>
+        </Button>
         <Tools />
       </header>
       <div
@@ -286,21 +285,13 @@ function Home() {
         <div className="mb-7 text-sm text-neutral-400" aria-live="polite">
           {card ? "復習済み " + reviewed + "回" + next : error ? "" : "読み込み中…"}
         </div>
-        <button
-          id="start"
-          className="flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-full bg-emerald-200 font-semibold text-emerald-950 active:scale-95"
-          onClick={start}
-        >
+        <Button id="start" variant="default" size="lg" onClick={start} disabled={busy}>
           {card && !due ? (window.kotoba ? "例文を追加" : "復習リストを更新") : reviewed ? "復習を続ける" : "復習を始める"}
           <ArrowRightIcon size={21} weight="bold" />
-        </button>
-        <button
-          id="history"
-          className="mt-2 min-h-12 shrink-0 text-sm font-medium text-neutral-300"
-          onClick={actions.stats}
-        >
+        </Button>
+        <Button id="history" variant="ghost" className="mt-2 min-h-12 text-sm" onClick={actions.stats}>
           統計を見る
-        </button>
+        </Button>
       </div>
     </>
   );

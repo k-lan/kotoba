@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { Panel } from "./primitives.tsx";
 import {
   ArrowClockwiseIcon,
   BookOpenIcon,
@@ -11,6 +10,8 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import {
+  Button,
+  Panel,
   WordPopover,
   DropdownMenu,
   DropdownMenuTrigger,
@@ -39,12 +40,10 @@ export function Menu({ actions }: { actions: Actions }) {
   const { enabled: shake, toggle: setShake } = actions;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        id="menu"
-        aria-label="メニュー"
-        className="grid size-11 place-items-center rounded-full bg-white/10 backdrop-blur-xl"
-      >
-        <DotsThreeIcon size={26} weight="bold" />
+      <DropdownMenuTrigger asChild>
+        <Button id="menu" size="icon" aria-label="メニュー">
+          <DotsThreeIcon size={26} weight="bold" />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
@@ -195,16 +194,16 @@ export function Lookup({
           </div>
           <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
             {clip && (
-              <button
+              <Button
                 aria-label="発音を再生"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10"
+                size="icon"
                 onClick={() => {
                   actions.track("pronounce", detail);
                   actions.pronounce(clip, report);
                 }}
               >
                 <SpeakerHighIcon size={21} />
-              </button>
+              </Button>
             )}
             {term && (
               <a
@@ -221,8 +220,8 @@ export function Lookup({
             )}
           </div>
         </div>
-        <button
-          className="w-fit rounded-full bg-white/10 px-3 py-1.5 text-sm text-emerald-200"
+        <Button
+          className="min-h-9 w-fit px-3 text-sm text-emerald-200"
           aria-expanded={!!info}
           disabled={info === "loading"}
           onClick={() => {
@@ -233,7 +232,7 @@ export function Lookup({
           }}
         >
           {info ? "閉じる" : "用例・履歴"}
-        </button>
+        </Button>
         {info && (
           <div className="grid gap-2 text-sm" role="status">
             {info === "loading" ? (
@@ -297,7 +296,7 @@ export function Dialog({
           <Panel.Close
             id={id === "words" ? "exitWords" : "closeStats"}
             aria-label="閉じる"
-            className="float-right grid size-11 place-items-center"
+            className="float-right grid size-11 place-items-center rounded-full hover:bg-white/10"
           >
             <XIcon size={20} />
           </Panel.Close>

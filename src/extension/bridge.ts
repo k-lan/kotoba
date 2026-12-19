@@ -28,7 +28,7 @@ export function decode({ type, data }: Attachment) {
 }
 
 export function respond(work: Promise<Reply>, reply: (value: Reply) => void) {
-  work.then(reply, error => reply({ error: error instanceof Error ? error.message : "Kotobaに接続できません。" }));
+  work.then(reply, error => reply({ error: error instanceof Error ? error.message : "学習ページに接続できません。" }));
   return true;
 }
 

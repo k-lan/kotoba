@@ -169,7 +169,7 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
         <input type="file" ref={file} hidden accept=".srt,.vtt,.ass,.ssa" onChange={e => void subtitles(e.currentTarget)} />
         <button onClick={() => external ? attach(undefined) : file.current?.click()}>{external ? "字幕を外す" : "字幕を追加"}</button>
         <button aria-label="終了" onClick={toggle}>×</button>
-      </> : <button onClick={toggle}>Kotoba</button>}
+      </> : <button onClick={toggle}>字幕とカード</button>}
     </div>
     {enabled && notice && <div id="notice" role="status" onClick={() => report("")}>{notice}</div>}
     {enabled && browser && <div id="browser">

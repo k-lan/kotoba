@@ -6,35 +6,19 @@
 @source "./features";
 @source "./main.tsx";
 
-#desktop {
-  -webkit-app-region: drag;
-  height: 56px;
-  padding: 0 18px 0 98px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  user-select: none;
-  font-size: 13px;
-  font-weight: 550;
-  background: #141615;
-  border-bottom: 1px solid #292c2a;
+@layer base {
+  button {
+    @apply cursor-pointer touch-manipulation transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 motion-reduce:transition-none;
+  }
+  button:enabled:not([data-slot="button"]) {
+    @apply hover:brightness-125;
+  }
 }
-#desktop strong { margin-right: 20px; font-size: 17px; letter-spacing: -0.5px; }
-#desktop :is(button, form) {
-  -webkit-app-region: no-drag;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 33px;
-  border-radius: 10px;
-  padding: 0 10px;
-}
-#desktop button:hover { background: #303231; }
-#desktop button[aria-pressed=true] { background: #254136; color: #aff3d7; }
-#desktop form { margin: 0 auto; flex: 1; max-width: 490px; background: #242725; color: #a5afa9; }
-#desktop input { flex: 1; outline: 0; min-width: 0; color: white; font-weight: 400; }
-#desktop form:focus-within { outline: 1px solid #8cd3b6; }
-#desktop span { color: #9ea7a2; font-size: 12px; }
-#desktop + main { height: calc(100dvh - 56px); }
-#desktop + main #mining { max-height: calc(96dvh - 56px); }
-#desktop:has(#watch[aria-pressed=true]) + main { visibility: hidden; }
+
+#desktop, #desktop + main header, #desktop + main::before { -webkit-app-region: drag; }
+#desktop :is(button, form), #desktop + main :is(button, input, a, select, textarea) { -webkit-app-region: no-drag; }
+#desktop + main::before { content: ""; position: fixed; inset: 0 0 auto; height: 56px; pointer-events: none; }
+#desktop + main header { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); }
+#desktop + main:has(#mining) { padding-top: 40px; }
+#desktop + main #mining { max-height: calc(96dvh - 40px); }
+#desktop:not([hidden]) + main { display: none; }

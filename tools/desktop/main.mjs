@@ -6,7 +6,13 @@ import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { desktopMedia } from "./media.mjs";
 import { desktopService } from "./service.mjs";
-import { destination, libraryOrigin, trusted, youtubePage } from "./policy.mjs";
+import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubeOrigin, youtubePage } from "./policy.mjs";
+
+if (!app.commandLine.hasSwitch("user-data-dir")) {
+  const library = join(app.getPath("appData"), "Kotoba");
+  app.setPath("userData", library);
+  app.setPath("sessionData", library);
+}
 
 process.env.PATH = ["/opt/homebrew/bin", "/usr/local/bin", join(homedir(), ".local/bin"), process.env.PATH].join(delimiter);
 protocol.registerSchemesAsPrivileged([{
@@ -34,7 +40,7 @@ function start() {
     net.fetch(pathToFileURL(path).href, { headers: request.headers, signal: request.signal }));
   const settings = { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true };
   const win = new BrowserWindow({
-    title: "Kotoba", width: 1230, height: 810, minWidth: 780, minHeight: 560,
+    title: "復習", width: 1230, height: 810, minWidth: 780, minHeight: 560,
     backgroundColor: "#101110", titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 20 },
     webPreferences: { ...settings, preload: join(__dirname, "local.cjs") },
   });
@@ -60,8 +66,10 @@ function start() {
   function update() {
     if (local.isDestroyed()) return;
     const page = browser?.webContents;
+    const url = page?.getURL() ?? "";
     local.send("browser", {
-      visible, url: page?.getURL() ?? "", back: page?.navigationHistory.canGoBack() ?? false,
+      visible, account: accountOrigin(url), url: youtubePage(url) ? url : "",
+      back: page?.navigationHistory.canGoBack() ?? false,
       forward: page?.navigationHistory.canGoForward() ?? false, loading: page?.isLoading() ?? false,
     });
   }
@@ -78,16 +86,20 @@ function start() {
     view.setBackgroundColor("#101110");
     win.contentView.addChildView(view);
     const page = view.webContents;
-    restrict(page, youtubePage);
+    restrict(page, allowedPage);
     for (const name of ["did-start-loading", "did-stop-loading", "did-navigate-in-page", "did-navigate"])
       page.on(name, update);
     page.on("dom-ready", () => {
-      void page.insertCSS(readFileSync(join(__dirname, "player.css"), "utf8"));
+      if (youtubePage(page.getURL())) void page.insertCSS(readFileSync(join(__dirname, "player.css"), "utf8"));
     });
     return view;
   }
 
   function navigate(action, value) {
+    if (action === "external") {
+      void shell.openExternal(youtubeOrigin);
+      return;
+    }
     if (action === "study") {
       visible = false;
       browser?.webContents.send("pause");
@@ -103,7 +115,7 @@ function start() {
       else if (action === "back" && page.navigationHistory.canGoBack()) page.navigationHistory.goBack();
       else if (action === "forward" && page.navigationHistory.canGoForward()) page.navigationHistory.goForward();
       else if (action === "reload") page.reload();
-      else if (action === "toggle") page.send("toggle");
+      else if (action === "toggle" && youtubePage(page.getURL())) page.send("toggle");
       page.focus();
     }
     update();
@@ -154,7 +166,7 @@ function start() {
     ] },
     { role: "editMenu" },
     { label: "表示", submenu: [
-      { label: "ことば", accelerator: "CmdOrCtrl+1", click: () => navigate("study") },
+      { label: "学習", accelerator: "CmdOrCtrl+1", click: () => navigate("study") },
       { label: "YouTube", accelerator: "CmdOrCtrl+2", click: () => navigate("youtube") },
       { role: "togglefullscreen" },
     ] },

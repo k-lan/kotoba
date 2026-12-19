@@ -6,8 +6,9 @@ import { Resvg } from "@resvg/resvg-js";
 
 if (process.platform !== "darwin") throw new Error("Run the macOS packager on a Mac.");
 const output = "dist-desktop";
-const iconset = join(output, "Kotoba.iconset");
-const icon = join(output, "Kotoba.icns");
+const { productName } = JSON.parse(await readFile(join(output, "stage/package.json"), "utf8"));
+const iconset = join(output, "app.iconset");
+const icon = join(output, "app.icns");
 await mkdir(iconset, { recursive: true });
 const svg = await readFile("tools/desktop/icon.svg");
 for (const size of [16, 32, 128, 256, 512]) {
@@ -19,10 +20,10 @@ for (const size of [16, 32, 128, 256, 512]) {
 execFileSync("iconutil", ["-c", "icns", iconset, "-o", icon]);
 const { version } = JSON.parse(await readFile("node_modules/electron/package.json", "utf8"));
 const [folder] = await packager({
-  name: "Kotoba", appBundleId: "com.fluffest.kotoba", dir: join(output, "stage"), out: output,
+  name: productName, appBundleId: "com.fluffest.kotoba", dir: join(output, "stage"), out: output,
   icon, platform: "darwin", arch: process.arch, electronVersion: version, asar: true, prune: false, overwrite: true,
 });
-const bundle = join(folder, "Kotoba.app");
+const bundle = join(folder, productName + ".app");
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", bundle]);
 execFileSync("codesign", ["--verify", "--deep", "--strict", bundle]);
 console.log(bundle);
