@@ -5,8 +5,8 @@ export function mountImport(
   load: (cards: ReturnType<typeof mapNotes>, total: number) => void,
   setMedia: (files: ReadonlyMap<string, File>) => void,
 ) {
-  const dialog = get("dialog", HTMLDialogElement);
-  const form = get("form", HTMLFormElement);
+  const dialog = get("#anki", HTMLDialogElement);
+  const form = get("#anki form", HTMLFormElement);
   const notes = get("#notes", HTMLInputElement);
   const media = get("#media", HTMLInputElement);
   const error = get("#error", HTMLElement);

@@ -1,0 +1,75 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { queue, createItem, scheduler } from "../src/features/study/queue.ts";
+import { mapWords, parse } from "../src/features/vocabulary/parse.ts";
+import { profile } from "../tools/inspect.mjs";
+
+const now = new Date(2026, 11, 19, 12);
+const note = { ja: "一", audio: "", target: "", definition: "", image: "" };
+
+test("due before new, local daily limit and rollover", () => {
+  const items = Array.from({ length: 20 }, (_, i) => createItem(note, String(i), +now - 20 + i));
+  assert.equal(queue(items, now).available, 15);
+  for (const item of items.slice(0, 15)) {
+    item.introduced = +now;
+    item.schedule = scheduler.next(item.schedule, now, 3).card;
+  }
+  assert.equal(queue(items, now).first, undefined);
+  const next = queue(items, now).wake;
+  assert.ok(next > now);
+  assert.equal(queue(items, next).due, 15);
+  const tomorrow = queue(items, new Date(2026, 11, 20));
+  assert.equal(tomorrow.available, 5);
+  assert.equal(tomorrow.first.id, "0");
+});
+
+test("Migaku mapping keeps unknown columns and source values", () => {
+  const raw = { word: "朝", reading: "あさ", status: 0, other: { count: 4 } };
+  const { rows } = parse(JSON.stringify({ WordList: [raw] }));
+  const [word] = mapWords(rows, "word", "reading", "status");
+  assert.deepEqual(word.raw, raw);
+  assert.equal(word.status, "0");
+  assert.throws(() => mapWords(rows, "missing", "", ""));
+  assert.throws(() => parse("[null]"));
+});
+
+test("legacy Anki profile separates book and media notes without emitting text", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE col(models); CREATE TABLE notes(id,mid,flds); CREATE TABLE cards(nid,ord); CREATE TABLE revlog(id);");
+  db.prepare("INSERT INTO col VALUES (?)").run(JSON.stringify({ "1": {
+    id: 1, name: "Study", flds: [{name:"Text"},{name:"Media"}], tmpls: [{name:"Review"}],
+  }}));
+  db.exec("INSERT INTO cards VALUES (1,0),(2,0)");
+  const add = db.prepare("INSERT INTO notes VALUES (?,1,?)");
+  add.run(1,"private text\x1f");
+  add.run(2,"private text\x1f[sound:a.wav]<img src='a.png'>");
+  const report = profile(db);
+  assert.deepEqual(report.types[0].variants.map(v => v.kind), ["text only", "audio + image"]);
+  assert.ok(!JSON.stringify(report).includes("private text"));
+  db.close();
+});
+
+test("D1 migration is repeatable and rejects orphan schedules", () => {
+  const db = new DatabaseSync(":memory:");
+  const sql = readFileSync("migrations/0001_study.sql", "utf8");
+  db.exec(sql);
+  db.exec(sql);
+  assert.throws(() => db.exec("INSERT INTO schedules VALUES ('missing','reading',0,0,'{}')"), /FOREIGN KEY/);
+  db.close();
+});
+
+test("source staging can resume and preserves source IDs and binary fields", async () => {
+  const { stage, records } = await import("../tools/stage.mjs");
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync("migrations/0002_sources.sql", "utf8"));
+  db.exec("CREATE TABLE notes(id INTEGER, data BLOB); INSERT INTO notes VALUES(9007199254740993,x'0102')");
+  const query = (sql, params) => db.prepare(sql).all(...params);
+  for (let i = 0; i < 2; i++) await stage("anki", "abc", records(db), query);
+  const row = db.prepare("SELECT * FROM source_rows").get();
+  assert.equal(row.source_id, "9007199254740993");
+  assert.equal(JSON.parse(row.payload).data.base64, "AQI=");
+  assert.equal(db.prepare("SELECT row_count FROM source_manifests").get().row_count, 1);
+  db.close();
+});

@@ -8,3 +8,4 @@ private/
 *.colpkg
 *.anki2
 .DS_Store
+upload/

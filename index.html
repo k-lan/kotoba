@@ -6,11 +6,17 @@
   <link rel="stylesheet" href="/src/style.css" />
   <main>
     <header>
-      <strong lang="ja">ことば</strong>
+      <button id="today">Today</button>
       <span><span id="deck"></span> · <span id="count"></span></span>
-      <button id="import">Import</button>
+      <nav><button id="vocab">Words</button><button id="import">Import</button></nav>
     </header>
+    <p role="status" id="notice"></p>
+    <button id="save" hidden>Save to device</button>
     <article>
+      <div id="summary" hidden>
+        <h2 id="headline"></h2><p id="stats"></p><p id="wake"></p>
+      </div>
+      <h1 id="passage" lang="ja" hidden></h1>
       <img id="scene" alt="" hidden />
       <button id="play" aria-label="Play sentence">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -27,15 +33,16 @@
       <p role="status" id="status"></p>
     </article>
     <footer>
+      <div id="ratings" hidden></div>
       <button id="back" aria-label="Previous card">←</button>
       <button id="flip" aria-controls="answer">Show answer</button>
       <button id="next" aria-label="Next card">→</button>
     </footer>
   </main>
-  <dialog aria-labelledby="title">
+  <dialog id="anki" aria-labelledby="title">
     <button id="close" aria-label="Close">×</button>
     <h2 id="title">Preview Anki notes</h2>
-    <p>Choose a tab-separated text export. Files stay in this tab until you refresh.</p>
+    <p>Choose a tab-separated text export. Preview first. Save to device stores cards and matching files in this browser with fresh schedules.</p>
     <label>Notes<input id="notes" type="file" accept=".txt,.tsv" /></label>
     <label>Images and audio<input id="media" type="file" multiple accept="audio/*,image/*" /></label>
     <form hidden>
@@ -47,6 +54,22 @@
       <button>Load preview</button>
     </form>
     <p role="alert" id="error"></p>
+  </dialog>
+  <dialog id="words" aria-labelledby="wordTitle">
+    <button id="exitWords" aria-label="Close">×</button>
+    <h2 id="wordTitle">Vocabulary</h2>
+    <p>Choose a Migaku JSON word list. Map the columns to save a local copy. Your source file stays unchanged.</p>
+    <label>Word list<input type="file" id="json" accept=".json" /></label>
+    <form hidden>
+      <label>Word<select id="term"></select></label>
+      <label>Reading<select id="reading"></select></label>
+      <label>Source status<select id="sourceStatus"></select></label>
+      <p id="sample"></p>
+      <button>Save words to device</button>
+    </form>
+    <p id="feedback" role="status"></p>
+    <label>Search words<input type="search" id="search" lang="ja" /></label>
+    <p id="matches"></p><ul id="results"></ul>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
 </html>

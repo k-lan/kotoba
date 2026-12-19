@@ -1,6 +1,17 @@
 import { renderDefinition } from "./definition.ts";
 import { play, samples, type Card } from "./audio.ts";
 
+type Session = {
+  note: Card | undefined;
+  media: ReadonlyMap<string, File>;
+  reviewed: number;
+  available: number;
+  due: number;
+  total: number;
+  wake: Date | undefined;
+  choices: { name: string; wait: string; submit: () => Promise<void> }[];
+};
+
 export function mountReview(
   get: <T extends HTMLElement>(selector: string, type: new () => T) => T,
 ) {
@@ -15,6 +26,13 @@ export function mountReview(
   const answer = get("#answer", HTMLElement);
   const flip = get("#flip", HTMLButtonElement);
   const playButton = get("#play", HTMLButtonElement);
+  let session: Session | undefined;
+  let previewFiles: ReadonlyMap<string, File> = new Map();
+  const ratings = get("#ratings", HTMLElement);
+  const summary = get("#summary", HTMLElement);
+  const save = get("#save", HTMLButtonElement);
+  const back = get("#back", HTMLButtonElement);
+  const next = get("#next", HTMLButtonElement);
   let imageUrl = "";
 
   function current() {
@@ -25,9 +43,24 @@ export function mountReview(
   window.speechSynthesis?.getVoices();
 
   function render() {
+    const empty = !!session && !session.note;
     const card = current();
-    get("#deck", HTMLElement).textContent = cards === samples ? "Sample deck" : "Anki preview";
-    get("#count", HTMLElement).textContent = position + 1 + " / " + cards.length;
+    get("#deck", HTMLElement).textContent = session ? "Today" : cards === samples ? "Samples" : "Preview";
+    get("#count", HTMLElement).textContent = session
+      ? session.due + " due · " + session.available + " new"
+      : position + 1 + " / " + cards.length;
+    summary.hidden = !empty;
+    back.hidden = next.hidden = !!session;
+    save.hidden = !!session || cards === samples;
+    ratings.hidden = !session || !shown;
+    flip.hidden = empty || (!!session && shown);
+    const textFirst = !empty && !shown && !card.audio && !card.image && cards !== samples;
+    const passage = get("#passage", HTMLElement);
+    passage.hidden = !textFirst;
+    passage.textContent = textFirst ? card.ja : "";
+    article.classList.toggle("reading", textFirst);
+    playButton.hidden = empty;
+    get("footer", HTMLElement).hidden = empty;
     article.classList.toggle("revealed", shown);
     answer.hidden = !shown;
     get("#ja", HTMLElement).textContent = shown ? card.ja : "";
@@ -37,8 +70,8 @@ export function mountReview(
     flip.textContent = shown ? "Hide answer" : "Show answer";
     flip.setAttribute("aria-expanded", String(shown));
     playButton.title = media.has(card.audio) ? "Play recording" : "Play with local voice";
-    get("#back", HTMLButtonElement).disabled = position === 0;
-    get("#next", HTMLButtonElement).disabled = position === cards.length - 1;
+    back.disabled = position === 0;
+    next.disabled = position === cards.length - 1;
   }
 
   function move(index: number) {
@@ -74,13 +107,43 @@ export function mountReview(
 
   render();
   return {
+    preview() {
+      return { notes: cards, files: media };
+    },
+    study(value: Session, rate: (submit: () => Promise<void>) => void) {
+      session = value;
+      cards = value.note ? [value.note] : samples;
+      media = value.media;
+      ratings.replaceChildren();
+      for (const choice of value.choices) {
+        const button = document.createElement("button");
+        const wait = document.createElement("small");
+        wait.textContent = choice.wait;
+        button.append(choice.name, wait);
+        button.onclick = () => rate(choice.submit);
+        ratings.append(button);
+      }
+      get("#headline", HTMLElement).textContent = value.total ? "All caught up" : "Start your collection";
+      get("#stats", HTMLElement).textContent = value.total
+        ? value.reviewed + " ratings today · " + value.total + " cards saved"
+        : "Import Anki text notes, preview them, then choose Save to device.";
+      get("#wake", HTMLElement).textContent = value.wake
+        ? "Next review · " + value.wake.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
+        : "";
+      move(0);
+      if (value.note) status.textContent = value.reviewed + " ratings today";
+    },
     load(imported: readonly Card[], total: number) {
       if (!imported.length) throw new Error("Empty deck");
+      session = undefined;
+      media = previewFiles;
       cards = imported;
       move(0);
       status.textContent = cards.length + " of " + total + " notes loaded";
     },
     setMedia(files: ReadonlyMap<string, File>) {
+      previewFiles = files;
+      if (session) return;
       media = files;
       move(position);
     },

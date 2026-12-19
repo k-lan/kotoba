@@ -114,3 +114,35 @@ dialog p { text-align: left; }
 #close { float: right; padding: 3px 10px; font-size: 20px; }
 label, input, select { display: block; width: 100%; margin: 10px 0; }
 #error { color: #ffb49e; }
+[hidden] { display: none !important; }
+nav { display: flex; gap: 4px; }
+header button { padding: 9px 10px; }
+#save { margin-top: 14px; background: #174532; }
+#notice:not(:empty) { padding: 12px; color: #a2e4c2; text-align: center; }
+#ratings { display: flex; gap: 6px; width: min(100%, 480px); }
+#ratings button { flex: 1; padding: 9px 2px; }
+#ratings small { display: block; opacity: .8; font-weight: 400; }
+#ratings button:first-child { color: #ffa69b; }
+#ratings button:nth-child(3) { background: #a2e4c2; color: #132c23; }
+#summary { margin: auto; text-align: center; line-height: 2; }
+#summary h2 { font-size: 28px; }
+#wake, #matches { color: #a2e4c2; }
+#exitWords { float: right; }
+#results { list-style: none; padding: 0; overflow-wrap: anywhere; }
+#results li { padding: 8px 0; border-bottom: 1px solid #333; }
+#sample { margin-bottom: 12px; overflow-wrap: anywhere; }
+@media (max-width: 430px) {
+  header { gap: 4px; padding: 8px; font-size: 12px; }
+  header button { padding: 8px; }
+}
+#passage {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  text-align: start;
+  max-width: 24em;
+  line-height: 1.85;
+  font-size: clamp(21px, 3.2vw, 31px);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+article.reading #play { margin: 20px auto; width: 52px; padding: 10px; }
+article.reading #scene[hidden] + #play { margin-top: 20px; }

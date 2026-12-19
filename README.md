@@ -1,6 +1,6 @@
 # Kotoba
 
-A personal Japanese listening and speaking trainer. This first slice previews audio-first cards locally.
+A Japanese listening and reading review app. Speaking practice is planned separately.
 
 Use Node 24 and pnpm 11.25.0. Run these commands from the project root.
 
@@ -14,7 +14,30 @@ Try the sample cards or choose **Import**. Export Anki Notes in Plain Text with 
 
 The front shows a scene when available and a replay button. Reveal the Japanese sentence and optional dictionary entry on the back. Sentence translations are ignored. Replay uses the selected recording or a local Japanese system voice when available. Common bracket annotations are stripped from spoken text. Full pitch rendering is pending.
 
-This preview keeps imported notes in memory until refresh. It does not import packages, update schedules or sync.
+Preview is temporary. Choose **Save to device** to store notes and matched media in IndexedDB. Imported text notes start with fresh schedules, so keep using Anki for previously scheduled cards until migration. Reimporting identical sentence, target and media filenames preserves the schedule. Text-only notes show the passage on the front. Media notes use listening mode.
+
+**Today** opens the local FSRS queue with due reviews first and up to 15 new cards per local day. Show the answer, then rate recall. Reopen Today to check for newly due cards. **Words** imports a JSON array or a WordList array with manually selectable columns. It retains the original rows and source statuses. Replacing the word list leaves flashcards unchanged. Browser storage is local to this origin and can be cleared. Keep your originals.
+
+## Local source inventory and optional D1 staging
+
+Run these commands on the computer holding the exports after installing dependencies. Pass a path after the command to override the defaults in HANDOFF.md.
+
+```sh
+pnpm inspect:anki
+pnpm stage:source anki
+pnpm stage:source migaku
+```
+
+These commands are local dry runs. The inspector streams the database from legacy and Zstandard APKG archives into temporary storage, opens it read-only and removes the temporary copy. It reports sizes, note types, templates and combinations of populated text, image and audio fields. Media detection uses field markup. A word recording can count as audio even if a template never plays it. Inspect the report before choosing template mappings.
+
+For optional **private source staging** only, set CLOUDFLARE_ACCOUNT_ID, KOTOBA_D1_ID and CLOUDFLARE_API_TOKEN in the local process environment. Use an account-scoped D1 edit token and the migrated kotoba-dev database. Never paste tokens into chat or commit them. The following commands send private records to that database, including note contents, review history, deck settings and raw word rows.
+
+```sh
+pnpm stage:source anki --apply
+pnpm stage:source migaku --apply
+```
+
+Each file digest identifies a snapshot. An interrupted transfer can be rerun with the same file. Only snapshots with a verified row count receive a source_manifests entry. Anki integers are stored as decimal strings and binary columns as base64 objects. Media files stay local. Staging does not convert scheduling, publish a Worker or connect browser data to D1.
 
 ## Development
 

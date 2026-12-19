@@ -2,6 +2,12 @@ import { dirname, relative, resolve } from "node:path";
 import ts from "typescript";
 
 export function createChecker() {
+  const dependencies = new Map([
+    ["src/features/anki/parser.ts", ["papaparse"]],
+    ["src/features/study/queue.ts", ["ts-fsrs"]],
+    ["src/features/study/store.ts", ["idb"]],
+    ["src/features/vocabulary/data.ts", ["idb"]],
+  ]);
   let overrides = 0;
   return function check(file, text) {
     const fail = (reason) => {
@@ -57,7 +63,7 @@ export function createChecker() {
                 : file !== "src/main.ts" || !/^features\/[^/]+\/index\.ts$/.test(target)
             )
               fail("Feature boundary " + path);
-          } else if (path !== "papaparse" || file !== "src/features/anki/parser.ts") fail("Unapproved dependency " + path);
+          } else if (!dependencies.get(file)?.includes(path)) fail("Unapproved dependency " + path);
         }
       }
       for (const child of node.getChildren(source)) inspect(child);
