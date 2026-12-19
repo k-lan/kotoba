@@ -45,6 +45,12 @@ export function desktopService({ root, data, temp, media, notify }) {
       const cues = await fetchCaptions(id, temp, AbortSignal.timeout(35000));
       return { cues };
     }
+    if (id && message?.kind === "undoCreation" && message.source === "youtube:" + id) {
+      const body = JSON.stringify({ receipt: message.receipt, source: message.source });
+      const response = await handle(new Request(libraryOrigin + "/api/create/undo", { method: "POST", body }));
+      if (response.ok) notify();
+      return { removed: response.ok };
+    }
     if (id && message?.kind === "save" && message.card?.origin?.source === "youtube:" + id &&
       message.audio?.type === "audio/webm" && message.image?.type === "image/jpeg" &&
       message.audio.data?.length + message.image.data?.length < 12 * 1024 ** 2) {

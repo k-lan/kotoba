@@ -18,7 +18,8 @@ export type Source = {
 };
 
 type Fields = { ja: string; target: string; definition: string };
-export type Save = (draft: Fields & Partial<Capture>) => Promise<boolean>;
+export type Save = (draft: Fields & Partial<Capture>) => Promise<{ added: boolean; receipt?: string }>;
+export type UndoCreation = (receipt: string) => Promise<boolean>;
 export type Annotate = (text: string) => { text: string; unknown: boolean }[];
 export type Selection = { source: Source; cue: Cue; following: Cue[]; time: number; target: string };
 

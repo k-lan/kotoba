@@ -1,6 +1,6 @@
 import { memo, useCallback, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { timing, validate, type Clip, type Media, type Save, type Selection } from "./model.ts";
+import { timing, validate, type Clip, type Media, type Save, type Selection, type UndoCreation } from "./model.ts";
 
 function preview(file: File) {
   return (node: HTMLMediaElement | HTMLImageElement | null) => {
@@ -27,31 +27,78 @@ function show(dialog: HTMLDialogElement) {
 interface Props {
   selection: Selection | undefined;
   save: Save;
-  close: (added?: boolean) => void;
+  close: (result?: Awaited<ReturnType<Save>>) => void;
 }
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
-export function useCards(save: Save) {
+const undoWindow = 5 * 60_000;
+
+export function useCards(save: Save, undo: UndoCreation, enabled = true) {
   const [editing, edit] = useState<Selection | "manual">();
-  const [busy, wait] = useState(false);
-  const [status, report] = useState("");
+  const [capturing, wait] = useState(false);
+  const [message, report] = useState<string | { saved: string }>("");
   const pending = useRef<AbortController | null>(null);
   const timer = useRef<number>(0);
+  const [history, setHistory] = useState<{ receipt: string; until: number }[]>([]);
+  const last = history.at(-1);
   const mount = useCallback(() => () => {
     pending.current?.abort();
     clearTimeout(timer.current);
   }, []);
-  function close(added?: boolean) {
-    edit(undefined);
-    if (added === undefined) return;
-    const notice = added ? "カードを保存しました。" : "このカードは保存済みです。";
-    report(notice);
+  function notify(text: typeof message, duration = 2500) {
+    report(text);
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => report(value => value === notice ? "" : value), 2500);
+    timer.current = window.setTimeout(() => report(value => value === text ? "" : value), duration);
   }
+  function close(result?: Awaited<ReturnType<Save>>) {
+    edit(undefined);
+    if (!result) return;
+    if (!result.added) return notify("このカードは保存済みです。");
+    const receipt = result.receipt;
+    if (!receipt) return notify("カードを保存しました。");
+    const now = Date.now();
+    setHistory(entries => [...entries.filter(entry => entry.until > now), { receipt, until: now + undoWindow }]);
+    notify({ saved: receipt }, 10000);
+  }
+  const removal = useMutation({
+    mutationFn: undo,
+    onSuccess(removed, receipt) {
+      setHistory(entries => entries.filter(entry => entry.receipt !== receipt));
+      notify(removed ? "カードの保存を取り消しました。" : "このカードはもう取り消せません。");
+    },
+    onError(error) { report(error.message); },
+  });
+  const busy = capturing || removal.isPending;
+  function undoLast() {
+    if (!last || busy || pending.current || editing || !enabled) return;
+    if (last.until <= Date.now()) {
+      setHistory([]);
+      return notify("取り消し期限を過ぎました。");
+    }
+    removal.mutate(last.receipt);
+  }
+  function shortcuts() {
+    if (!enabled || editing || busy || !last) return;
+    function key(event: KeyboardEvent) {
+      if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.repeat ||
+        event.shiftKey || event.altKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" ||
+        (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]"))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      undoLast();
+    }
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }
+  const status = typeof message === "string" ? message : <>
+    カードを保存しました。
+    {last?.receipt === message.saved &&
+      <button type="button" id="undoCreation" aria-keyshortcuts="Meta+Z Control+Z" title="⌘Z / Ctrl+Z"
+        onClick={event => { event.stopPropagation(); undoLast(); }}>取り消す</button>}
+  </>;
   async function mine(selection: Selection, preview = false) {
-    if (pending.current || editing) return;
+    if (busy || pending.current || editing) return;
     const { cue, time, source, target } = selection;
     report("");
     if (preview || !cue.text.trim()) return edit(selection);
@@ -73,7 +120,8 @@ export function useCards(save: Save) {
     }
   }
   const editor = editing && <Editor selection={editing === "manual" ? undefined : editing} save={save} close={close} />;
-  return { editing, edit, busy, status, report, mount, mine, editor };
+  const notice = removal.isPending ? "保存を取り消し中…" : capturing ? "カードを保存中…" : status;
+  return { editing, edit, capturing, busy, notice, report, mount, mine, editor, shortcuts };
 }
 
 export function Editor({ selection, save, close }: Props) {
@@ -113,7 +161,7 @@ export function Editor({ selection, save, close }: Props) {
       ja: text.trim(), target: target.trim(), definition: definition.trim(),
       ...(capture.data ?? attachments),
     }),
-    onSuccess: added => close(added),
+    onSuccess: result => close(result),
   });
   const ready = !!text.trim() && (!selection || !!capture.data) && !write.isPending;
   function bounds(start: number, end: number) {

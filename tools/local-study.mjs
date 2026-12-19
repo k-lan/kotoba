@@ -5,7 +5,7 @@ import { createEmptyCard, generatorParameters } from "ts-fsrs";
 import { database } from "./sqlite.mjs";
 import { edit, home, media, rate, stats, today, undo } from "../worker/study.ts";
 import { ingest, insight } from "../worker/intelligence.ts";
-import { create } from "../worker/create.ts";
+import { create, undoCreation } from "../worker/create.ts";
 
 const migrations = ["0001_study", "0003_fsrs", "0004_host", "0005_lookup", "0006_review_time", "0007_intelligence", "0008_evidence"];
 
@@ -63,6 +63,7 @@ export function library(path, directory, sample = false) {
     ["/api/events",ingest],["/api/word",insight],
     ["/api/progress",progress],["/api/forms",forms],["/api/practice",practice],
     ["/api/profile",profile],["/api/sources",sources],
+    ["/api/create/undo", (db,request) => undoCreation(db,bucket,request)],
     ["/api/create", (db,request) => create(db,bucket,request)],
     ["/api/media", (db,request) => media(db,bucket,new URL(request.url).searchParams.get("name") ?? "")],
     ["/api/words",() => Response.json(db.sql.prepare("SELECT id,term word,reading,source_status status FROM vocabulary").all())],

@@ -14,7 +14,7 @@ import { ArrowRightIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
 import { DesktopBar } from "./features/desktop/index.ts";
 import { Button, Dialog, Lookup, Menu } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
-import { createCard, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
+import { createCard, undoCreation, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
 import { annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
@@ -203,9 +203,13 @@ function Mine() {
   return (
     <Suspense fallback={<p className="m-auto">読み込み中…</p>}>
       <Mining annotate={annotate} back={() => void router.navigate({ to: "/" })} save={async draft => {
-        const added = await createCard(draft);
+        const result = await createCard(draft);
+        if (result.added) study.refresh();
+        return result;
+      }} undo={async receipt => {
+        const removed = await undoCreation(receipt);
         study.refresh();
-        return added;
+        return removed;
       }} />
     </Suspense>
   );

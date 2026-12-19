@@ -30,7 +30,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
     if (!audio || !image) throw new Error("音声と画像が必要です。");
     const reply = await request({ kind: "save", card, audio: await encode(audio), image: await encode(image) });
     if (!("added" in reply)) throw new Error("保存できませんでした。");
-    return reply.added;
+    return reply;
   };
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
@@ -52,9 +52,14 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
     const root = createRoot(shadow);
     const active = () => host.isConnected && video.isConnected && id === youtubeLink(location.href)?.id &&
       !player.matches(".ad-showing,.ad-interrupting");
+    async function undo(receipt: string) {
+      const reply = await request({ kind: "undoCreation", receipt, source: "youtube:" + id });
+      if (!("removed" in reply)) throw new Error("保存を取り消せませんでした。");
+      return reply.removed;
+    }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, enabled, connect, captions, save, toggle }} />
+        <Overlay {...{ player, video, host, id, active, enabled, connect, captions, save, undo, toggle }} />
       </QueryClientProvider>);
     }
     render();

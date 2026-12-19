@@ -1,5 +1,5 @@
 import { youtubeCaptions } from "../features/mining/index.ts";
-import { createCard } from "../features/study/index.ts";
+import { createCard, undoCreation } from "../features/study/index.ts";
 import { attachments, respond, type Request, type Reply } from "./bridge.ts";
 
 declare const KOTOBA: string;
@@ -12,9 +12,14 @@ async function handle(request: Request): Promise<Reply> {
     const words: { word: string; reading: string; status: string }[] = await response.json();
     return { words: words.map(({ word, reading, status }) => ({ word, reading, status })) };
   }
-  const added = await createCard(attachments(request));
-  if (added) window.dispatchEvent(new Event("kotoba-card-created"));
-  return { added };
+  if (request.kind === "undoCreation") {
+    const removed = await undoCreation(request.receipt, request.source);
+    if (removed) window.dispatchEvent(new Event("kotoba-card-created"));
+    return { removed };
+  }
+  const result = await createCard(attachments(request));
+  if (result.added) window.dispatchEvent(new Event("kotoba-card-created"));
+  return result;
 }
 
 chrome.runtime.onMessage.addListener((request: Request | "toggle", sender, reply) => {

@@ -40,7 +40,7 @@ test("desktop library starts empty and retains cards, binary media and ratings a
   const launch = fixture(t);
   const one = await launch();
   assert.equal((await (await one.post("home")).json()).due, 0);
-  assert.deepEqual(await one.fromYoutube(page, message), { added: true });
+  assert.equal((await one.fromYoutube(page, message)).added, true);
   assert.equal(one.updates(), 1);
   const two = await launch();
   assert.deepEqual(await two.fromYoutube(page, message), { added: false });
@@ -101,4 +101,22 @@ test("Migaku vocabulary import accepts Japanese entries and preserves existing w
   const { words } = await (await launch()).fromYoutube(page, { kind: "words" });
   assert.equal(words.length, 1);
   assert.equal(words[0].status, "KNOWN");
+});
+
+test("only the original YouTube video can undo a new card and the removal survives restart", async t => {
+  const launch = fixture(t);
+  const app = await launch();
+  const { receipt } = await app.fromYoutube(page, message);
+  const undo = { kind: "undoCreation", source: message.card.origin.source, receipt };
+  const other = "https://www.youtube.com/watch?v=abcdef12345";
+  assert.ok((await app.fromYoutube(other, undo)).error);
+  assert.ok((await app.fromYoutube("https://accounts.google.com/", undo)).error);
+  assert.deepEqual(await app.fromYoutube(other, { ...undo, source: "youtube:abcdef12345" }), { removed: false });
+  assert.equal(app.updates(), 1);
+  assert.deepEqual(await app.fromYoutube(page, undo), { removed: true });
+  assert.equal(app.updates(), 2);
+  assert.deepEqual(await app.fromYoutube(page, undo), { removed: false });
+  const reopened = await launch();
+  assert.equal((await (await reopened.post("home")).json()).due, 0);
+  assert.equal((await reopened.fromYoutube(page, message)).added, true);
 });

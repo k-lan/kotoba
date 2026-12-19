@@ -48,7 +48,8 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
   if (await existing.first()) return Response.json({ added: false });
 
   const now = new Date();
-  const packKey = "mining/" + crypto.randomUUID();
+  const token = crypto.randomUUID();
+  const packKey = "mining/" + token;
   const names: { audio?: string; image?: string } = {};
   let offset = 0;
   const media = files.map(file => {
@@ -59,9 +60,7 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
     offset += file.size;
     return row;
   });
-  const context = source ? [db.prepare(
-    "UPDATE contexts SET source=?,raw=json_set(raw,'$.startMs',?,'$.endMs',?,'$.frameMs',?) WHERE id=? AND card_id=?"
-  ).bind(source, start, end, frame, id, id)] : [];
+  const metadata = source ? { token, startMs: start, endMs: end, frameMs: frame } : { token };
   if (pack.byteLength) await bucket.put("v1/" + packKey, pack);
   try {
     await db.batch([
@@ -69,10 +68,11 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
         .bind(id, ja, target, definition, names.audio ?? null, names.image ?? null, +now),
       db.prepare("INSERT INTO schedules(card_id,skill,due_ms,state_json) VALUES(?,?,?,?)")
         .bind(id, files.length ? "listening" : "reading", +now, JSON.stringify(createEmptyCard(now))),
-      ...context,
+      db.prepare("UPDATE contexts SET source=?,raw=json_patch(raw,?) WHERE id=? AND card_id=?")
+        .bind(source || "card", JSON.stringify(metadata), id, id),
       ...media,
     ]);
-    return Response.json({ added: true });
+    return Response.json({ added: true, receipt: id + "/" + token });
   } catch (error) {
     const saved = await existing.first();
     if (pack.byteLength) {
@@ -82,4 +82,35 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
     if (saved) return Response.json({ added: false });
     throw error;
   }
+}
+
+export async function undoCreation(db: D1Database, bucket: R2Bucket, request: Request) {
+  if (Number(request.headers.get("Content-Length")) > 512) return new Response(null, { status: 413 });
+  const body = await request.json<{ receipt?: string; source?: string }>().catch(() => null);
+  if (typeof body?.receipt !== "string" || !/^mine-[a-f0-9]{64}\/[a-f0-9-]{36}$/.test(body.receipt) ||
+    (body.source !== undefined && (typeof body.source !== "string" || !/^youtube:[\w-]{11}$/.test(body.source))))
+    return new Response(null, { status: 400 });
+  const [id, token] = body.receipt.split("/");
+  if (!id || !token) return new Response(null, { status: 400 });
+  const claim = db.prepare(`UPDATE contexts SET card_id=NULL
+    WHERE id=? AND card_id=? AND raw->>'$.token'=? AND source=? AND recorded_ms>=?
+      AND NOT EXISTS (SELECT 1 FROM contexts WHERE card_id=? AND id<>?)
+      AND NOT EXISTS (SELECT 1 FROM reviews WHERE card_id=?)
+      AND EXISTS (SELECT 1 FROM schedules WHERE card_id=? AND revision=0 AND suspended=0)`)
+    .bind(id, id, token, body.source ?? "card", Date.now() - 5 * 60_000, id, id, id, id);
+  const claimed = "SELECT 1 FROM contexts WHERE id=? AND card_id IS NULL AND raw->>'$.token'=?";
+  const remove = (sql: string, ...keys: string[]) =>
+    db.prepare(sql + " AND EXISTS (" + claimed + ")").bind(...keys, id, token);
+  const [, media, , , card] = await db.batch([
+    claim,
+    remove("DELETE FROM media WHERE pack=? AND name IN (SELECT audio FROM contexts WHERE id=? UNION SELECT image FROM contexts WHERE id=?)",
+      "mining/" + token, id, id),
+    remove("DELETE FROM occurrences WHERE context_id=?", id),
+    remove("DELETE FROM schedules WHERE card_id=?", id),
+    remove("DELETE FROM cards WHERE id=?", id),
+    db.prepare("DELETE FROM contexts WHERE id=? AND card_id IS NULL AND raw->>'$.token'=?").bind(id, token),
+  ]);
+  if (!card?.meta.changes) return new Response(null, { status: 409 });
+  if (media?.meta.changes) await bucket.delete("v1/mining/" + token);
+  return new Response(null, { status: 204 });
 }

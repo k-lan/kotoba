@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { generatorParameters } from "ts-fsrs";
-import { create } from "../worker/create.ts";
+import { create, undoCreation } from "../worker/create.ts";
 import { media, today, rate } from "../worker/study.ts";
 import { database } from "./database.mjs";
 
@@ -36,7 +36,8 @@ test("new listening cards enter the review queue, reuse both media ranges and pr
     audio: new File(["soundtrack"], "input.mp3", { type: "audio/mpeg" }),
   };
   const add = async () => (await create(db, bucket, await upload(fields))).json();
-  assert.deepEqual(await add(), { added: true });
+  const receipt = await add();
+  assert.equal(receipt.added, true);
   const { id, note, due } = await (await today(db)).json();
   assert.equal(due, 1);
   assert.equal(note.ja, "朝です。");
@@ -46,6 +47,7 @@ test("new listening cards enter the review queue, reuse both media ranges and pr
   assert.equal(await (await media(db, bucket, note.image)).text(), "frame");
   const grade = { json: () => ({ id, revision: 0, rating: 3 }) };
   assert.equal((await rate(db, grade)).status, 200);
+  assert.equal((await undoCreation(db, bucket, undoRequest(receipt))).status, 409);
   assert.deepEqual(await add(), { added: false });
   assert.equal(packs.size, 1);
   assert.equal(db.sql.prepare("SELECT revision FROM schedules WHERE skill='listening'").get().revision, 1);
@@ -62,7 +64,7 @@ test("YouTube context retains the final clip once, without share links or unrela
   for (const change of [{ source: draft.source + "?si=secret" }, { frameMs: "3200" }, { endMs: "61001" }, { startMs: "-1" }])
     assert.equal((await create(db, bucket, await upload({ ...draft, ...change }))).status, 400);
   const add = async fields => (await create(db, bucket, await upload(fields))).json();
-  assert.deepEqual(await add(draft), { added: true });
+  assert.equal((await add(draft)).added, true);
   assert.deepEqual(await add({ ...draft, frameMs: "1250" }), { added: false });
   const { source, raw, audio } = db.sql.prepare("SELECT source,raw,audio FROM contexts").get();
   const response = await media(db, bucket, audio);
@@ -122,4 +124,62 @@ test("concurrent duplicate submissions retain only the winning pack", async t =>
   const row = db.sql.prepare("SELECT pack FROM media").get();
   assert.deepEqual([...packs.keys()], ["v1/" + row.pack]);
   assert.equal(db.sql.prepare("SELECT count(*) n FROM cards").get().n, 1);
+});
+
+function undoRequest(data) {
+  return new Request("https://example.org/api/create/undo", { method: "POST", body: JSON.stringify(data) });
+}
+
+test("undo removes only the selected creation, its media and vocabulary context, even after a duplicate", async t => {
+  const db = collection(t);
+  const packs = new Map();
+  const bucket = {
+    put(key, bytes) { packs.set(key, bytes); },
+    delete(key) { packs.delete(key); },
+  };
+  const add = async ja => (await create(db, bucket, await upload({
+    ja, target: "朝", audio: new File(["a"], "a.mp3", { type: "audio/mpeg" }),
+    image: new File(["b"], "b.jpg", { type: "image/jpeg" }),
+  }))).json();
+  const undo = async data => (await undoCreation(db, bucket, undoRequest(data))).status;
+  const first = await add("朝です。");
+  const other = await add("朝でした。");
+  assert.deepEqual(await add("朝です。"), { added: false });
+  assert.equal(await undo({}), 400);
+  assert.equal(await undo({ receipt: "deck" }), 400);
+  assert.equal(await undo({ receipt: first.receipt.split("/")[0] + "/" + other.receipt.split("/")[1] }), 409);
+  assert.equal(packs.size, 2);
+  assert.equal(await undo(first), 204);
+  assert.equal(await undo(first), 409);
+  for (const table of ["cards", "contexts", "occurrences", "schedules"])
+    assert.equal(db.sql.prepare("SELECT count(*) n FROM " + table).get().n, 1);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM media").get().n, 2);
+  assert.deepEqual([...packs.keys()], ["v1/mining/" + other.receipt.split("/")[1]]);
+  assert.equal((await (await today(db)).json()).note.ja, "朝でした。");
+  const again = await add("朝です。");
+  assert.notEqual(first.receipt, again.receipt);
+  assert.equal(await undo(first), 409);
+  assert.equal(await undo(again), 204);
+  assert.equal(await undo(other), 204);
+  assert.equal(packs.size, 0);
+});
+
+test("manual undo protects edits, expired saves and failed transactions", async t => {
+  const db = collection(t);
+  const add = async ja => (await create(db, {}, await upload({ ja }))).json();
+  const undo = async data => (await undoCreation(db, {}, undoRequest(data))).status;
+  const edited = await add("朝");
+  db.sql.exec("UPDATE cards SET sentence='朝です。'");
+  assert.equal(await undo(edited), 409);
+  const expired = await add("昼");
+  db.sql.exec("UPDATE contexts SET recorded_ms=0");
+  assert.equal(await undo(expired), 409);
+  const fresh = await add("夜");
+  db.sql.exec("CREATE TRIGGER stop_delete BEFORE DELETE ON cards BEGIN SELECT RAISE(ABORT, 'stop'); END;");
+  await assert.rejects(undo(fresh), /stop/);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM schedules").get().n, 3);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM contexts WHERE card_id IS NULL").get().n, 0);
+  db.sql.exec("DROP TRIGGER stop_delete");
+  assert.equal(await undo(fresh), 204);
+  assert.equal((await (await today(db)).json()).due, 2);
 });

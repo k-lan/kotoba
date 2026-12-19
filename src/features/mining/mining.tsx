@@ -4,22 +4,23 @@ import { youtubeLink } from "./youtube.ts";
 import { useCards } from "./editor.tsx";
 import { Player } from "./player.tsx";
 import { openVideo, type LocalVideo, type Video } from "./local.ts";
-import type { Annotate, Save } from "./model.ts";
+import type { Annotate, Save, UndoCreation } from "./model.ts";
 
 interface Props {
   annotate: Annotate | undefined;
   save: Save;
+  undo: UndoCreation;
   back: () => void;
 }
 
-export function Mining({ annotate, save, back }: Props) {
+export function Mining({ annotate, save, undo, back }: Props) {
   const [movie, setMovie] = useState<LocalVideo>();
   const [link, setLink] = useState("");
   const [external, setExternal] = useState<{ id: string; file: File }>();
   function attach(file?: File) {
     setExternal(file && { file, id: crypto.randomUUID() });
   }
-  const { editing, edit, busy, status, report, mount: cards, mine, editor } = useCards(save);
+  const { editing, edit, busy, notice, shortcuts, report, mount: cards, mine, editor } = useCards(save, undo);
   const [opening, wait] = useState(false);
   const session = useRef<AbortController | null>(null);
   const movieFile = useRef<HTMLInputElement>(null);
@@ -119,7 +120,8 @@ export function Mining({ annotate, save, back }: Props) {
         {location.hostname === "fluffest.com" && <p>動画を開く前に、パソコンで <code>pnpm mine</code> を起動してください。</p>}
         <button id="writeCard" onClick={() => edit("manual")}>動画なしでカードを作成</button>
       </div>}
-    <p ref={cards} role="status" id="mineStatus">{busy ? "カードを保存中…" : status}</p>
+    <span hidden ref={shortcuts} />
+    <p ref={cards} role="status" id="mineStatus">{notice}</p>
     {editor}
   </div>;
 }

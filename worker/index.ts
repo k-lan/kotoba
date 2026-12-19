@@ -1,4 +1,4 @@
-import { create } from "./create.ts";
+import { create, undoCreation } from "./create.ts";
 import { progress, profile, sources, practice, forms } from "./explorer.ts";
 import { ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
@@ -42,6 +42,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     if (path === "/api/home") return home(DB);
     if (path === "/api/stats") return stats(DB);
     if (path === "/api/today") return today(DB);
+    if (path === "/api/create/undo") return undoCreation(DB,MEDIA,request);
     if (path === "/api/create") return create(DB,MEDIA,request);
     if (path === "/api/edit") return edit(DB,request);
     if (path === "/api/undo") return undo(DB,request);

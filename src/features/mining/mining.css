@@ -148,3 +148,29 @@ main:has(#mining) { max-width: none; }
   #audioPreview { width: 100%; flex: auto; }
   #mining #transport button { font-size: 12px; padding: 8px; }
 }
+
+#mineStatus:has(#undoCreation) {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: 94vw;
+  background: #191d1bf5;
+  border: 1px solid #ffffff26;
+  padding: 6px 6px 6px 16px;
+  box-shadow: 0 4px 20px #0006;
+  border-radius: 16px;
+}
+#undoCreation {
+  margin-left: 8px;
+  background: #a2e4c21a;
+  color: #a2e4c2;
+  border: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#undoCreation:hover { background: #a2e4c233; }

@@ -42,6 +42,7 @@ async function post(path: string, body?: string | FormData, priority: RequestPri
   if (path === "create" && response.status === 415) throw new Error("MP3、WebM音声、JPEG、PNG、WebPを選んでください。");
   if (path === "edit" && response.status === 409)
     throw new Error("別の画面で編集されました。変更内容をコピーしてから再読み込みしてください。");
+  if (path === "create/undo" && response.status === 409) return response;
   if (response.status === 409) throw new Error("別の画面で更新されました。復習リストを更新してください。");
   if (!response.ok && !(response.status === 404 && path.startsWith("media?")))
     throw new Error("接続できませんでした。もう一度お試しください。");
@@ -234,6 +235,11 @@ export { cardForm };
 export async function createCard(draft: Parameters<typeof cardForm>[0]) {
   const body = cardForm(draft);
   const response = await post("create", body);
-  const result: { added: boolean } = await response.json();
-  return result.added;
+  const result: { added: boolean; receipt?: string } = await response.json();
+  return result;
+}
+
+export async function undoCreation(receipt: string, source?: string) {
+  const response = await post("create/undo", JSON.stringify({ receipt, source }));
+  return response.ok;
 }

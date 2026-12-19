@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { locate, readSubtitles, recentClip, useCards, type Annotate, type Cue, type Save } from "../features/mining/index.ts";
+import { locate, readSubtitles, recentClip, useCards, type Annotate, type Cue, type Save, type UndoCreation } from "../features/mining/index.ts";
 import { streamingSource } from "./capture.ts";
 import { displayedCaption, liveCaptions } from "./captions.ts";
 import { shortcut } from "./keys.ts";
@@ -14,12 +14,13 @@ type Props = {
   connect: () => Promise<Annotate>;
   captions: (id: string) => Promise<Cue[]>;
   save: Save;
+  undo: UndoCreation;
   toggle: () => void;
   enabled: boolean;
 };
 
-export function Overlay({ host, video, player, id, active, connect, captions, save, toggle, enabled }: Props) {
-  const { editor, busy, status, report, mount, mine } = useCards(save);
+export function Overlay({ host, video, player, id, active, connect, captions, save, undo, toggle, enabled }: Props) {
+  const { editor, capturing, busy, notice: cardNotice, shortcuts, report, mount, mine } = useCards(save, undo, enabled);
   const [external, attach] = useState<Cue[]>();
   const [line, show] = useState<Cue>();
   const [previous, remember] = useState<Cue>();
@@ -38,7 +39,7 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
   });
   const lines = external ?? subs.data;
   const follow = useCallback(() => {
-    if (!enabled || editor || busy) return;
+    if (!enabled || editor || capturing) return;
     let index = -1;
     let pinned = false;
     function reset() {
@@ -86,7 +87,7 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
       clearInterval(timer);
       video.removeEventListener("seeking", reset);
     };
-  }, [enabled, lines, video, player, active, automatic, secondary, !!editor, busy]);
+  }, [enabled, lines, video, player, active, automatic, secondary, !!editor, capturing]);
 
   async function select(cue?: Cue, target = "", preview = false) {
     if (!active() || !Number.isFinite(video.duration) || !video.duration || busy || editor) return;
@@ -154,11 +155,12 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
   }
 
   const parts = line && words.data?.(line.text);
-  const notice = busy ? "音声と画像を保存中…" : status || words.error?.message ||
+  const notice = cardNotice || words.error?.message ||
     (!line && !lines?.length && (subs.isFetching ? "日本語字幕を取得中…" : "YouTubeで字幕をオンにするか、字幕を追加してください。"));
   return <div ref={controls} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onKeyUp={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
     <span hidden ref={mount} />
+    <span hidden ref={shortcuts} />
     <span hidden ref={follow} />
     <div id="tools">
       {enabled ? <>
@@ -180,7 +182,7 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
         <button title="保存" disabled={busy} onClick={() => void select(cue)}>＋</button>
       </div>)}
     </div>}
-    {enabled && line && !hidden && !editor && !busy && <div id="line" ref={caption}>
+    {enabled && line && !hidden && !editor && !capturing && <div id="line" ref={caption}>
       {parts ? parts.map((part, i) =>
         <button key={i} title="クリック・Q で保存 / E で編集" onClick={e => void select(line, part.text, e.shiftKey)}>
           {part.unknown ? <u>{part.text}</u> : part.text}
