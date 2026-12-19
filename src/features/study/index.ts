@@ -113,6 +113,7 @@ export function useStudy(reviewing: boolean) {
     onSettled: async (data, _, job) => {
       if (client.isMutating({ mutationKey: key }) !== 1) return;
       void client.invalidateQueries({ queryKey: statsQuery.queryKey });
+      void client.invalidateQueries({ queryKey: ["learning"] });
       if (data && job.generation === generation.current) client.setQueryData(queue.queryKey, data);
       else await client.invalidateQueries({ queryKey: queue.queryKey });
     },
@@ -123,6 +124,7 @@ export function useStudy(reviewing: boolean) {
       const { ja, target, definition } = card.note;
       await post("edit", JSON.stringify({ id: card.id, before: { ja, target, definition }, after }));
     },
+    onSuccess:()=>{void client.invalidateQueries({queryKey:["learning"]});},
     onError: (_, vars) => {
       client.setQueryData(queue.queryKey, vars.card);
     },
@@ -204,6 +206,7 @@ export function useStudy(reviewing: boolean) {
     report("");
     void client.invalidateQueries({ queryKey: queue.queryKey });
     void client.invalidateQueries({ queryKey: statsQuery.queryKey });
+      void client.invalidateQueries({ queryKey: ["learning"] });
   }
   return {
     card,

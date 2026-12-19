@@ -1,4 +1,5 @@
 import { create } from "./create.ts";
+import { progress, profile, sources, practice, forms } from "./explorer.ts";
 import { ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
@@ -33,6 +34,11 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     if (path === "/logout") return logout(request, DB);
     if (path === "/api/events") return ingest(DB,request);
     if (path === "/api/word") return insight(DB,request);
+    if (path === "/api/progress") return progress(DB);
+    if (path === "/api/forms") return forms(DB);
+    if (path === "/api/practice") return practice(DB,request);
+    if (path === "/api/profile") return profile(DB,request);
+    if (path === "/api/sources") return sources(DB,request);
     if (path === "/api/home") return home(DB);
     if (path === "/api/stats") return stats(DB);
     if (path === "/api/today") return today(DB);
@@ -42,7 +48,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     if (path === "/api/rate") return rate(DB,request);
     if (path === "/api/media") return media(DB,MEDIA,url.searchParams.get("name") ?? "");
     if (path === "/api/words") {
-      const { results } = await DB.prepare("SELECT term word,reading,source_status status,detail FROM vocabulary LEFT JOIN lookup_details USING(id) ORDER BY term").all();
+      const { results } = await DB.prepare("SELECT id,term word,reading,source_status status,detail FROM vocabulary LEFT JOIN lookup_details USING(id) ORDER BY term").all();
       return Response.json(results);
     }
   }

@@ -1,3 +1,4 @@
+import { progress, profile, sources, practice, forms } from "../worker/explorer.ts";
 import { readFileSync } from "node:fs";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
 import { database } from "../tests/database.mjs";
@@ -18,6 +19,7 @@ export function localStudy(server) {
     db.sql.prepare("INSERT INTO lookup_details VALUES(?,?)").run(word,JSON.stringify([[detail,suffix],[detail]]));
   }
   db.sql.exec(readFileSync("migrations/0007_intelligence.sql","utf8"));
+  db.sql.exec(readFileSync("migrations/0008_evidence.sql","utf8"));
   const packs = new Map();
   const bucket = {
     put(key, bytes) { packs.set(key, bytes); },
@@ -31,9 +33,11 @@ export function localStudy(server) {
   const routes = new Map([
     ["/api/home",home],["/api/today",today],["/api/rate",rate],["/api/stats",stats],["/api/undo",undo],["/api/edit",edit],
     ["/api/events",ingest],["/api/word",insight],
+    ["/api/progress",progress],["/api/forms",forms],["/api/practice",practice],
+    ["/api/profile",profile],["/api/sources",sources],
     ["/api/create", (db,request) => create(db,bucket,request)],
     ["/api/media", (db,request) => media(db,bucket,new URL(request.url).searchParams.get("name") ?? "")],
-    ["/api/words",() => Response.json(db.sql.prepare("SELECT term word,reading,source_status status FROM vocabulary").all())],
+    ["/api/words",() => Response.json(db.sql.prepare("SELECT id,term word,reading,source_status status FROM vocabulary").all())],
     ["/logout",() => new Response(null,{status:204})],
   ]);
   server.middlewares.use(async (req,res,next) => {

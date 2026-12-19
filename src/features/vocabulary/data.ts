@@ -1,8 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
-export type Word = { word: string; reading: string; status: string; detail?: string };
+export type Word = { id: string; word: string; reading: string; status: string; detail?: string };
 
 export function label(status: string) {
   switch (status.toUpperCase()) {
+    case "DECK":
+      return "カード";
     case "KNOWN":
       return "習得済み";
     case "IGNORED":
