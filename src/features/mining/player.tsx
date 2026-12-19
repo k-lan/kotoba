@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { label, preferred, type LocalFile } from "./local.ts";
+import { label, preferred, type LocalVideo } from "./local.ts";
 import { clock, locate, pausedCue, recentClip, type Annotate, type Selection } from "./model.ts";
 import { readSubtitles, synchronize } from "./subtitles.ts";
 
 type Props = {
-  file: LocalFile;
+  file: LocalVideo;
   external: { id: string; file: File } | undefined;
   annotate: Annotate | undefined;
   choose: () => void;
@@ -36,7 +36,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
   const [failed, fail] = useState(false);
   const [cursor, highlight] = useState(() => locate([], 0));
   const [stopped, pin] = useState(-1);
-  const position = useRef(0);
+  const position = useRef(file.start);
   const video = useRef<HTMLVideoElement | null>(null);
   const replay = useRef<VTTCue | null>(null);
   function changeSubtitles(value: string) {

@@ -29,20 +29,23 @@ Home (`/`) and review (`/review`) share an in-memory vocabulary index and review
 
 ## Sentence mining
 
-Open **＋ 例文を追加** on Home or visit `/mine`. Write a card with optional MP3 and image attachments, or drop an MKV (up to 8 GiB) and an optional subtitle file. Video mining requires FFmpeg and ffprobe on the computer playing the episode.
+Open **＋ 例文を追加** on Home or visit `/mine`. Paste a YouTube link, drop an MKV (up to 8 GiB) with an optional subtitle file, or write a card with optional MP3 and image attachments. Video mining requires FFmpeg and ffprobe on the computer playing the episode.
 
 - **Development** starts the local helper with `pnpm dev`. The sample vocabulary contains only two entries. New cards and media disappear when the dev server restarts.
 - **Hosted app** uses `pnpm mine` (or `node tools/mining/host.mjs`) in the checkout on the same computer. Keep it running during playback and allow the browser's local connection prompt. The helper listens on 127.0.0.1:47183 and accepts the hosted app's origin. Close it with Ctrl+C.
+- **YouTube** also needs a current [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) with its default dependencies on your PATH. Install with `pipx install 'yt-dlp[default]'` and update with `pipx upgrade yt-dlp`. Restart the helper after installation. The helper uses the project's Node runtime.
+- Paste a watch, Shorts or youtu.be link and press Enter. A timestamp in the link sets the starting position. The helper fetches one video before playback. Use videos you have permission to save. Live broadcasts and videos requiring sign-in are unsupported. YouTube can restrict access even to public videos.
+- The helper prefers Japanese audio, then the default track. It uses Japanese creator captions when available, then Japanese automatic captions. Check generated text and timing before saving. When captions are unavailable, add your own or use the five-second shortcut.
 - Check the audio and subtitle menus. Japanese dialogue is preferred over dubs and commentary. **字幕を追加** loads SRT, VTT, ASS or SSA, including Shift JIS. Positive offsets delay the text. Image-based tracks need a text subtitle file. Try **互換モード** if the browser cannot play the source codecs. Conversion to H.264/AAC can take several minutes.
 - Search the transcript, click a timestamp to jump, use **←** or **→** to move by line, **R** to replay and **M** to mine. **行ごとに停止** pauses after each line. Without subtitles, pause and mine the last five seconds.
 - **未習得に下線** underlines likely unknown words in captions and the transcript. Click an underlined word in the transcript to prefill the target. The vocabulary feature segments Japanese with `Intl.Segmenter` and matches normalized terms, readings and compounds against the cached list. Known and ignored matches stay unmarked. Inflections, names and ambiguous readings can be misclassified.
 - Preview the actual audio and frame, adjust the clip (up to 60 seconds), or join the next line. Select sentence text to fill the target. Save with **⌘/Ctrl + Enter**. The authenticated API stores the note, media ranges and fresh FSRS schedule in D1 and the attachments in R2. Keep the full form under 8 MiB.
 
-The MKV stays on the local computer. Allow free space for a temporary copy plus an MP4 under ignored `private/mining-*`. The helper removes its files on close or after three hours without requests. Forced termination can leave temporary files behind. Only card fields and selected attachments go to the hosted API.
+Full videos and subtitles stay on this computer. YouTube imports contact YouTube directly from the local helper without browser cookies. Allow free space for a temporary copy plus an MP4 under ignored `private/mining-*`. The helper removes its files on close or after three hours without requests. Forced termination can leave temporary files behind. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
 
 ### Source boundaries
 
-The mining model uses seconds for cues, clip bounds and frame times. A source supplies a duration and a cancellable capture function. Local track selection, playback and FFmpeg belong to the MKV adapter. Future browser integrations can supply their own playback controls, cues and capture implementation, reusing the editor and creation API. The app entry point connects Vocabulary, Mining and Study. The Worker stores a card's media in one pack using the existing range reader. No schema migration is needed.
+The mining model uses seconds for cues, clip bounds and frame times. A source supplies a duration and a cancellable capture function. The local helper normalizes MKVs and YouTube imports into the same playback and capture session. YouTube link parsing lives in the mining feature. The downloader and caption conversion live in `tools/mining/youtube.mjs`. Future browser integrations can supply their own playback controls, cues and capture implementation, reusing the editor and creation API. The app entry point connects Vocabulary, Mining and Study. The Worker stores a card's media in one pack using the existing range reader. The initial card context uses the existing trigger from migration 0007.
 
 ## Hosting
 

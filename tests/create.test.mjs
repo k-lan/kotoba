@@ -9,7 +9,7 @@ import { database } from "./database.mjs";
 function collection(t) {
   const db = database();
   t.after(() => db.sql.close());
-  for (const migration of ["0001_study", "0003_fsrs", "0005_lookup"])
+  for (const migration of ["0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence"])
     db.sql.exec(readFileSync("migrations/" + migration + ".sql", "utf8"));
   db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
   return db;
@@ -49,6 +49,25 @@ test("new listening cards enter the review queue, reuse both media ranges and pr
   assert.deepEqual(await add(), { added: false });
   assert.equal(packs.size, 1);
   assert.equal(db.sql.prepare("SELECT revision FROM schedules WHERE skill='listening'").get().revision, 1);
+});
+
+test("YouTube context retains the final clip once, without share links or unrelated query parameters", async t => {
+  const db = collection(t);
+  const bucket = { put() {} };
+  const draft = {
+    ja: "朝だ。", target: "朝", audio: new File(["sound"], "a.mp3", { type: "audio/mpeg" }),
+    source: "youtube:example_123", startMs: "1000", endMs: "3200", frameMs: "2000",
+  };
+  for (const change of [{ source: draft.source + "?si=secret" }, { frameMs: "3200" }, { endMs: "61001" }, { startMs: "-1" }])
+    assert.equal((await create(db, bucket, await upload({ ...draft, ...change }))).status, 400);
+  const add = async fields => (await create(db, bucket, await upload(fields))).json();
+  assert.deepEqual(await add(draft), { added: true });
+  assert.deepEqual(await add({ ...draft, frameMs: "1250" }), { added: false });
+  const { source, raw } = db.sql.prepare("SELECT source,raw FROM contexts").get();
+  assert.equal(source, draft.source);
+  const { startMs, endMs, frameMs } = JSON.parse(raw);
+  assert.deepEqual([startMs, endMs, frameMs], [1000, 3200, 2000]);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM occurrences WHERE position=-1").get().n, 1);
 });
 
 test("manual text cards need no media and malformed uploads fail before writing data", async t => {

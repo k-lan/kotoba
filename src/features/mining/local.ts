@@ -1,8 +1,14 @@
-import type { Clip, Source } from "./model.ts";
+import type { Clip, Cue, Source } from "./model.ts";
 import { parseSubtitles } from "./subtitles.ts";
 
 type Track = { index: number; codec: string; language: string; title: string };
-type Info = { id: string; audio: Track[]; subtitles: Track[]; duration: number };
+type Info = {
+  id: string;
+  title?: string;
+  audio: Track[];
+  subtitles: (Track & { cues?: Cue[] })[];
+  duration: number;
+};
 
 function rank(track: Track) {
   const japanese = /^(ja|jpn)$/i.test(track.language) || /japanese|日本語/i.test(track.title);
@@ -17,6 +23,7 @@ export function preferred(tracks: Track[], allowOtherLanguages: boolean) {
 }
 
 export function label(t: Track) {
+  if (t.index < 0) return t.title;
   return [t.index + 1, t.language, t.title, t.codec.toUpperCase()].filter(Boolean).join(" · ");
 }
 
@@ -40,8 +47,12 @@ async function request(route: string, signal: AbortSignal, file?: File) {
   return response;
 }
 
-export async function openFile(file: File, signal: AbortSignal) {
-  const response = await request("open", signal, file);
+export type Video = File | { id: string; start: number };
+
+export async function openVideo(video: Video, signal: AbortSignal) {
+  const response = video instanceof File
+    ? await request("open", signal, video)
+    : await request("youtube/" + video.id, signal);
   const info: Info = await response.json();
   const id = info.id;
   function close() {
@@ -54,7 +65,11 @@ export async function openFile(file: File, signal: AbortSignal) {
   signal.addEventListener("abort", close, { once: true });
   return {
     info,
+    name: video instanceof File ? video.name : info.title ?? "YouTube",
+    start: video instanceof File || video.start >= info.duration ? 0 : video.start,
     async lines(track: string, signal: AbortSignal) {
+      const cues = info.subtitles.find(t => String(t.index) === track)?.cues;
+      if (cues) return cues;
       const response = await request("subtitles/" + id + "?track=" + track, signal);
       return parseSubtitles(await response.text());
     },
@@ -75,11 +90,16 @@ export async function openFile(file: File, signal: AbortSignal) {
             return new File([blob], "sentence" + extension, { type: blob.type });
           }
           const [audio, image] = await Promise.all([extract("audio", ".mp3"), extract("image", ".jpg")]);
-          return { audio, image };
+          if (video instanceof File) return { audio, image };
+          const origin = {
+            source: "youtube:" + video.id,
+            startMs: Math.round(start * 1000), endMs: Math.round(end * 1000), frameMs: Math.round(frame * 1000),
+          };
+          return { audio, image, origin };
         },
       };
     },
   };
 }
 
-export type LocalFile = Awaited<ReturnType<typeof openFile>>;
+export type LocalVideo = Awaited<ReturnType<typeof openVideo>>;

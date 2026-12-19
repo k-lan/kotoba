@@ -25,6 +25,14 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
   if (!ja || [ja, target, definition].some(value => value.length > 32000))
     return new Response(null, { status: 400 });
 
+  const source = field("source");
+  const start = Number(form.get("startMs") ?? NaN);
+  const end = Number(form.get("endMs") ?? NaN);
+  const frame = Number(form.get("frameMs") ?? NaN);
+  if (source && (!/^youtube:[\w-]{11}$/.test(source) || ![start, end, frame].every(Number.isSafeInteger) ||
+    !(0 <= start && start <= frame && frame < end && end - start <= 60000)))
+    return new Response(null, { status: 400 });
+
   const files: File[] = [];
   for (const key of ["audio", "image"]) {
     const file = form.get(key);
@@ -51,6 +59,9 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
     offset += file.size;
     return row;
   });
+  const context = source ? [db.prepare(
+    "UPDATE contexts SET source=?,raw=json_set(raw,'$.startMs',?,'$.endMs',?,'$.frameMs',?) WHERE id=? AND card_id=?"
+  ).bind(source, start, end, frame, id, id)] : [];
   if (pack.byteLength) await bucket.put("v1/" + packKey, pack);
   try {
     await db.batch([
@@ -58,6 +69,7 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
         .bind(id, ja, target, definition, names.audio ?? null, names.image ?? null, +now),
       db.prepare("INSERT INTO schedules(card_id,skill,due_ms,state_json) VALUES(?,?,?,?)")
         .bind(id, files.length ? "listening" : "reading", +now, JSON.stringify(createEmptyCard(now))),
+      ...context,
       ...media,
     ]);
     return Response.json({ added: true });

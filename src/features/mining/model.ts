@@ -2,13 +2,16 @@ export type Cue = { start: number; end: number; text: string };
 export type Clip = { start: number; end: number; frame: number };
 export type Media = { image: File; audio: File };
 
+type Origin = { source: string; startMs: number; endMs: number; frameMs: number };
+type Capture = Media & { origin?: Origin };
+
 export type Source = {
   duration: number;
-  capture: (clip: Clip, signal: AbortSignal) => Promise<Media>;
+  capture: (clip: Clip, signal: AbortSignal) => Promise<Capture>;
 };
 
 type Fields = { ja: string; target: string; definition: string };
-export type Save = (draft: Fields & Partial<Media>) => Promise<boolean>;
+export type Save = (draft: Fields & Partial<Capture>) => Promise<boolean>;
 export type Annotate = (text: string) => { text: string; unknown: boolean }[];
 export type Selection = { source: Source; cue: Cue; following: Cue[]; time: number; target: string };
 

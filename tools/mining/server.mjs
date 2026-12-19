@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { audioClip, inspect, playback, screenshot, subtitles } from "./media.mjs";
+import { youtube } from "./youtube.mjs";
 
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const maxBytes = 8 * 1024 ** 3;
@@ -62,9 +63,12 @@ export function miningServer(server, site) {
     try {
       const { pathname, searchParams: query } = new URL(req.url, "http://localhost");
       const [, action, id] = pathname.split("/");
-      if (action === "open") {
+      if (action === "open" || action === "youtube") {
+        const online = action === "youtube";
+        if (online && !/^\/youtube\/[\w-]{11}$/.test(pathname))
+          return fail(400, "YouTubeの動画リンクを確認してください。");
         const size = Number(req.headers["content-length"]);
-        if (!(size > 0 && size <= maxBytes)) return fail(413, "8GiB以下のMKVを選択してください。");
+        if (!online && !(size > 0 && size <= maxBytes)) return fail(413, "8GiB以下のMKVを選択してください。");
         await mkdir(root, { recursive: true });
         const dir = await mkdtemp(join(root, "mining-"));
         const file = join(dir, "video.mkv");
@@ -73,10 +77,20 @@ export function miningServer(server, site) {
         const session = { file, dir, timer };
         sessions.set(key, session);
         try {
-          await pipeline(req, createWriteStream(file), { signal });
+          let imported;
+          if (online) {
+            error = "動画を取得できません。公開済みの動画か、接続とyt-dlpのバージョンを確認してください。";
+            imported = await youtube(id, dir, maxBytes, signal);
+          } else {
+            await pipeline(req, createWriteStream(file), { signal });
+          }
           session.info = await inspect(file, signal);
+          if (imported) {
+            session.info.audio[0].language = imported.language ?? "und";
+            if (imported.track) session.info.subtitles.unshift(imported.track);
+          }
           res.setHeader("Content-Type", "application/json");
-          res.end(JSON.stringify({ id: key, ...session.info }));
+          res.end(JSON.stringify({ id: key, title: imported?.title, ...session.info }));
         } catch (e) {
           close(key);
           throw e;
@@ -130,7 +144,10 @@ export function miningServer(server, site) {
       }
       fail(404, "Unknown action.");
     } catch (e) {
-      if (!signal.aborted) fail(422, e.code === "ENOENT" ?
+      if (signal.aborted) return;
+      if (e.code === "ENOENT" && e.path === "yt-dlp")
+        return fail(422, "YouTubeにはyt-dlpが必要です。インストール後にヘルパーを再起動してください。");
+      fail(422, e.code === "ENOENT" && ["ffprobe", "ffmpeg"].includes(e.path) ?
         "FFmpegとffprobeをインストールし、再起動してください。" : error);
     }
   };
