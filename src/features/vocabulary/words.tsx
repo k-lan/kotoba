@@ -1,11 +1,19 @@
-import { useDeferredValue, useState } from "react";
+import { type ComponentType, useDeferredValue, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { wordsQuery, label, normalize, type Word } from "./data.ts";
 import { Entry } from "./explorer.tsx";
 import { detail, pill, progressQuery, seconds, type Access } from "./learning.ts";
 
-export function Words(access: Access) {
+export function Words({ Select, ...access }: Access & {
+  Select: ComponentType<{
+    label: string;
+    value: string;
+    disabled: boolean;
+    options: readonly string[];
+    onValueChange: (value: string) => void;
+  }>;
+}) {
   const [text, setText] = useState("");
   const query = normalize(useDeferredValue(text).trim());
   const { data, error } = useQuery(wordsQuery);
@@ -28,7 +36,7 @@ export function Words(access: Access) {
     const score = (w: Word) => {
       const r = progress.map.get(w.id);
       if (!r) return -1;
-      return sort === "最近" ? r.last : sort === "時間" ? (r.latency ?? -1) : r.lapses;
+      return sort === "最近" ? r.last : sort === "時間が長い順" ? (r.latency ?? -1) : r.lapses;
     };
     hits.sort((a, b) => score(b) - score(a));
   }
@@ -52,34 +60,27 @@ export function Words(access: Access) {
           extend(50);
         }}
       />
-      <div className="flex items-center gap-2 text-sm">
-        <select
-          aria-label="習熟度"
-          className="rounded-xl bg-neutral-800 p-2"
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Select
+          label="習熟度"
           value={group}
           disabled={!progress}
-          onChange={(e) => {
-            filter(e.target.value);
+          options={["すべて", "苦手", "要確認", "安定", "学習中", "未評価"]}
+          onValueChange={(value) => {
+            filter(value);
             extend(50);
           }}
-        >
-          {["すべて", "苦手", "要確認", "安定", "学習中", "未評価"].map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </select>
-        <select
-          aria-label="並べ替え"
-          className="rounded-xl bg-neutral-800 p-2"
+        />
+        <Select
+          label="並べ替え"
           value={sort}
           disabled={!progress}
-          onChange={(e) => order(e.target.value)}
-        >
-          {["標準", "最近", "時間", "ミス"].map((s) => (
-            <option key={s} value={s}>
-              {s === "時間" ? "時間が長い順" : s === "ミス" ? "ミスが多い順" : s}
-            </option>
-          ))}
-        </select>
+          options={["標準", "最近", "時間が長い順", "ミスが多い順"]}
+          onValueChange={(value) => {
+            order(value);
+            extend(50);
+          }}
+        />
         <span id="matches" className="ml-auto text-xs text-neutral-400">
           {error ? "取得失敗" : !data ? "読み込み中…" : hits.length.toLocaleString() + "件"}
         </span>
@@ -109,9 +110,9 @@ export function Words(access: Access) {
                   {s ? progress?.category(w.id) : label(w.status)}
                   {s && (
                     <span className="block text-emerald-200">
-                      {sort === "時間"
+                      {sort === "時間が長い順"
                         ? seconds(s.latency)
-                        : sort === "ミス"
+                        : sort === "ミスが多い順"
                           ? s.lapses + "回"
                           : s.recent - s.misses + " / " + s.recent}
                     </span>

@@ -1,10 +1,36 @@
+import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import type * as React from "react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { Dialog as Panel, Popover, DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
+import { Dialog as Panel, Popover, Select as SelectPrimitive, DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+const variants = {
+  default: "bg-emerald-200 text-emerald-950 hover:bg-emerald-100 active:bg-emerald-300",
+  secondary: "bg-white/10 backdrop-blur-xl hover:bg-white/20 data-[state=open]:bg-white/20",
+  ghost: "text-neutral-300 hover:bg-white/10 hover:text-white",
+};
+
+export function Button({
+  variant = "secondary", size = "default", className, type = "button", ...props
+}: React.ComponentProps<"button"> & {
+  variant?: keyof typeof variants;
+  size?: "default" | "icon" | "lg";
+}) {
+  return <button
+    type={type}
+    data-slot="button"
+    className={cn(
+      "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap disabled:pointer-events-none",
+      variants[variant],
+      size === "icon" ? "size-11" : size === "lg" ? "min-h-14 gap-3 px-6 font-semibold" : "min-h-11 px-4",
+      className,
+    )}
+    {...props}
+  />;
 }
 
 export function WordPopover({anchor, container, close, children}: {
@@ -101,3 +127,48 @@ export function DropdownMenuSeparator({
 }
 
 export {Panel};
+
+export function Select({ label, value, disabled, options, onValueChange }: {
+  label: string;
+  value: string;
+  disabled: boolean;
+  options: readonly string[];
+  onValueChange: (value: string) => void;
+}) {
+  return (
+    <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
+      <SelectPrimitive.Trigger
+        data-slot="select-trigger"
+        aria-label={label}
+        className="flex h-10 shrink-0 items-center justify-between gap-2 rounded-xl bg-white/8 px-3 text-sm whitespace-nowrap outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-emerald-200/60 disabled:opacity-50 data-[state=open]:bg-white/15"
+      >
+        <SelectPrimitive.Value />
+        <SelectPrimitive.Icon asChild>
+          <CaretDownIcon className="size-4 text-neutral-400" />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          data-slot="select-content"
+          position="popper"
+          align="start"
+          sideOffset={5}
+          collisionPadding={10}
+          className="z-[60] max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 text-white shadow-xl backdrop-blur-xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-100"
+        >
+          <SelectPrimitive.Viewport className="min-w-(--radix-select-trigger-width) p-1">
+            {options.map(option => (
+              <SelectPrimitive.Item key={option} value={option} data-slot="select-item"
+                className="relative flex min-h-10 cursor-default items-center rounded-xl pr-9 pl-3 text-sm whitespace-nowrap outline-none select-none focus:bg-white/10 data-[state=checked]:text-emerald-200">
+                <SelectPrimitive.ItemText>{option}</SelectPrimitive.ItemText>
+                <SelectPrimitive.ItemIndicator className="absolute right-3 grid size-4 place-items-center">
+                  <CheckIcon size={15} weight="bold" />
+                </SelectPrimitive.ItemIndicator>
+              </SelectPrimitive.Item>
+            ))}
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
+  );
+}

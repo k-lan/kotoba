@@ -1,0 +1,176 @@
+main:has(#mining) { max-width: none; }
+#mining, #editor {
+  margin: auto;
+  width: min(94vw, 460px);
+  max-height: 96dvh;
+  overflow: auto;
+  flex: none;
+  border: 1px solid #393939;
+  border-radius: 22px;
+  padding: 22px;
+  background: #171717;
+  color: #f7f6f4;
+}
+#editor::backdrop { background: #000c; }
+:where(#mining, #editor) :is(button, input, select) {
+  border: 1px solid #393939;
+  background: #292929;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+#mining :is(input, select):not([hidden]), #editor input { display: block; width: 100%; }
+#editor label { display: block; margin-top: 10px; }
+#mining p, #editor p { color: #bbb; margin-top: 12px; font-size: 14px; }
+#mining [role="alert"] { color: #ffb49e; }
+#lines u { text-decoration-color: #a2e4c2; text-underline-offset: 4px; }
+#lines u:hover { color: #a2e4c2; }
+#mining .mine-options input[type="checkbox"] { width: auto; }
+#mining #mineLine, #editor #saveCard { background: #a2e4c2; color: #11291f; border-color: transparent; }
+#clipPreview { min-height: 108px; }
+#mining:has(#workspace) { width: min(96vw, 1180px); }
+
+.mine-bar, .mine-options, .mine-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mine-bar h2 {
+  flex: 1;
+  font-size: 17px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#exitMining, #exitEditor { font-size: 22px; line-height: 1; padding: 8px 12px; }
+#chooseMovie {
+  width: 100%;
+  padding: 36px 12px;
+  margin-top: 18px;
+  border: 1px dashed #56856f;
+  background: #162d24;
+  color: #b7eed3;
+  font-size: 19px;
+}
+#chooseMovie svg { display: block; width: 42px; margin: 0 auto 10px; }
+#chooseMovie small { display: block; font-size: 14px; font-weight: 400; }
+#startMining details { margin-top: 12px; color: #b7eed3; font-size: 14px; }
+#startMining summary { cursor: pointer; }
+#youtube { margin-top: 18px; font-size: 14px; }
+#youtube .mine-bar { margin-top: 6px; }
+#youtubeLink { min-width: 0; }
+#youtube button { flex: none; color: #b7eed3; }
+#writeCard, #saveCard { width: 100%; margin-top: 16px; }
+#workspace {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 20px;
+}
+#movie { display: grid; width: 100%; max-height: 64dvh; aspect-ratio: 16/9; background: black; border-radius: 10px; }
+#transport { margin: 14px 0; flex-wrap: wrap; }
+#mineLine { margin-left: auto; }
+
+.mine-settings, .clip-times {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr auto 92px;
+  align-items: end;
+}
+.mine-settings > *, .clip-times > * { min-width: 0; }
+.mine-settings, .mine-options, #editor label { font-size: 13px; color: #ccc; }
+.mine-settings :is(input, select, label), #editor :is(input, textarea), .clip-times label {
+  margin: 5px 0 0;
+  color: inherit;
+}
+.mine-settings :is(input, select, button), #editor input { padding: 8px; }
+.mine-options { flex-wrap: wrap; margin-top: 12px; gap: 6px 18px; }
+.mine-options :is(input, label) { margin: 0; width: auto; accent-color: #a2e4c2; }
+#transcript {
+  display: flex;
+  flex-direction: column;
+  height: 0;
+  min-height: 100%;
+}
+#findLine { margin: 0 0 8px; }
+#lines { position: relative; overflow-y: auto; overscroll-behavior: contain; }
+#lines > div { display: flex; padding: 4px; border-radius: 10px; }
+#lines > [aria-current="true"] { background: #184131; color: #c5f8dd; }
+#lines button { border: 0; background: transparent; padding: 8px; }
+#lines button:first-child {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  font-weight: 400;
+  font-size: 16px;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#lines time { color: #aaa; font-size: 12px; padding-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#lines button:last-child { font-size: 20px; color: #a2e4c2; }
+#lines > div:hover { background: #29352f; }
+#mining #mineStatus { color: #a2e4c2; overflow-wrap: anywhere; }
+:is(#mineStatus, #lineHint):empty { display: none; }
+#editor { width: min(94%, 540px); }
+#editor :is(input, textarea) { font-size: 16px; color: white; cursor: text; }
+#editor textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #393939;
+  border-radius: 10px;
+  padding: 9px;
+  background: #292929;
+  font-family: inherit;
+}
+#editor #cardText { font-size: 19px; }
+#editor #frameSlider { cursor: pointer; padding: 0; accent-color: #a2e4c2; }
+.clip-actions { display: flex; gap: 6px; margin: 6px 0 12px; }
+.clip-actions button { background: transparent; color: #a2e4c2; min-width: 0; font-size: 13px; padding: 5px 10px; }
+.clip-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#clipPreview { display: flex; gap: 12px; align-items: center; margin: 16px 0 8px; }
+#framePreview { width: 40%; aspect-ratio: 16/9; object-fit: contain; border-radius: 6px; background: #101010; }
+#framePreview:not([src]) { visibility: hidden; }
+#audioPreview { flex: 1; min-width: 0; }
+@media (max-width: 800px) {
+  #mining, #editor { padding: 14px; }
+  #workspace { grid-template-columns: minmax(0, 1fr); }
+  #transcript { height: 45dvh; min-height: 0; }
+  .mine-settings { grid-template-columns: 1fr 1fr; }
+  #transport { gap: 4px; }
+  #transport button { padding: 7px 10px; font-size: 14px; }
+}
+
+@media (max-width: 480px) {
+  #clipPreview { flex-direction: column; }
+  #framePreview { width: 55%; }
+  #audioPreview { width: 100%; flex: auto; }
+  #mining #transport button { font-size: 12px; padding: 8px; }
+}
+
+#mineStatus:has(#undoCreation) {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: 94vw;
+  background: #191d1bf5;
+  border: 1px solid #ffffff26;
+  padding: 6px 6px 6px 16px;
+  box-shadow: 0 4px 20px #0006;
+  border-radius: 16px;
+}
+#undoCreation {
+  margin-left: 8px;
+  background: #a2e4c21a;
+  color: #a2e4c2;
+  border: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#undoCreation:hover { background: #a2e4c233; }

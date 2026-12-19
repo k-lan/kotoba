@@ -1,0 +1,188 @@
+import { app, dialog, BrowserWindow, Menu, WebContentsView, net, protocol, session, ipcMain, shell } from "electron";
+import { join, delimiter } from "node:path";
+import { pathToFileURL } from "node:url";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { desktopMedia } from "./media.mjs";
+import { desktopService } from "./service.mjs";
+import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubeOrigin, youtubePage } from "./policy.mjs";
+
+if (!app.commandLine.hasSwitch("user-data-dir")) {
+  const library = join(app.getPath("appData"), "Kotoba");
+  app.setPath("userData", library);
+  app.setPath("sessionData", library);
+}
+
+process.env.PATH = ["/opt/homebrew/bin", "/usr/local/bin", join(homedir(), ".local/bin"), process.env.PATH].join(delimiter);
+protocol.registerSchemesAsPrivileged([{
+  scheme: "kotoba", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+}]);
+
+function restrict(contents, allowed) {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (URL.canParse(url) && new URL(url).origin === "https://jisho.org") void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  function guard(event) {
+    if (event.isMainFrame !== false && !allowed(event.url)) event.preventDefault();
+  }
+  contents.on("will-navigate", guard);
+  contents.on("will-redirect", guard);
+  contents.on("will-attach-webview", event => event.preventDefault());
+}
+
+function start() {
+  const data = app.getPath("userData");
+  mkdirSync(data, { recursive: true });
+  const temp = mkdtempSync(join(app.getPath("temp"), "kotoba-"));
+  const media = desktopMedia(temp, (path, request) =>
+    net.fetch(pathToFileURL(path).href, { headers: request.headers, signal: request.signal }));
+  const settings = { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true };
+  const win = new BrowserWindow({
+    title: "復習", width: 1230, height: 810, minWidth: 780, minHeight: 560,
+    backgroundColor: "#101110", titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 20 },
+    webPreferences: { ...settings, preload: join(__dirname, "local.cjs") },
+  });
+  const local = win.webContents;
+  const service = desktopService({
+    root: __dirname, data, temp, media, notify: () => local.send("created"),
+  });
+  app.once("will-quit", () => {
+    service.close();
+    rmSync(temp, { recursive: true, force: true });
+  });
+  restrict(local, trusted);
+  session.defaultSession.protocol.handle("kotoba", request =>
+    service.handle(request).catch(() => new Response("処理できませんでした。", { status: 400 })));
+  const remote = session.fromPartition("persist:youtube");
+  for (const partition of [session.defaultSession, remote]) {
+    partition.setPermissionRequestHandler((_, permission, callback) => callback(permission === "fullscreen"));
+    partition.setPermissionCheckHandler((_, permission) => permission === "fullscreen");
+    partition.on("will-download", event => event.preventDefault());
+  }
+  let browser;
+  let visible = false;
+  function update() {
+    if (local.isDestroyed()) return;
+    const page = browser?.webContents;
+    const url = page?.getURL() ?? "";
+    local.send("browser", {
+      visible, account: accountOrigin(url), url: youtubePage(url) ? url : "",
+      back: page?.navigationHistory.canGoBack() ?? false,
+      forward: page?.navigationHistory.canGoForward() ?? false, loading: page?.isLoading() ?? false,
+    });
+  }
+  function resize() {
+    if (!browser) return;
+    const [width, height] = win.getContentSize();
+    const top = 56;
+    browser.setBounds({ x: 0, y: top, width, height: height - top });
+  }
+  function createBrowser() {
+    const view = new WebContentsView({
+      webPreferences: { ...settings, session: remote, preload: join(__dirname, "youtube.cjs") },
+    });
+    view.setBackgroundColor("#101110");
+    win.contentView.addChildView(view);
+    const page = view.webContents;
+    restrict(page, allowedPage);
+    for (const name of ["did-start-loading", "did-stop-loading", "did-navigate-in-page", "did-navigate"])
+      page.on(name, update);
+    page.on("dom-ready", () => {
+      if (youtubePage(page.getURL())) void page.insertCSS(readFileSync(join(__dirname, "player.css"), "utf8"));
+    });
+    return view;
+  }
+
+  function navigate(action, value) {
+    if (action === "external") {
+      void shell.openExternal(youtubeOrigin);
+      return;
+    }
+    if (action === "study") {
+      visible = false;
+      browser?.webContents.send("pause");
+      browser?.setVisible(false);
+      local.focus();
+    } else {
+      browser ??= createBrowser();
+      const page = browser.webContents;
+      visible = true;
+      browser.setVisible(true);
+      resize();
+      if (action === "open" || !page.getURL()) void page.loadURL(destination(value ?? "")).catch(update);
+      else if (action === "back" && page.navigationHistory.canGoBack()) page.navigationHistory.goBack();
+      else if (action === "forward" && page.navigationHistory.canGoForward()) page.navigationHistory.goForward();
+      else if (action === "reload") page.reload();
+      else if (action === "toggle" && youtubePage(page.getURL())) page.send("toggle");
+      page.focus();
+    }
+    update();
+  }
+  function isLocal(event) {
+    return event.sender === local && event.senderFrame === local.mainFrame && trusted(event.senderFrame.url);
+  }
+  ipcMain.on("navigate", (event, action, value) => {
+    if (isLocal(event)) navigate(action, value);
+  });
+  ipcMain.handle("movie", (event, file) => {
+    if (!isLocal(event)) throw new Error("Invalid source");
+    return media.open(file);
+  });
+  ipcMain.handle("mining", async (event, message) => {
+    if (!browser || event.sender !== browser.webContents || event.senderFrame !== event.sender.mainFrame)
+      return { error: "この接続は許可されていません。" };
+    try {
+      return await service.fromYoutube(event.senderFrame.url, message);
+    } catch {
+      return { error: "字幕またはカードを処理できませんでした。" };
+    }
+  });
+  async function importWords() {
+    const { filePaths } = await dialog.showOpenDialog(win, {
+      title: "Migakuの単語帳を読み込む", filters: [{ name: "Migaku", extensions: ["json"] }],
+      properties: ["openFile"],
+    });
+    const file = filePaths[0];
+    if (!file) return;
+    try {
+      if ((await stat(file)).size > 32 * 1024 ** 2) throw new Error("Oversized import");
+      const count = service.importVocabulary(JSON.parse(await readFile(file, "utf8")));
+      local.send("vocabulary");
+      browser?.webContents.send("vocabulary");
+      await dialog.showMessageBox(win, { message: count + "語を追加しました。", detail: "登録済みの単語は変更していません。" });
+    } catch {
+      await dialog.showMessageBox(win, { type: "error", message: "32MB以内のMigaku単語帳（JSON）を選択してください。" });
+    }
+  }
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: "appMenu" },
+    { label: "ファイル", submenu: [
+      { label: "Migakuの単語帳を読み込む…", click: importWords },
+      { label: "ライブラリをFinderで表示", click: () => shell.showItemInFolder(join(data, "library.sqlite")) },
+      { type: "separator" }, { role: "close" },
+    ] },
+    { role: "editMenu" },
+    { label: "表示", submenu: [
+      { label: "学習", accelerator: "CmdOrCtrl+1", click: () => navigate("study") },
+      { label: "YouTube", accelerator: "CmdOrCtrl+2", click: () => navigate("youtube") },
+      { role: "togglefullscreen" },
+    ] },
+    { role: "windowMenu" },
+  ]));
+  local.on("did-start-navigation", (_event, _url, inPlace, mainFrame) => {
+    if (mainFrame && !inPlace) void media.clear();
+  });
+  win.on("resize", resize);
+  win.on("closed", () => {
+    browser?.webContents.close();
+    app.quit();
+  });
+  app.on("second-instance", () => { win.show(); win.focus(); });
+  void win.loadURL(libraryOrigin + "/");
+}
+
+if (app.requestSingleInstanceLock()) app.whenReady().then(start);
+else app.quit();

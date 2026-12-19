@@ -1,4 +1,5 @@
 import { progress, profile } from "./explorer.ts";
+import { create, undoCreation } from "./create.ts";
 import { ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
@@ -25,7 +26,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     }
   } else if (request.method !== "GET" && request.method !== "HEAD") return new Response(null,{status:405});
   if (path === "/login.js") return asset(path);
-  const page = path === "/" || path === "/review";
+  const page = path === "/" || path === "/review" || path === "/mine";
   if (!await session(request, DB)) {
     return page ? asset("/login.html") : new Response(null,{status:401});
   }
@@ -38,6 +39,8 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     if (path === "/api/home") return home(DB);
     if (path === "/api/stats") return stats(DB);
     if (path === "/api/today") return today(DB);
+    if (path === "/api/create/undo") return undoCreation(DB,MEDIA,request);
+    if (path === "/api/create") return create(DB,MEDIA,request);
     if (path === "/api/edit") return edit(DB,request);
     if (path === "/api/undo") return undo(DB,request);
     if (path === "/api/rate") return rate(DB,request);
@@ -54,7 +57,7 @@ export default {
   async fetch(request: Request, env: Env) {
     const response = await route(request,env).catch(() => new Response(null,{status:400}));
     response.headers.set("Cache-Control","private, no-store");
-    response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self' http://127.0.0.1:47183; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     response.headers.set("Referrer-Policy","same-origin");
     response.headers.set("X-Content-Type-Options","nosniff");
     return response;

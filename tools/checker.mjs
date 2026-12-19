@@ -4,17 +4,23 @@ import ts from "typescript";
 export function createChecker() {
   const dependencies = new Map([
     ["vite.config.mjs", ["@tailwindcss/vite", "@cloudflare/vite-plugin"]],
+    ["src/extension/overlay.tsx", ["react", "@tanstack/react-query"]],
+    ["src/extension/youtube.tsx", [ "react-dom/client", "@tanstack/react-query"]],
+    ["src/features/desktop/bar.tsx", ["react", "@phosphor-icons/react"]],
     ["src/main.tsx", ["react", "react-dom/client", "@phosphor-icons/react", "@tanstack/react-query", "@tanstack/react-router"]],
     ["src/features/controls/menu.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/vocabulary/data.ts", ["@tanstack/react-query"]],
     ["src/features/vocabulary/words.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],
     ["src/features/vocabulary/explorer.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],
-    ["src/features/vocabulary/reader.tsx", ["react","@tanstack/react-query"]],
     ["src/features/vocabulary/learning.ts", ["@tanstack/react-query"]],
     ["src/features/study/index.ts", ["react","@tanstack/react-query"]],
     ["src/features/controls/primitives.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
-    ["worker/index.ts", ["./auth.ts", "./study.ts", "./intelligence.ts", "./explorer.ts"]],
+    ["src/features/mining/mining.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/mining/editor.tsx", ["react", "@tanstack/react-query"]],
+    ["src/features/mining/player.tsx", ["react", "@tanstack/react-query"]],
+    ["worker/create.ts", ["ts-fsrs"]],
+    ["worker/index.ts", ["./auth.ts", "./study.ts", "./create.ts", "./intelligence.ts", "./explorer.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],
     ["worker/study.ts", ["ts-fsrs"]],
     ["worker/explorer.ts", ["./study.ts"]],
@@ -71,10 +77,12 @@ export function createChecker() {
           if (path.startsWith(".") && !file.startsWith("worker/")) {
             const target = relative(resolve("src"), resolve(dirname(file), path)).replaceAll("\\", "/");
             const owner = file.split("/")[2];
+            const entry = file === "src/main.tsx" || file.startsWith("src/extension/");
+            const local = file.startsWith("src/extension/") && target.startsWith("extension/");
             if (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
-                : file !== "src/main.tsx" || !/^features\/[^/]+\/index\.ts$/.test(target)
+                : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))
             )
               fail("Feature boundary " + path);
           } else if (!dependencies.get(file)?.includes(path)) fail("Unapproved dependency " + path);

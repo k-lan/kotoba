@@ -1,0 +1,65 @@
+:host {
+  all: initial;
+  display: block;
+  font: 14px/1.5 system-ui, sans-serif;
+  color: white;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+button, input, textarea { color: inherit; font: inherit; }
+button { cursor: pointer; border: 0; transition: background-color 150ms, color 150ms, filter 150ms; }
+button:focus-visible { outline: 2px solid #a2e4c2; outline-offset: 2px; }
+button:enabled:hover { filter: brightness(1.18); }
+button:disabled { opacity: 0.5; cursor: default; }
+p, h2 { margin: 0; }
+#editor { pointer-events: auto; text-align: left; }
+#editor:not([open]) { display: none; }
+#editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+#tools, #line, #notice {
+  position: absolute;
+  z-index: 80;
+  pointer-events: auto;
+  background: #101513ed;
+  color: #fff;
+  border-radius: 12px;
+}
+#tools {
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: calc(100% - 24px);
+  padding: 4px;
+  gap: 2px;
+}
+#tools button, #line button { background: transparent; }
+#tools button { border-radius: 9px; padding: 6px 10px; }
+#tools button:hover { background: #ffffff20; }
+#tools button:first-child { color: #a2e4c2; font-weight: 650; }
+#tools button[aria-pressed=true] { background: #205039; }
+#notice, #line { left: 50%; transform: translateX(-50%); max-width: 88%; text-align: center; width: max-content; }
+#notice { top: 66px; font-size: 14px; padding: 8px 14px; }
+#line { bottom: 16%; padding: 5px 14px; font-size: clamp(18px, 2vw, 32px); white-space: pre-line; text-wrap: balance; }
+#line button { padding: 0; overflow-wrap: anywhere; max-width: 100%; }
+#line u { text-decoration-color: #8ef3bb; text-underline-offset: 4px; }
+#line button:hover { color: #8ef3bb; }
+#browser {
+  position: absolute;
+  top: 60px;
+  right: 12px;
+  max-height: 55%;
+  width: min(85%, 320px);
+  overflow-y: auto;
+  pointer-events: auto;
+  background: #121614f5;
+  border-radius: 12px;
+  padding: 8px;
+  overscroll-behavior: contain;
+}
+#browser > div { display: flex; border-radius: 8px; }
+#browser [aria-current=true] { background: #205039; }
+#browser button { text-align: left; background: transparent; padding: 8px; }
+#browser button:first-child { flex: 1; }
+#browser button:hover { color: #a2e4c2; }
+#line small { display: block; font-size: 0.7em; color: #dfdfdf; }

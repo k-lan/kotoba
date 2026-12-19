@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { lazy, Suspense, useMemo, createContext, useContext, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -10,11 +10,12 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { ArrowRightIcon } from "@phosphor-icons/react";
-import { Dialog, Lookup, Menu } from "./features/controls/index.ts";
+import { ArrowRightIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
+import { DesktopBar } from "./features/desktop/index.ts";
+import { Button, Dialog, Lookup, Menu, Select } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
-import { interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
-import { progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
+import { createCard, undoCreation, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
+import { annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
   defaultOptions: {
@@ -22,10 +23,16 @@ const client = new QueryClient({
     mutations: { retry: false, networkMode: "always" },
   },
 });
+if (window.kotoba) window.addEventListener("kotoba-vocabulary", () => {
+  void client.invalidateQueries({ queryKey: wordsQuery.queryKey });
+  void client.invalidateQueries({ queryKey: progressQuery.queryKey });
+});
 const root = createRootRoute({ component: Shell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
-const router = createRouter({ routeTree: root.addChildren([home, review]), defaultPendingMs: 0 });
+const Mining = lazy(() => import("./features/mining/index.ts"));
+const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
+const router = createRouter({ routeTree: root.addChildren([home, review, mining]), defaultPendingMs: 0 });
 const StudyContext = createContext<ReturnType<typeof useShell> | null>(null);
 
 function usePage() {
@@ -93,7 +100,7 @@ function useShell() {
     },
     stats: () => open("statistics"),
     refresh: study.refresh,
-    logout: study.logout,
+    logout: window.kotoba ? undefined : study.logout,
     shake,
     pronounce: (name: string, report: (text: string) => void) =>
       pronounce(client.fetchQuery(mediaQuery(name)), report),
@@ -121,6 +128,7 @@ function Shell() {
   };
   return (
     <StudyContext.Provider value={page}>
+      {window.kotoba && <DesktopBar />}
       <main
         className="relative mx-auto flex h-dvh max-w-230 flex-col items-center"
         ref={() => {
@@ -128,7 +136,11 @@ function Shell() {
             if (reviewing && study.last && performance.now() - study.last.at < 15000) study.undo();
           };
           window.addEventListener("review-undo", onShake);
-          return () => window.removeEventListener("review-undo", onShake);
+          window.addEventListener("kotoba-card-created", study.refresh);
+          return () => {
+            window.removeEventListener("review-undo", onShake);
+            window.removeEventListener("kotoba-card-created", study.refresh);
+          };
         }}
       >
         <p
@@ -146,6 +158,7 @@ function Shell() {
             <Stats />
           ) : (
             <Words
+              Select={Select}
               lookup={lookup}
               play={actions.pronounce}
               stop={silence}
@@ -173,15 +186,33 @@ function Tools() {
   const { actions, open } = usePage();
   return (
     <>
-      <button
-        id="vocab"
-        className="min-h-11 rounded-full bg-white/10 px-4 backdrop-blur-xl"
-        onClick={() => open("words")}
-      >
-        単語
-      </button>
+      {window.kotoba && (
+        <Button id="watch" title="⌘2" onClick={() => window.kotoba?.navigate("youtube")}>
+          <YoutubeLogoIcon size={20} weight="fill" />YouTube
+        </Button>
+      )}
+      <Button id="vocab" onClick={() => open("words")}>単語</Button>
       <Menu actions={actions} />
     </>
+  );
+}
+
+function Mine() {
+  const { study } = usePage();
+  const { data } = useQuery(wordsQuery);
+  const annotate = useMemo(() => data ? annotator(data.words) : undefined, [data]);
+  return (
+    <Suspense fallback={<p className="m-auto">読み込み中…</p>}>
+      <Mining annotate={annotate} back={() => void router.navigate({ to: "/" })} save={async draft => {
+        const result = await createCard(draft);
+        if (result.added) study.refresh();
+        return result;
+      }} undo={async receipt => {
+        const removed = await undoCreation(receipt);
+        study.refresh();
+        return removed;
+      }} />
+    </Suspense>
   );
 }
 
@@ -209,13 +240,17 @@ function Home() {
         })
       : "";
   function start() {
-    if (card && !due && !busy) refresh();
+    if (window.kotoba && card && !due && !busy) void router.navigate({ to: "/mine" });
+    else if (card && !due && !busy) refresh();
     else void router.navigate({ to: "/review" });
   }
   return (
     <>
       <header className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium">
-        <span className="mr-auto" />
+        <Button id="mine" className="mr-auto text-emerald-200"
+          disabled={busy} onClick={() => void router.navigate({ to: "/mine" })}>
+          ＋ 例文を追加
+        </Button>
         <Tools />
       </header>
       <div
@@ -255,21 +290,13 @@ function Home() {
         <div className="mb-7 text-sm text-neutral-400" aria-live="polite">
           {card ? "復習済み " + reviewed + "回" + next : error ? "" : "読み込み中…"}
         </div>
-        <button
-          id="start"
-          className="flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-full bg-emerald-200 font-semibold text-emerald-950 active:scale-95"
-          onClick={start}
-        >
-          {card && !due ? "復習リストを更新" : reviewed ? "復習を続ける" : "復習を始める"}
+        <Button id="start" variant="default" size="lg" onClick={start} disabled={busy}>
+          {card && !due ? (window.kotoba ? "例文を追加" : "復習リストを更新") : reviewed ? "復習を続ける" : "復習を始める"}
           <ArrowRightIcon size={21} weight="bold" />
-        </button>
-        <button
-          id="history"
-          className="mt-2 min-h-12 shrink-0 text-sm font-medium text-neutral-300"
-          onClick={actions.stats}
-        >
+        </Button>
+        <Button id="history" variant="ghost" className="mt-2 min-h-12 text-sm" onClick={actions.stats}>
           統計を見る
-        </button>
+        </Button>
       </div>
     </>
   );

@@ -1,6 +1,24 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./features/mining/mining.css";
 @source "./index.html";
 @source "./features";
 @source "./main.tsx";
+
+@layer base {
+  button {
+    @apply cursor-pointer touch-manipulation transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 motion-reduce:transition-none;
+  }
+  button:enabled:not([data-slot="button"]) {
+    @apply hover:brightness-125;
+  }
+}
+
+#desktop, #desktop + main header, #desktop + main::before { -webkit-app-region: drag; }
+#desktop :is(button, form), #desktop + main :is(button, input, a, select, textarea) { -webkit-app-region: no-drag; }
+#desktop + main::before { content: ""; position: fixed; inset: 0 0 auto; height: 56px; pointer-events: none; }
+#desktop + main header { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); }
+#desktop + main:has(#mining) { padding-top: 40px; }
+#desktop + main #mining { max-height: calc(96dvh - 40px); }
+#desktop:not([hidden]) + main { display: none; }

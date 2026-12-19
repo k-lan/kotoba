@@ -1,0 +1,4 @@
+#movie_player > kotoba-miner { position: absolute; inset: 0; z-index: 59; pointer-events: none; }
+#movie_player:has(> kotoba-miner[data-caption]) .ytp-caption-window-container { opacity: 0; pointer-events: none; }
+#movie_player:is(.ad-showing,.ad-interrupting) > kotoba-miner { display: none; }
+#movie_player.ytp-autohide > kotoba-miner:not([data-enabled]) { visibility: hidden; }

@@ -42,3 +42,11 @@ test("one documented external API exception across all features", () => {
   check(external, override);
   assert.throws(() => check("src/features/b/external/api.ts", override), /No comments/);
 });
+
+test("extension modules share public features without exposing browser APIs to features", () => {
+  const check = createChecker();
+  check("src/extension/youtube.tsx", 'import "../features/mining/index.ts"');
+  check("src/extension/youtube.tsx", 'import "./bridge.ts"');
+  assert.throws(() => check("src/extension/youtube.tsx", 'import "../features/mining/editor.tsx"'), /boundary/);
+  assert.throws(() => check(feature, 'import "../../extension/bridge.ts"'), /boundary/);
+});

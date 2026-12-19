@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { locate, pausedCue, recentClip, timing, validate } from "../src/features/mining/model.ts";
+import { parseSubtitles, readSubtitles, synchronize } from "../src/features/mining/subtitles.ts";
+import { preferred } from "../src/features/mining/local.ts";
+import { allowed } from "../tools/mining/server.mjs";
+
+test("SRT and WebVTT preserve multiline Japanese and sort by start time", async () => {
+  const source = "\uFEFFWEBVTT\r\n\r\nlate\r\n00:03.100 --> 00:04.250 align:start\r\n次\r\n\r\n" +
+    "2\r\n00:00:01,120 --> 00:00:02,000\r\n<i>音</i>と\r\n絵\r\n";
+  assert.deepEqual(await readSubtitles(new File([source], "video.vtt")), [
+    { start: 1.12, end: 2, text: "音と\n絵" }, { start: 3.1, end: 4.25, text: "次" },
+  ]);
+  assert.throws(() => parseSubtitles("00:00:02 --> 00:00:01\n逆\n\n00:60:90 --> 00:61:02\n無効"));
+});
+
+test("ASS ignores styles, honors centiseconds and retains commas", () => {
+  const cues = parseSubtitles("[Events]\nDialogue: 0,1:02:03.40,1:02:05.05,Default,,0,0,0,,{\\i1}朝,昼\\N夜");
+  assert.deepEqual(cues, [{ start: 3723.4, end: 3725.05, text: "朝,昼\n夜" }]);
+});
+
+test("the displayed and captured intervals use the same offset without cumulative drift", () => {
+  const lines = [{ start: 1, end: 3, text: "朝" }, { start: 4, end: 6, text: "昼" }];
+  const early = synchronize(lines, -2, 5);
+  assert.deepEqual(timing(early[0], 5, 2), { start: 0, end: 1, frame: 0.5 });
+  const late = synchronize(lines, 1, 3);
+  assert.deepEqual(late, [{ start: 2, end: 3, text: "朝" }]);
+  assert.deepEqual(timing(late[0], 3, 2.25), { start: 2, end: 3, frame: 2.25 });
+  assert.equal(timing(late[0], 3, 2.98).frame, 2.5);
+  for (const [start, end, frame] of [[-1,2,1], [0,61,5], [5,4,5], [3,4,4], [0,2,NaN], [99,101,99]]) {
+    assert.throws(() => validate({ start, end, frame }, 100));
+  }
+});
+
+test("auto-pause keeps the completed line at a shared subtitle boundary", () => {
+  const cues = [{ start: 0, end: 2, text: "朝" }, { start: 2, end: 3, text: "昼" }];
+  assert.equal(pausedCue(cues, 1.97), 0);
+  assert.equal(pausedCue(cues, 2.01), 0);
+  assert.equal(pausedCue(cues, 2.5), -1);
+});
+
+test("prefer Japanese dialogue over dubs, commentary and signs, then untagged text", () => {
+  const track = (index, language, title, codec = "ass") => ({ index, language, title, codec });
+  const english = track(0, "eng", "Dialogue");
+  assert.equal(preferred([english, track(1, "jpn", "Commentary"), track(2, "jpn", "Stereo")], true), "2");
+  assert.equal(preferred([english], false), "");
+  assert.equal(preferred([english, track(1, "jpn", "Signs & Songs"), track(2, "", "SRT", "subrip")], false), "2");
+  assert.equal(preferred([track(1, "", "ASS"), track(2, "", "SRT", "subrip")], false), "2");
+});
+
+test("local media requests require the local peer, matching origin and custom header", () => {
+  const headers = { host: "localhost:5173", origin: "http://localhost:5173", "x-kotoba": "mining" };
+  const req = { headers, method: "POST", socket: { remoteAddress: "::1" } };
+  assert.ok(allowed(req));
+  assert.ok(!allowed({ ...req, socket: { remoteAddress: "192.0.2.1" } }));
+  assert.ok(!allowed({ ...req, method: "GET" }));
+  for (const change of [{ origin: "http://localhost:3000" }, { "x-kotoba": "" },
+    { host: "example.org", origin: "http://example.org" }])
+    assert.ok(!allowed({ ...req, headers: { ...headers, ...change } }));
+});
+
+test("underline Japanese missing from vocabulary or marked unknown, respecting compounds and readings", async () => {
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const annotate = annotator([
+    { word: "高校生活", reading: "こうこうせいかつ", status: "KNOWN" },
+    { word: "犬", reading: "イヌ", status: "IGNORED" },
+    { word: "猫", reading: "ねこ", status: "UNKNOWN" },
+  ]);
+  const text = "高校生活、いぬ。猫！傘 2026";
+  const tokens = annotate(text);
+  assert.equal(tokens.map(t => t.text).join(""), text);
+  assert.deepEqual(tokens.filter(t => t.unknown).map(t => t.text), ["猫", "傘"]);
+});
+
+test("the hosted helper accepts only the configured origin and local endpoint", () => {
+  const site = "https://example.org";
+  const headers = { host: "127.0.0.1:47183", origin: site, "x-kotoba": "mining" };
+  const req = { headers, method: "POST", socket: { remoteAddress: "127.0.0.1" } };
+  assert.ok(allowed(req, site));
+  assert.ok(allowed({ ...req, method: "OPTIONS" }, site));
+  assert.ok(!allowed(req, "https://other.example.org"));
+  assert.ok(!allowed({ ...req, headers: { ...headers, host: "localhost:5173" } }, site));
+  assert.ok(!allowed(req));
+});
+
+test("navigation keeps both neighbors during gaps and restores overlapping dialogue", () => {
+  const lines = [{ start: 2, end: 6 }, { start: 3, end: 4 }, { start: 15, end: 18 }];
+  assert.equal(locate(lines, 3.5).current, 1);
+  assert.equal(locate(lines, 4).current, 0);
+  assert.deepEqual(locate(lines, 12), { current: -1, previous: 1, next: 2 });
+  assert.deepEqual(recentClip(12, 18), { start: 7, end: 12, text: "" });
+  assert.equal(recentClip(3, 18).end, 3);
+  assert.equal(recentClip(0, 2).end, 2);
+});
