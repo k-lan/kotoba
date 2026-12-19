@@ -23,7 +23,9 @@ export function mountReview(
   let cards: readonly Card[] = samples;
   let position = 0;
   let shown = false;
+  const player = new Audio();
   let stop = () => {};
+  let pendingAudio: File | undefined;
   let media: ReadonlyMap<string, File> = new Map();
   const status = get("#status", HTMLElement);
   const scene = get("#scene", HTMLImageElement);
@@ -84,9 +86,21 @@ export function mountReview(
     next.disabled = position === cards.length - 1;
   }
 
-  function move(index: number) {
+  function replay() {
     stop();
     status.textContent = "";
+    stop = play(player, current(), media, message => (status.textContent = message));
+  }
+
+  function autoplay() {
+    if (session?.note && current().audio && !document.hidden) replay();
+  }
+
+  function move(index: number, keepAudio = false) {
+    if (!keepAudio) {
+      stop();
+      status.textContent = "";
+    }
     position = index;
     const file = media.get(current().image);
     if (file !== imageFile) {
@@ -114,14 +128,12 @@ export function mountReview(
   });
 
   scene.onerror = () => { scene.hidden = true; };
-  playButton.onclick = () => {
-    stop();
-    status.textContent = "";
-    stop = play(current(), media, (message) => (status.textContent = message));
-  };
+  playButton.onclick = replay;
+  window.addEventListener("pagehide", () => stop());
   flip.onclick = () => {
     shown = !shown;
     render();
+    if (shown) autoplay();
   };
   get("#back", HTMLButtonElement).onclick = () => move(position - 1);
   get("#next", HTMLButtonElement).onclick = () => move(position + 1);
@@ -129,12 +141,16 @@ export function mountReview(
   render();
   return {
     advance() {
+      stop();
       const nextCard = session?.upcoming?.[0];
       if (!nextCard || [nextCard.audio,nextCard.image].some(name => name && !media.has(name))) return;
       const previous = cards;
       cards = [nextCard];
       move(0);
+      autoplay();
+      pendingAudio = media.get(nextCard.audio);
       return () => {
+        pendingAudio = undefined;
         cards = previous;
         move(0);
         shown = true;
@@ -168,7 +184,10 @@ export function mountReview(
       get("#wake", HTMLElement).textContent = value.wake
         ? "Next review · " + value.wake.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
         : "";
-      move(0);
+      const confirmed = !!pendingAudio && !!value.note && pendingAudio === media.get(value.note.audio);
+      pendingAudio = undefined;
+      move(0, confirmed);
+      if (!confirmed) autoplay();
     },
     load(imported: readonly Card[], total: number) {
       if (!imported.length) throw new Error("Empty deck");

@@ -30,6 +30,7 @@ export const samples: readonly [Card, ...Card[]] = [
 ];
 
 export function play(
+  player: HTMLAudioElement,
   card: Card,
   files: ReadonlyMap<string, File>,
   report: (message: string) => void,
@@ -37,14 +38,22 @@ export function play(
   const file = files.get(card.audio);
   if (file) {
     const url = URL.createObjectURL(file);
-    const player = new Audio(url);
+    player.src = url;
+    let active = true;
     const stop = () => {
+      if (!active) return;
+      active = false;
+      player.onended = null;
       player.pause();
+      player.removeAttribute("src");
       URL.revokeObjectURL(url);
     };
     player.onended = stop;
-    player.play().catch(() => {
-      if (!player.paused || player.error) report("Could not play this file.");
+    player.play().catch((error: unknown) => {
+      if (!active) return;
+      report(error instanceof DOMException && error.name === "NotAllowedError"
+        ? "Tap play to start audio."
+        : "Could not play this file.");
       stop();
     });
     return stop;
