@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { origin, authenticate, session, logout } from "../worker/auth.ts";
+import { createEmptyCard, generatorParameters } from "ts-fsrs";
+import { media, rate, stats, today, undo } from "../worker/study.ts";
 import worker from "../worker/index.ts";
 
 const hash = value => createHash("sha256").update(value).digest("hex");
@@ -17,8 +19,9 @@ function database() {
       let args = [];
       return {
         bind(...values) { args = values; return this; },
-        first() { return statement.get(...args); },
-        run() { return {meta:statement.run(...args)}; },
+        first(key) { const row = statement.get(...args); return key ? row?.[key] : row; },
+        all() { return {results:statement.all(...args)}; },
+        run() { return statement.columns().length ? this.all() : {meta:statement.run(...args)}; },
       };
     },
     batch(statements) { return statements.map(s => s.run()); },
@@ -33,7 +36,7 @@ function post(data, cookie="") {
 
 test("private API and app bundles require a session", async () => {
   const DB = database();
-  for (const path of ["/api/today","/api/rate","/api/words","/api/media","/assets/app.js"]) {
+  for (const path of ["/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js"]) {
     const response = await worker.fetch(new Request(origin+path, {method:"POST",headers:{origin}}),{DB});
     assert.equal(response.status,401);
     assert.match(response.headers.get("Cache-Control"), /no-store/);
@@ -81,4 +84,54 @@ test("the signed-out page has no product identity", () => {
   assert.match(page, /<title>Sign in<\/title>/);
   for (const source of [page, readFileSync("worker/login.ts","utf8")])
     assert.doesNotMatch(source, /kotoba|ことば|japanese listening/i);
+});
+
+test("look ahead two cards and undo only the latest unchanged rating once", async () => {
+  const db = database();
+  for (const name of ["0001_study","0003_fsrs"])
+    db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
+  db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
+  const before = createEmptyCard(new Date(1000));
+  for (const id of ["a","b","c","d"]) {
+    db.sql.prepare("INSERT INTO cards(id,sentence,created_ms) VALUES(?,?,0)").run(id,id);
+    db.sql.prepare("INSERT INTO schedules VALUES(?,'reading',0,1000,?,0)").run(id,JSON.stringify(before));
+  }
+  const view = async () => (await today(db)).json();
+  const first = await view();
+  assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c"]);
+  const submit = (id,revision=0) => rate(db,post({id,revision,rating:3}));
+  const a = await (await submit("a")).json();
+  const b = await (await submit("b")).json();
+  assert.equal((await undo(db,post(a))).status,409);
+  assert.equal((await undo(db,post(b))).status,204);
+  assert.equal((await undo(db,post(b))).status,409);
+  assert.equal((await submit("b")).status,409);
+  const restored = await view();
+  assert.equal(restored.id,"b");
+  assert.equal(restored.revision,2);
+  assert.equal(restored.reviewed,1);
+  const week = await (await stats(db)).json();
+  assert.equal(week.length,7);
+  assert.equal(week.at(-1).total,1);
+  assert.equal(week.at(-1).again,0);
+  assert.equal(restored.due,3);
+  const row = db.sql.prepare("SELECT * FROM schedules WHERE card_id='b'").get();
+  assert.equal(row.due_ms,1000);
+  assert.deepEqual(JSON.parse(row.state_json),JSON.parse(JSON.stringify(before)));
+  const newer = await (await submit("b",2)).json();
+  db.sql.exec("UPDATE schedules SET revision=revision+1 WHERE card_id='b'");
+  assert.equal((await undo(db,post(newer))).status,409);
+  assert.equal((await view()).reviewed,2);
+  db.sql.close();
+});
+
+test("serve the compact image range and retain original media fallback", async () => {
+  const db = database();
+  db.sql.exec("INSERT INTO media VALUES ('image.jpg','original',10,100),('thumb/image.jpg.webp','compact',5,8),('a.mp3','audio',2,20)");
+  const requests = [];
+  const bucket = {get(key,{range}) { requests.push([key,range]); return {body:null}; }};
+  assert.equal((await media(db,bucket,"image.jpg")).headers.get("Content-Type"),"image/webp");
+  assert.equal((await media(db,bucket,"a.mp3")).headers.get("Content-Type"),"audio/mpeg");
+  assert.deepEqual(requests,[["v1/compact",{offset:5,length:8}],["v1/audio",{offset:2,length:20}]]);
+  db.sql.close();
 });

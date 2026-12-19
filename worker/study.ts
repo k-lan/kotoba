@@ -21,35 +21,52 @@ async function model(db: D1Database) {
   return fsrs({ enable_fuzz: false, w: JSON.parse(weights) });
 }
 
-export async function today(db: D1Database) {
+async function queue(db: D1Database) {
   const now = new Date();
   const start = Math.floor((+now+18000000)/86400000)*86400000-18000000;
   const scheduler = await model(db);
   const [rows, totals] = await db.batch<Row | {total:number;wake:number|null;reviewed:number}>([
     db.prepare("SELECT * FROM schedules WHERE suspended=0 AND due_ms<=? ORDER BY due_ms,card_id").bind(+now),
-    db.prepare("SELECT count(*) total,min(CASE WHEN suspended=0 AND due_ms>? THEN due_ms END) wake,(SELECT count(*) FROM reviews WHERE reviewed_ms>=?) reviewed FROM schedules").bind(+now,start),
+    db.prepare("SELECT count(*) total,min(CASE WHEN suspended=0 AND due_ms>? THEN due_ms END) wake,(SELECT count(*) FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL) reviewed FROM schedules").bind(+now,start),
   ]);
   const summary = totals?.results[0];
   if (!summary || !("total" in summary)) throw new Error("Missing totals");
-  let first: Row | undefined;
-  let minimum = Infinity;
+  const ranked = [];
   for (const row of rows?.results ?? []) {
     if (!("card_id" in row)) continue;
     const card = state(row);
     const score = card.state === 2 ? scheduler.get_retrievability(card, now, false) : -1;
-    if (score < minimum) {
-      minimum = score;
-      first = row;
-    }
+    ranked.push({ row, score });
   }
-  const stats = { ...summary, due: rows?.results.length ?? 0, available: 0 };
-  if (!first) return Response.json(stats);
-  const note = await db.prepare("SELECT sentence ja,target,definition,coalesce(audio_key,'') audio,coalesce(image_key,'') image FROM cards WHERE id=?").bind(first.card_id).first();
+  ranked.sort((a,b) => a.score - b.score);
+  const stats = { ...summary, due: ranked.length, available: 0 };
+  const first = ranked[0]?.row;
+  if (!first) return stats;
+  const notes = await db.batch(ranked.slice(0,3).map(({row}) =>
+    db.prepare("SELECT sentence ja,target,definition,coalesce(audio_key,'') audio,coalesce(image_key,'') image FROM cards WHERE id=?").bind(row.card_id)
+  ));
+  const [note, ...upcoming] = notes.flatMap(result => result.results);
   const grades: Grade[] = [1,2,3,4];
-  return Response.json({
-    ...stats, note, id:first.card_id, revision:first.revision,
+  return {
+    ...stats, note, upcoming, id:first.card_id, revision:first.revision,
     intervals: grades.map(grade => +scheduler.next(state(first), now, grade).card.due - +now),
-  });
+  };
+}
+
+export async function today(db: D1Database) {
+  return Response.json(await queue(db));
+}
+
+export async function stats(db: D1Database) {
+  const start = Math.floor((Date.now()+18000000)/86400000)*86400000-18000000-6*86400000;
+  const {results} = await db.prepare(`SELECT CAST((reviewed_ms-?)/86400000 AS INTEGER) AS day,count(*) AS total,sum(rating=1) AS again
+    FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL GROUP BY day`)
+    .bind(start,start).all<{day:number;total:number;again:number}>();
+  return Response.json(Array.from({length:7}, (_,i) => {
+    const row = results.find(day => day.day === i);
+    const day = new Date(start+i*86400000+32400000).toISOString().slice(5,10);
+    return {day,total:row?.total ?? 0,again:row?.again ?? 0};
+  }));
 }
 
 export async function rate(db: D1Database, request: Request) {
@@ -62,20 +79,43 @@ export async function rate(db: D1Database, request: Request) {
   const scheduler = await model(db);
   const before = state(row);
   const { card, log } = scheduler.next(before, now, rating);
+  const eventId = crypto.randomUUID();
   const [event, changed] = await db.batch([
     db.prepare("INSERT INTO reviews(event_id,card_id,skill,reviewed_ms,rating,event_json) SELECT ?,card_id,skill,?,?,? FROM schedules WHERE card_id=? AND skill=? AND revision=? AND suspended=0")
-      .bind(crypto.randomUUID(),+now,rating,JSON.stringify({before,after:card,log}),id,row.skill,revision),
+      .bind(eventId,+now,rating,JSON.stringify({before,after:card,log,revision}),id,row.skill,revision),
     db.prepare("UPDATE schedules SET due_ms=?,state_json=?,revision=revision+1 WHERE card_id=? AND skill=? AND revision=? AND suspended=0")
       .bind(+card.due,JSON.stringify(card),id,row.skill,revision),
   ]);
-  return new Response(null,{status:event?.meta.changes && changed?.meta.changes ? 204 : 409});
+  if (!event?.meta.changes || !changed?.meta.changes) return new Response(null,{status:409});
+  return Response.json({eventId, next:await queue(db).catch(() => undefined)});
+}
+
+export async function undo(db: D1Database, request: Request) {
+  const { eventId } = await request.json<{eventId:string}>();
+  const event = await db.prepare("SELECT card_id,skill,event_json FROM reviews WHERE event_id=? AND seq=(SELECT max(seq) FROM reviews)")
+    .bind(eventId).first<{card_id:string;skill:string;event_json:string}>();
+  if (!event) return new Response(null,{status:409});
+  const { before, revision, undone }: {before:Card;revision:number;undone?:string} = JSON.parse(event.event_json);
+  if (undone || !Number.isInteger(revision)) return new Response(null,{status:409});
+  const marker = crypto.randomUUID();
+  const [, restored] = await db.batch([
+    db.prepare(`UPDATE reviews SET event_json=json_set(event_json,'$.undone',?)
+      WHERE event_id=? AND seq=(SELECT max(seq) FROM reviews) AND json_extract(event_json,'$.undone') IS NULL
+      AND EXISTS (SELECT 1 FROM schedules WHERE card_id=? AND skill=? AND revision=? AND suspended=0)`)
+      .bind(marker,eventId,event.card_id,event.skill,revision+1),
+    db.prepare(`UPDATE schedules SET due_ms=?,state_json=?,revision=revision+1 WHERE card_id=? AND skill=?
+      AND EXISTS (SELECT 1 FROM reviews WHERE event_id=? AND json_extract(event_json,'$.undone')=?)`)
+      .bind(+new Date(before.due),JSON.stringify(before),event.card_id,event.skill,eventId,marker),
+  ]);
+  return new Response(null,{status:restored?.meta.changes ? 204 : 409});
 }
 
 export async function media(db: D1Database, bucket: R2Bucket, name: string) {
-  const entry = await db.prepare("SELECT pack,start,bytes FROM media WHERE name=?").bind(name)
-    .first<{pack:string;start:number;bytes:number}>();
+  const thumb = "thumb/" + name + ".webp";
+  const entry = await db.prepare("SELECT name,pack,start,bytes FROM media WHERE name IN (?,?) ORDER BY name=? DESC LIMIT 1")
+    .bind(name,thumb,thumb).first<{name:string;pack:string;start:number;bytes:number}>();
   const types = new Map([["mp3","audio/mpeg"],["jpg","image/jpeg"],["png","image/png"],["webp","image/webp"]]);
-  const type = types.get(name.split(".").pop() ?? "");
+  const type = types.get(entry?.name.split(".").pop() ?? "");
   if (!entry || !type) return new Response(null,{status:404});
   const file = await bucket.get("v1/"+entry.pack,{range:{offset:entry.start,length:entry.bytes}});
   if (!file) return new Response(null,{status:503});

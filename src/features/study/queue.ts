@@ -55,12 +55,12 @@ export function queue(items: Item[], now: Date) {
   const fresh = active.filter((i) => i.introduced === undefined)
     .sort((a, b) => a.added - b.added);
   const available = Math.min(fresh.length, Math.max(0, limit - introduced));
-  const first = due[0]?.item ?? (available ? fresh[0] : undefined);
+  const [first, ...upcoming] = [...due.slice(0,3).map(entry => entry.item), ...fresh.slice(0, Math.min(3, available))].slice(0,3);
   const tomorrow = new Date(day);
   tomorrow.setDate(day.getDate() + 1);
   const next = pending[due.length]?.schedule.due;
   const wake = fresh.length && (!next || tomorrow < next) ? tomorrow : next;
-  return { first, due: due.length, available, introduced, wake, total: items.length };
+  return { first, upcoming, due: due.length, available, introduced, wake, total: items.length };
 }
 
 export function interval(ms: number) {

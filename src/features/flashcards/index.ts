@@ -1,15 +1,20 @@
+export { enableShake } from "./gestures.ts";
+import { tapZones } from "./gestures.ts";
 import { renderDefinition } from "./definition.ts";
 import { play, samples, type Card } from "./audio.ts";
 
+type Submit = () => Promise<() => Promise<void>>;
+
 type Session = {
   note: Card | undefined;
+  upcoming?: Card[];
   media: ReadonlyMap<string, File>;
   reviewed: number;
   available: number;
   due: number;
   total: number;
   wake: Date | undefined;
-  choices: { name: string; wait: string; submit: () => Promise<void> }[];
+  choices: { name: string; wait: string; submit: Submit }[];
 };
 
 export function mountReview(
@@ -34,6 +39,7 @@ export function mountReview(
   const back = get("#back", HTMLButtonElement);
   const next = get("#next", HTMLButtonElement);
   let imageUrl = "";
+  let imageFile: File | undefined;
 
   function current() {
     const card = cards[position];
@@ -43,13 +49,16 @@ export function mountReview(
   window.speechSynthesis?.getVoices();
 
   function render() {
+    article.scrollTop = 0;
     const empty = !!session && !session.note;
     const card = current();
-    get("#deck", HTMLElement).textContent = session ? "Today" : cards === samples ? "Samples" : "Preview";
+    get("#deck", HTMLElement).textContent = session ? "" : cards === samples ? "Samples · " : "Preview · ";
     get("#count", HTMLElement).textContent = session
-      ? session.due + " due · " + session.available + " new"
+      ? session.due + " due" + (session.available ? " · " + session.available + " new" : "")
       : position + 1 + " / " + cards.length;
     summary.hidden = !empty;
+    article.classList.toggle("studying", !!session);
+    get("footer", HTMLElement).classList.toggle("prompt", !!session && !shown);
     back.hidden = next.hidden = !!session;
     save.hidden = !!session || cards === samples;
     ratings.hidden = !session || !shown;
@@ -59,6 +68,7 @@ export function mountReview(
     passage.hidden = !textFirst;
     passage.textContent = textFirst ? card.ja : "";
     article.classList.toggle("reading", textFirst);
+    article.classList.toggle("listening", !empty && !shown && !textFirst);
     playButton.hidden = empty;
     get("footer", HTMLElement).hidden = empty;
     article.classList.toggle("revealed", shown);
@@ -78,19 +88,30 @@ export function mountReview(
     stop();
     status.textContent = "";
     position = index;
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
     const file = media.get(current().image);
-    scene.hidden = true;
-    scene.removeAttribute("src");
-    imageUrl = "";
-    if (file && file.type.startsWith("image/")) {
-      imageUrl = URL.createObjectURL(file);
-      scene.src = imageUrl;
-      scene.hidden = false;
+    if (file !== imageFile) {
+      imageFile = file;
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      scene.hidden = true;
+      scene.removeAttribute("src");
+      imageUrl = "";
+      if (file && file.type.startsWith("image/")) {
+        imageUrl = URL.createObjectURL(file);
+        scene.src = imageUrl;
+        scene.hidden = false;
+      }
     }
     shown = false;
     render();
   }
+
+  tapZones(article, zone => {
+    if (session && !session.note) return;
+    if (zone === "middle" && !shown) flip.click();
+    else if (session && shown && zone !== "middle") {
+      ratings.querySelectorAll("button")[zone === "left" ? 0 : 2]?.click();
+    }
+  });
 
   scene.onerror = () => { scene.hidden = true; };
   playButton.onclick = () => {
@@ -107,10 +128,27 @@ export function mountReview(
 
   render();
   return {
+    advance() {
+      const nextCard = session?.upcoming?.[0];
+      if (!nextCard || [nextCard.audio,nextCard.image].some(name => name && !media.has(name))) return;
+      const previous = cards;
+      cards = [nextCard];
+      move(0);
+      return () => {
+        cards = previous;
+        move(0);
+        shown = true;
+        render();
+      };
+    },
+    space() {
+      if (!flip.hidden) flip.click();
+      else if (!ratings.hidden) ratings.querySelectorAll("button")[2]?.click();
+    },
     preview() {
       return { notes: cards, files: media };
     },
-    study(value: Session, rate: (submit: () => Promise<void>) => void) {
+    study(value: Session, rate: (submit: Submit) => void) {
       session = value;
       cards = value.note ? [value.note] : samples;
       media = value.media;
@@ -131,7 +169,6 @@ export function mountReview(
         ? "Next review · " + value.wake.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
         : "";
       move(0);
-      if (value.note) status.textContent = value.reviewed + (value.reviewed === 1 ? " rating today" : " ratings today");
     },
     load(imported: readonly Card[], total: number) {
       if (!imported.length) throw new Error("Empty deck");

@@ -12,7 +12,8 @@ interface Study extends DBSchema {
       id: string;
       cardId: string;
       skill: "listening" | "reading";
-      reviewed: number;
+      reviewed: number | null;
+      undoneReview?: number;
       rating: Grade;
       before: Item["schedule"];
       after: Item["schedule"];
@@ -117,14 +118,28 @@ export async function grade(item: Item, rating: Grade) {
     throw new Error("This card changed in another tab. Reopen Today.");
   const now = new Date();
   const { card } = schedulerFor(saved).next(saved.schedule, now, rating);
+  const id = crypto.randomUUID();
   await Promise.all([
     cards.put({ ...saved, schedule: card, introduced: saved.introduced ?? +now }),
     tx.objectStore("reviews").add({
-      id: crypto.randomUUID(),
+      id,
       skill: saved.note.audio ? "listening" : "reading",
       cardId: saved.id,
       reviewed: +now, rating, before: saved.schedule, after: card,
     }),
     tx.done,
   ]);
+  return async () => {
+    const change = (await db).transaction(["cards", "reviews"], "readwrite");
+    const reviews = change.objectStore("reviews");
+    const latest = await reviews.index("reviewed").openCursor(null, "prev");
+    const current = await change.objectStore("cards").get(saved.id);
+    if (latest?.value.id !== id || current?.schedule.reps !== card.reps)
+      throw new Error("Review changed elsewhere. Reopen Today.");
+    await Promise.all([
+      change.objectStore("cards").put(saved),
+      reviews.put({ ...latest.value, reviewed: null, undoneReview: +now }),
+      change.done,
+    ]);
+  };
 }

@@ -1,6 +1,20 @@
 import { load, save } from "./data.ts";
 import { parse, mapWords } from "./parse.ts";
 
+type Word = {word:string;reading:string;status:string};
+let cached: Promise<Word[]> | undefined;
+
+function normalize(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
+}
+
+async function vocabulary(): Promise<Word[]> {
+  const response = await fetch("/api/words", { method:"POST" });
+  if (response.status === 401) location.replace("/");
+  if (!response.ok) throw new Error("Could not load vocabulary. Reopen Words to retry.");
+  return response.json();
+}
+
 export async function open(get: <T extends HTMLElement>(selector: string, type: new () => T) => T) {
   const dialog = get("#words", HTMLDialogElement);
   const file = get("#json", HTMLInputElement);
@@ -14,21 +28,38 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
   const sample = get("#sample", HTMLElement);
   const submit = get("#words form button", HTMLButtonElement);
   const hosted = document.documentElement.dataset["study"] === "cloud";
-  let words: {word:string;reading:string;status:string}[] = [];
-  if (hosted) {
-    const response = await fetch("/api/words", { method:"POST" });
-    if (response.status === 401) location.replace("/");
-    if (!response.ok) throw new Error("Could not load vocabulary");
-    words = await response.json();
-    get("#words p", HTMLElement).hidden = true;
-    get("#words label", HTMLElement).hidden = true;
-  } else words = await load() ?? [];
+  let words: Word[] = [];
+  const matches = get("#matches", HTMLElement);
+  get("#words p", HTMLElement).hidden = hosted;
+  get("#words label", HTMLElement).hidden = hosted;
+  get("#exitWords", HTMLButtonElement).onclick = () => dialog.close();
+  matches.textContent = "Loading words…";
+  search.oninput = null;
+  results.replaceChildren();
+  dialog.showModal();
+  search.focus();
+  search.select();
+  try {
+    words = hosted ? await (cached ??= vocabulary()) : await load() ?? [];
+  } catch (error) {
+    cached = undefined;
+    matches.textContent = String(error);
+    return;
+  }
 
+  let index = words.map(entry);
+  function entry(word: Word) {
+    return { word, fields: [normalize(word.word),normalize(word.reading)], status:normalize(word.status) };
+  }
   function render() {
-    const query = search.value.trim().toLowerCase();
-    const hits = words.filter((w) =>
-      [w.word, w.reading, w.status].some((s) => s.toLowerCase().includes(query)),
-    );
+    const query = normalize(search.value.trim());
+    const groups: [Word[],Word[],Word[]] = [[],[],[]];
+    if (query) for (const {word,fields,status} of index) {
+      if (fields.includes(query)) groups[0].push(word);
+      else if (fields.some(field => field.startsWith(query))) groups[1].push(word);
+      else if (fields.some(field => field.includes(query)) || status.includes(query)) groups[2].push(word);
+    }
+    const hits = query ? groups.flat() : words;
     get("#matches", HTMLElement).textContent = hits.length.toLocaleString() + " of " +
       words.length.toLocaleString() + " entries" + (hits.length > 50 ? " · first 50 shown" : "");
     results.replaceChildren(...hits.slice(0, 50).map((w) => {
@@ -42,7 +73,6 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
   feedback.textContent = "";
   form.hidden = true;
   search.oninput = render;
-  get("#exitWords", HTMLButtonElement).onclick = () => dialog.close();
   file.onchange = async () => {
     form.hidden = true;
     feedback.textContent = "";
@@ -80,6 +110,7 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
           const mapped = mapWords(rows, term.value, reading.value, status.value);
           await save(mapped);
           words = mapped;
+          index = words.map(entry);
           form.hidden = true;
           search.value = "";
           feedback.textContent = words.length.toLocaleString() + " entries saved locally.";
@@ -95,5 +126,4 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
     }
   };
   render();
-  dialog.showModal();
 }

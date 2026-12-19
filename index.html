@@ -1,14 +1,20 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>Kotoba · Listening</title>
   <link rel="stylesheet" href="/src/style.css" />
   <main>
     <header>
-      <button id="today">Today</button>
-      <span><span id="deck"></span> · <span id="count"></span></span>
-      <nav><button id="vocab">Words</button><button id="import">Import</button></nav>
+      <button id="undo" aria-label="Undo last rating" disabled>↶</button>
+      <span><span id="deck"></span><span id="count"></span></span>
+      <nav>
+        <button id="vocab">Words</button>
+        <button id="menu" aria-label="Menu" aria-haspopup="dialog">•••</button>
+      </nav>
     </header>
     <p role="status" id="notice"></p>
     <button id="save" hidden>Save to device</button>
@@ -17,7 +23,7 @@
         <h2 id="headline"></h2><p id="stats"></p><p id="wake"></p>
       </div>
       <h1 id="passage" lang="ja" hidden></h1>
-      <img id="scene" alt="" hidden />
+      <img id="scene" draggable="false" alt="" hidden />
       <button id="play" aria-label="Play sentence">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M6 3L21 12L6 21Z" fill="currentColor"/>
@@ -39,6 +45,24 @@
       <button id="next" aria-label="Next card">→</button>
     </footer>
   </main>
+  <dialog id="options" aria-label="Menu">
+    <button id="closeOptions" aria-label="Close menu">×</button>
+    <h2>Menu</h2>
+    <nav>
+      <button id="statsButton">Statistics</button>
+      <button id="today">Refresh queue</button>
+      <button id="shake" aria-pressed="false" hidden>Shake to undo</button>
+      <button id="import">Import</button>
+    </nav>
+    <p>Tap the middle to reveal. On the answer, tap left for Again or right for Good.</p>
+    <p>Space reveals or grades Good. ⌘Z undoes the last rating.</p>
+  </dialog>
+  <dialog id="statistics" aria-labelledby="statsTitle">
+    <button id="closeStats" aria-label="Close statistics">×</button>
+    <h2 id="statsTitle">Statistics</h2>
+    <div id="metrics"></div>
+    <div id="week" role="status"></div>
+  </dialog>
   <dialog id="anki" aria-labelledby="title">
     <button id="close" aria-label="Close">×</button>
     <h2 id="title">Preview Anki notes</h2>
