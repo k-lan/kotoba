@@ -7,6 +7,10 @@ const keys = new Map([
 export function shortcut(event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing">) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
   const action = keys.get(event.key.toLowerCase());
-  if (event.shiftKey) return action === "hide" ? "secondary" : undefined;
+  if (event.shiftKey) {
+    if (action === "hide") return "secondary";
+    if (action === "browser") return "menu";
+    return;
+  }
   return action;
 }

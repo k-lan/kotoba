@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { youtubeLink, type Save } from "../features/mining/index.ts";
 import { annotator } from "../features/vocabulary/index.ts";
 import { encode, type Reply, type Request } from "./bridge.ts";
+import { changePanel, type Panel, type Command } from "./menu.ts";
 import { Overlay } from "./overlay.tsx";
 
 declare const OVERLAY_CSS: string;
@@ -34,11 +35,17 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
   };
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
-  let enabled = false;
+  let panel: Panel = { menu: "compact", transcript: false };
   let mounted: ReturnType<typeof mount> | undefined;
 
-  function toggle() {
-    enabled = !enabled;
+  function command(action: Command) {
+    panel = changePanel(panel, action);
+    if (action === "toggle" && panel.menu === "open") {
+      void client.refetchQueries({
+        type: "active",
+        predicate: query => query.state.status === "error" && ["words", "captions"].includes(String(query.queryKey[0])),
+      });
+    }
     mounted?.render();
   }
 
@@ -59,7 +66,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
     }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, enabled, connect, captions, save, undo, toggle }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, captions, save, undo }} />
       </QueryClientProvider>);
     }
     render();
@@ -72,11 +79,12 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
     const video = player?.querySelector("video.html5-main-video");
     if (mounted && mounted.id === id && video === mounted.video && mounted.host.isConnected) return;
     mounted?.remove();
+    panel = { ...panel, transcript: false };
     mounted = id && player && video instanceof HTMLVideoElement ? mount(player, video, id) : undefined;
   }
 
   document.addEventListener("yt-navigate-finish", sync);
   document.addEventListener("loadedmetadata", sync, true);
   sync();
-  return { toggle, refresh: () => client.invalidateQueries({ queryKey: ["words"] }) };
+  return { toggle: () => command("toggle"), refresh: () => client.invalidateQueries({ queryKey: ["words"] }) };
 }

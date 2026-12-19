@@ -23,7 +23,7 @@ Run `pnpm desktop` for development. Run `pnpm desktop:build` on macOS to package
 The desktop app starts with an empty, persistent SQLite library. Cards, recordings, screenshots, imported vocabulary and reviews stay on this Mac. The hosted collection and development sample deck are separate. Use **ファイル → ライブラリをFinderで表示** to locate the database. Quit the app before copying the file for a backup. **ファイル → Migakuの単語帳を読み込む…** imports Japanese vocabulary from a Migaku JSON export without replacing existing entries.
 
 - **⌘1** returns to study. Use **＋ 例文を追加** for cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
-- **⌘2** opens YouTube. Search or paste a video link in the top bar. Click **字幕とカード** in the toolbar or player for the same commands as the Chrome extension. No extension, separate browser tab or helper server is needed. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザでYouTubeを開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
+- **⌘2** opens YouTube. Search or paste a video link in the top bar. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the toolbar for mining controls. No extension, separate browser tab or helper server is needed. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザでYouTubeを開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
 - The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves app assets and APIs on a private protocol, with a separate sandboxed view for YouTube.
 
 ## Undo a new card
@@ -47,7 +47,7 @@ Home (`/`) and review (`/review`) share an in-memory vocabulary index and review
 
 1. Run `pnpm extension` for the hosted app or `pnpm extension --local` for development. Open `chrome://extensions`, enable Developer mode and use **Load unpacked** with `dist-extension` or `dist-extension-local` respectively. Load only one build. Reload the extension and both tabs after rebuilding.
 2. Keep a signed-in study tab open at `https://fluffest.com` or start `pnpm dev` and open `http://localhost:5173` for the local build. The local deck is temporary.
-3. On a YouTube watch page press **字幕とカード** on the player or click the toolbar icon. Click an underlined word to save immediately. The player replays the selected interval in real time, then restores your position and speed. The card includes a JPEG, WebM audio, sentence and target. Use **E** for a definition or timing edits. With no text, the last five seconds open in the editor.
+3. Japanese captions appear automatically when available. Click the subtitle icon in the player or the extension toolbar icon to open the menu. Click an underlined word to save immediately. The player replays the selected interval in real time, then restores your position and speed. The card includes a JPEG, WebM audio, sentence and target. Use **E** for a definition or timing edits. With no text, the last five seconds open in the editor.
 4. For a full Japanese transcript, run the local helper with yt-dlp as described below. The extension requests subtitles only. If unavailable, it follows YouTube's visible CC with approximate timing. **字幕を追加** loads your own SRT, VTT, ASS or SSA file. Use only content you have permission to capture.
 
 | While mining on YouTube | Action |
@@ -58,10 +58,11 @@ Home (`/`) and review (`/review`) share an in-memory vocabulary index and review
 | W / ↑ | Toggle captions |
 | Shift + W / Shift + ↑ | Toggle native YouTube CC as a second line under a timed track |
 | G | Open or close the timed transcript |
+| Shift + G | Open or minimize the menu, including when hidden |
 | C | Copy the current line |
 | 自動停止 | Pause at the end of each line |
 
-The extension runs on www.youtube.com and the selected study origin. While enabled it reads the vocabulary list through the study tab and sends the video ID to the local helper for captions. Only selected clips are recorded from the player. It needs no microphone, full-tab capture or cookie access. It skips ads and protected video. Navigation to unseen lines requires a timed transcript. Turn mining off with **×** to restore YouTube shortcuts.
+The extension runs on www.youtube.com and the selected study origin. When a video opens it reads the vocabulary list through the study tab and sends the video ID to the local helper for captions. Only selected clips are recorded from the player. It needs no microphone, full-tab capture or cookie access. It skips ads and protected video. Navigation to unseen lines requires a timed transcript. Use **−** to minimize the menu to an icon that fades with the YouTube controls. **×** hides the menu and icon. Subtitles, auto-pause and mining shortcuts keep working in either state. **W** toggles subtitle visibility independently.
 
 ### Local files and manual cards
 

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { locate, readSubtitles, recentClip, useCards, type Annotate, type Cue, type Save, type UndoCreation } from "../features/mining/index.ts";
 import { streamingSource } from "./capture.ts";
 import { displayedCaption, liveCaptions } from "./captions.ts";
+import type { Command, Panel } from "./menu.ts";
 import { shortcut } from "./keys.ts";
 
 type Props = {
@@ -15,12 +16,13 @@ type Props = {
   captions: (id: string) => Promise<Cue[]>;
   save: Save;
   undo: UndoCreation;
-  toggle: () => void;
-  enabled: boolean;
+  panel: Panel;
+  command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, captions, save, undo, toggle, enabled }: Props) {
-  const { editor, capturing, busy, notice: cardNotice, shortcuts, report, mount, mine } = useCards(save, undo, enabled);
+export function Overlay({ host, video, player, id, active, connect, captions, save, undo, panel, command }: Props) {
+  const open = panel.menu === "open";
+  const { editor, capturing, busy, notice: cardNotice, shortcuts, report, mount, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
   const [line, show] = useState<Cue>();
   const [previous, remember] = useState<Cue>();
@@ -28,18 +30,17 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
   const [hidden, hide] = useState(false);
   const [secondary, translate] = useState(false);
   const [translation, display] = useState("");
-  const [browser, browse] = useState(false);
   const caption = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const live = useRef(liveCaptions());
-  const words = useQuery({ queryKey: ["words"], queryFn: connect, enabled, staleTime: Infinity, gcTime: 0 });
+  const words = useQuery({ queryKey: ["words"], queryFn: connect, staleTime: Infinity, gcTime: 0 });
   const subs = useQuery({
-    queryKey: ["captions", id], queryFn: () => captions(id), enabled: enabled && !external,
+    queryKey: ["captions", id], queryFn: () => captions(id), enabled: !external,
     staleTime: Infinity, gcTime: 0,
   });
   const lines = external ?? subs.data;
   const follow = useCallback(() => {
-    if (!enabled || editor || capturing) return;
+    if (editor || capturing) return;
     let index = -1;
     let pinned = false;
     function reset() {
@@ -87,7 +88,7 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
       clearInterval(timer);
       video.removeEventListener("seeking", reset);
     };
-  }, [enabled, lines, video, player, active, automatic, secondary, !!editor, capturing]);
+  }, [lines, video, player, active, automatic, secondary, !!editor, capturing]);
 
   async function select(cue?: Cue, target = "", preview = false) {
     if (!active() || !Number.isFinite(video.duration) || !video.duration || busy || editor) return;
@@ -112,9 +113,10 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
 
   function controls() {
     function key(event: KeyboardEvent) {
-      if (!enabled || !active() || !event.isTrusted || editor) return;
+      if (!active() || !event.isTrusted || editor) return;
       if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]")) return;
       const action = shortcut(event);
+      if (action === "copy" && !line) return;
       if (!action) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -129,13 +131,13 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
         case "previous": jump(previous); break;
         case "replay": jump(line ?? previous); break;
         case "next": if (lines) jump(lines[locate(lines, line?.start ?? video.currentTime).next]); break;
-        case "browser": browse(!browser); break;
+        case "menu": command("toggle"); break;
+        case "browser": command("transcript"); break;
         case "copy": if (line) void navigator.clipboard.writeText(line.text).catch(() => report("コピーできません。"));
       }
     }
     window.addEventListener("keydown", key, true);
-    host.toggleAttribute("data-enabled", enabled);
-    host.toggleAttribute("data-caption", enabled && (hidden || !!line || !!lines?.length));
+    host.toggleAttribute("data-caption", hidden || !!line || !!lines?.length);
     return () => {
       window.removeEventListener("keydown", key, true);
       host.removeAttribute("data-caption");
@@ -155,34 +157,48 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
   }
 
   const parts = line && words.data?.(line.text);
-  const notice = cardNotice || words.error?.message ||
+  const hint = words.error?.message ||
     (!line && !lines?.length && (subs.isFetching ? "日本語字幕を取得中…" : "YouTubeで字幕をオンにするか、字幕を追加してください。"));
+  const notice = cardNotice || (open && hint);
   return <div ref={controls} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onKeyUp={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
     <span hidden ref={mount} />
     <span hidden ref={shortcuts} />
     <span hidden ref={follow} />
-    <div id="tools">
-      {enabled ? <>
+    <div id="dock" data-menu={panel.menu}>
+      <button id="launcher" aria-label="字幕とカード" title="字幕とカード (Shift+G)"
+        aria-controls="tools" inert={panel.menu !== "compact"} onClick={() => command("toggle")}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round">
+          <rect x="2" y="4" width="20" height="16" rx="4" />
+          <path d="M6 11h3m4 0h5M6 15h6m4 0h2" />
+        </svg>
+      </button>
+      <div id="tools" role="group" aria-label="字幕とカード" inert={!open}>
         <button title="Q" disabled={busy} onClick={() => void select(line)}>{line ? "＋ カード" : "直前の5秒"}</button>
         <button title="E" disabled={busy} onClick={() => void select(line, "", true)}>編集</button>
-        <button title="G" aria-pressed={browser} onClick={() => browse(!browser)}>字幕一覧</button>
+        <button title="G" aria-pressed={panel.transcript} onClick={() => command("transcript")}>字幕一覧</button>
         <button aria-pressed={automatic} onClick={() => pause(!automatic)}>自動停止</button>
         <input type="file" ref={file} hidden accept=".srt,.vtt,.ass,.ssa" onChange={e => void subtitles(e.currentTarget)} />
         <button onClick={() => external ? attach(undefined) : file.current?.click()}>{external ? "字幕を外す" : "字幕を追加"}</button>
-        <button aria-label="終了" onClick={toggle}>×</button>
-      </> : <button onClick={toggle}>字幕とカード</button>}
+        <button className="icon" aria-label="最小化" title="最小化" onClick={() => command("minimize")}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3 8h10" /></svg>
+        </button>
+        <button className="icon" aria-label="メニューを隠す" title="メニューを隠す (Shift+G で再表示)" onClick={() => command("hide")}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
+      </div>
+      {notice && <div id="notice" role="status" onClick={() => report("")}>{notice}</div>}
+      {panel.transcript && <div id="browser">
+        {!lines?.length && <p>{subs.error?.message ?? "字幕一覧には時間付きの字幕が必要です。"}</p>}
+        {lines?.map((cue, index) => <div key={index} aria-current={cue === line}
+          ref={cue === line ? row => { if (row && !row.parentElement?.matches(":hover")) row.parentElement?.scrollTo(0, row.offsetTop - 60); } : undefined}>
+          <button onClick={() => jump(cue)}>{cue.text}</button>
+          <button title="保存" disabled={busy} onClick={() => void select(cue)}>＋</button>
+        </div>)}
+      </div>}
     </div>
-    {enabled && notice && <div id="notice" role="status" onClick={() => report("")}>{notice}</div>}
-    {enabled && browser && <div id="browser">
-      {!lines?.length && <p>{subs.error?.message ?? "字幕一覧には時間付きの字幕が必要です。"}</p>}
-      {lines?.map((cue, index) => <div key={index} aria-current={cue === line}
-        ref={cue === line ? row => { if (row && !row.parentElement?.matches(":hover")) row.parentElement?.scrollTo(0, row.offsetTop - 60); } : undefined}>
-        <button onClick={() => jump(cue)}>{cue.text}</button>
-        <button title="保存" disabled={busy} onClick={() => void select(cue)}>＋</button>
-      </div>)}
-    </div>}
-    {enabled && line && !hidden && !editor && !capturing && <div id="line" ref={caption}>
+    {line && !hidden && !editor && !capturing && <div id="line" ref={caption}>
       {parts ? parts.map((part, i) =>
         <button key={i} title="クリック・Q で保存 / E で編集" onClick={e => void select(line, part.text, e.shiftKey)}>
           {part.unknown ? <u>{part.text}</u> : part.text}

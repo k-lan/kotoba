@@ -34,7 +34,7 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
 
 const undoWindow = 5 * 60_000;
 
-export function useCards(save: Save, undo: UndoCreation, enabled = true) {
+export function useCards(save: Save, undo: UndoCreation) {
   const [editing, edit] = useState<Selection | "manual">();
   const [capturing, wait] = useState(false);
   const [message, report] = useState<string | { saved: string }>("");
@@ -71,7 +71,7 @@ export function useCards(save: Save, undo: UndoCreation, enabled = true) {
   });
   const busy = capturing || removal.isPending;
   function undoLast() {
-    if (!last || busy || pending.current || editing || !enabled) return;
+    if (!last || busy || pending.current || editing) return;
     if (last.until <= Date.now()) {
       setHistory([]);
       return notify("取り消し期限を過ぎました。");
@@ -79,7 +79,7 @@ export function useCards(save: Save, undo: UndoCreation, enabled = true) {
     removal.mutate(last.receipt);
   }
   function shortcuts() {
-    if (!enabled || editing || busy || !last) return;
+    if (editing || busy || !last) return;
     function key(event: KeyboardEvent) {
       if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.repeat ||
         event.shiftKey || event.altKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" ||

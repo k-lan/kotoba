@@ -16,5 +16,5 @@ await cp("src/extension/player.css", dir + "/player.css");
 await cp("dist", dir + "/ui", { recursive: true });
 await cp("migrations", dir + "/migrations", { recursive: true });
 await writeFile(dir + "/package.json", JSON.stringify({
-  name: "kotoba", productName: "復習", version: "0.1.2", main: "main.cjs",
+  name: "kotoba", productName: "復習", version: "0.1.3", main: "main.cjs",
 }));

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { liveCaptions } from "../src/extension/captions.ts";
+import { changePanel } from "../src/extension/menu.ts";
 import { shortcut } from "../src/extension/keys.ts";
 import { decode } from "../src/extension/bridge.ts";
 import { youtubeOrigin } from "../src/features/mining/model.ts";
@@ -13,6 +14,7 @@ test("video controls preserve navigation and distinct quick-save and preview act
   })) assert.equal(shortcut({ key }), action);
   for (const modifier of ["ctrlKey", "altKey", "metaKey", "shiftKey", "isComposing"])
     assert.equal(shortcut({ key: "q", [modifier]: true }), undefined);
+  assert.equal(shortcut({ key: "G", shiftKey: true }), "menu");
   assert.equal(shortcut({ key: "W", shiftKey: true }), "secondary");
   assert.equal(shortcut({ key: "ArrowUp", shiftKey: true }), "secondary");
   assert.equal(shortcut({ key: "m" }), undefined);
@@ -41,4 +43,18 @@ test("the extension preserves binary attachments and records only the selected v
   assert.deepEqual(youtubeOrigin("example_123", { start: 1.001, end: 4.7902, frame: 2.3 }), {
     source: "youtube:example_123", startMs: 1001, endMs: 4790, frameMs: 2300,
   });
+});
+
+test("the transcript and menu can be dismissed and restored independently of the subtitle shortcut", () => {
+  const compact = { menu: "compact", transcript: false };
+  const open = changePanel(compact, "toggle");
+  assert.deepEqual(open, { menu: "open", transcript: false });
+  const transcript = changePanel(open, "transcript");
+  assert.equal(transcript.transcript, true);
+  assert.deepEqual(changePanel(transcript, "minimize"), compact);
+  assert.deepEqual(changePanel(open, "toggle"), compact);
+  const hidden = changePanel(transcript, "hide");
+  assert.deepEqual(hidden, { menu: "hidden", transcript: false });
+  assert.deepEqual(changePanel(changePanel(hidden, "transcript"), "transcript"), hidden);
+  assert.deepEqual(changePanel(hidden, "toggle"), open);
 });
