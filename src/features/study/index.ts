@@ -160,14 +160,14 @@ export function useStudy(reviewing: boolean) {
     client.setQueryData(queue.queryKey, next);
     writing.mutate({ generation: generation.current, run });
   }
-  function grade(index: number, elapsedMs: number) {
+  function grade(index: number, elapsedMs: number, evidence: object) {
     if (!card?.note || editing.isPending || card !== client.getQueryData(queue.queryKey)) return;
     const receipt: Undo = { before: card, at: performance.now() };
     setLast(receipt);
     change(preview(card), async () => {
       const response = await post(
         "rate",
-        JSON.stringify({ id: card.id, revision: card.revision, rating: index + 1, elapsedMs }),
+        JSON.stringify({ id: card.id, revision: card.revision, rating: index + 1, elapsedMs, evidence }),
       );
       const result: RecordGrade = await response.json();
       receipt.eventId = result.eventId;

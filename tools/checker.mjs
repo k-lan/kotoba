@@ -11,7 +11,7 @@ export function createChecker() {
     ["src/features/vocabulary/words.tsx", ["react","@tanstack/react-query"]],
     ["src/features/study/index.ts", ["react","@tanstack/react-query"]],
     ["src/features/controls/primitives.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
-    ["worker/index.ts", ["./auth.ts", "./study.ts"]],
+    ["worker/index.ts", ["./auth.ts", "./study.ts", "./intelligence.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],
     ["worker/study.ts", ["ts-fsrs"]],
     ["worker/login.ts", ["@simplewebauthn/browser"]],

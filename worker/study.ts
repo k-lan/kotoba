@@ -90,7 +90,8 @@ export async function stats(db: D1Database) {
 }
 
 export async function rate(db: D1Database, request: Request) {
-  const { id, revision, rating, elapsedMs } = await request.json<{ id:string; revision:number; rating:Grade; elapsedMs?:number }>();
+  const { id, revision, rating, elapsedMs, evidence } = await request.json<{ id:string; revision:number; rating:Grade; elapsedMs?:number; evidence?:unknown }>();
+  if (evidence !== undefined && JSON.stringify(evidence).length>8192) return new Response(null,{status:400});
   if (elapsedMs !== undefined && (!Number.isInteger(elapsedMs) || elapsedMs < 0 || elapsedMs > 60000))
     return new Response(null,{status:400});
   if (![1,2,3,4].includes(rating) || !Number.isInteger(revision)) return new Response(null,{status:400});
@@ -104,7 +105,7 @@ export async function rate(db: D1Database, request: Request) {
   const eventId = crypto.randomUUID();
   const [event, changed] = await db.batch([
     db.prepare("INSERT INTO reviews(event_id,card_id,skill,reviewed_ms,rating,event_json) SELECT ?,card_id,skill,?,?,? FROM schedules WHERE card_id=? AND skill=? AND revision=? AND suspended=0")
-      .bind(eventId,+now,rating,JSON.stringify({before,after:card,log,revision,elapsedMs}),id,row.skill,revision),
+      .bind(eventId,+now,rating,JSON.stringify({before,after:card,log,revision,elapsedMs,evidence}),id,row.skill,revision),
     db.prepare("UPDATE schedules SET due_ms=?,state_json=?,revision=revision+1 WHERE card_id=? AND skill=? AND revision=? AND suspended=0")
       .bind(+card.due,JSON.stringify(card),id,row.skill,revision),
   ]);

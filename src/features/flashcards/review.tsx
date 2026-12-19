@@ -1,5 +1,11 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { ArrowUUpLeftIcon, CaretLeftIcon, PencilSimpleIcon, PlayIcon } from "@phosphor-icons/react";
+import {
+  ArrowUUpLeftIcon,
+  CaretLeftIcon,
+  ImageIcon,
+  PencilSimpleIcon,
+  PlayIcon,
+} from "@phosphor-icons/react";
 import { alignWords, cleanText, definitionParts } from "./definition.ts";
 import { tapZones } from "./gestures.ts";
 import { reviewTimer } from "./timer.ts";
@@ -20,7 +26,8 @@ interface Props {
   saving: boolean;
   canUndo: boolean;
   canEdit: boolean;
-  grade: (index: number, elapsed: number) => void;
+  observe: (kind: string, data: object) => void;
+  grade: (index: number, elapsed: number, evidence: object) => void;
   undo: () => void;
   back: () => void;
   edit: (after: Fields) => Promise<void>;
@@ -101,6 +108,7 @@ export function Review({
   saving,
   canEdit,
   canUndo,
+  observe,
   grade,
   undo,
   back,
@@ -111,6 +119,18 @@ export function Review({
   const [submitted, setSubmitted] = useState<{ source: Fields; values: Fields }>();
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
   const [timer] = useState(reviewTimer);
+  const [hint, showHint] = useState(false);
+  const [attempt] = useState(() => ({
+    attempt: crypto.randomUUID(),
+    started: Date.now(),
+    prompt: audio ? "audio" : image || imagePending ? "image" : "text",
+    flipMs: -1,
+    hintMs: -1,
+    promptReplays: 0,
+    answerReplays: 0,
+    lookups: 0,
+    imageLoaded: false,
+  }));
   const [shown, reveal] = useState(false);
   const [status, report] = useState("");
   const [draft, setDraft] = useState<Fields>();
@@ -124,6 +144,7 @@ export function Review({
   const mount = useCallback(
     (article: HTMLElement) => {
       if (!note) return;
+      observe("prompt", { attempt: attempt.attempt, prompt: attempt.prompt });
       const cleanup = attachTimer(timer, article);
       if (!document.hidden) play();
       return () => {
@@ -134,15 +155,27 @@ export function Review({
     [timer, play, !!note],
   );
 
+  const hideImage = !shown && audio && !hint;
+  function manualPlay() {
+    if (shown) attempt.answerReplays++;
+    else attempt.promptReplays++;
+    play();
+  }
   function flip() {
     if (!note || shown) return;
+    attempt.flipMs = timer.elapsed();
+    observe("flip", { ...attempt });
     reveal(true);
     play();
   }
   function rate(index: number) {
     if (!shown || saving || draft || !intervals[index]) return;
-    grade(index, timer.finish());
+    grade(index, timer.finish(), { ...attempt, ended: Date.now() });
   }
+  const inspect: Lookup = (detail, anchor) => {
+    attempt.lookups++;
+    lookup(detail, anchor);
+  };
   function begin() {
     if (!note) return;
     silence();
@@ -220,7 +253,7 @@ export function Review({
         else if (command && event.key.toLowerCase() === "z") undo();
         else if (command) return;
         else if (/^[1-4]$/.test(event.key)) rate(Number(event.key) - 1);
-        else if (event.key.toLowerCase() === "r") play();
+        else if (event.key.toLowerCase() === "r") manualPlay();
         else if (event.code === "Space") {
           if (
             event.target instanceof HTMLButtonElement &&
@@ -309,16 +342,31 @@ export function Review({
               className="contents group-[.revealed]:flex group-[.revealed]:w-full group-[.revealed]:flex-col items-center gap-3 md:group-[.revealed]:flex-row md:gap-6"
             >
               <div className="contents group-[.revealed]:relative group-[.revealed]:block group-[.revealed]:shrink-0">
-                {imagePending && (
+                {hideImage && (imagePending || image) && (
+                  <button
+                    className={icon}
+                    aria-label="画像をヒントにする"
+                    onClick={() => {
+                      attempt.hintMs = timer.elapsed();
+                      showHint(true);
+                    }}
+                  >
+                    <ImageIcon size={22} />
+                  </button>
+                )}
+                {!hideImage && imagePending && (
                   <span
                     role="status"
                     aria-label="画像を読み込み中"
                     className="aspect-video w-[min(48%,180px)] max-h-[25dvh] rounded-xl bg-white/10 motion-safe:animate-pulse group-[.revealed]:max-h-[22dvh] group-[.revealed]:w-[min(64vw,255px)]"
                   />
                 )}
-                {scene && (
+                {!hideImage && scene && (
                   <img
                     ref={scene}
+                    onLoad={() => {
+                      if (!shown) attempt.imageLoaded = true;
+                    }}
                     className="max-h-[min(25dvh,max(0px,100%_-_132px))] w-[min(48%,180px)] rounded-xl object-contain group-[.revealed]:max-h-[22dvh] group-[.revealed]:w-auto group-[.revealed]:max-w-[min(64vw,255px)] [@media(max-height:450px)]:group-[.listening]:max-h-[90%]"
                     id="scene"
                     alt=""
@@ -332,7 +380,7 @@ export function Review({
                   <button
                     className="mt-auto grid size-20 place-items-center rounded-full bg-white/10 p-5 text-white shadow-lg backdrop-blur-lg hover:bg-white/15 group-[.revealed]:size-11 group-[.revealed]:p-2.5 group-[.revealed]:[:is(img:not([hidden]),span)+&]:absolute group-[.revealed]:[:is(img:not([hidden]),span)+&]:right-2 group-[.revealed]:[:is(img:not([hidden]),span)+&]:bottom-2 group-[.revealed]:[:is(img:not([hidden]),span)+&]:bg-black/45"
                     id="play"
-                    onClick={play}
+                    onClick={manualPlay}
                     aria-label="例文を再生"
                     aria-keyshortcuts="R"
                   >
@@ -356,7 +404,7 @@ export function Review({
                     id="ja"
                     className="mx-auto min-w-0 text-center font-serif text-[clamp(24px,3.4vw,34px)] leading-snug whitespace-pre-line wrap-anywhere"
                   >
-                    <Sentence lookup={lookup} text={note.ja} tokens={details[0]} />
+                    <Sentence lookup={inspect} text={note.ja} tokens={details[0]} />
                   </h1>
                 )
               )}
@@ -406,7 +454,7 @@ export function Review({
                     ) : (
                       <>
                         <h2 id="target" className="mb-1 text-[1.5em] leading-snug empty:hidden">
-                          <Sentence lookup={lookup} text={note.target} tokens={details[1]} />
+                          <Sentence lookup={inspect} text={note.target} tokens={details[1]} />
                         </h2>
                         <div id="definition" className="whitespace-pre-line text-neutral-200">
                           {definitionParts(note.definition).map((part, i) =>

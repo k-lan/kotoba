@@ -34,3 +34,34 @@ Cloudflare Workers Builds watches `main`. It runs `pnpm check` and deploys the c
 The Worker uses the `DB` and `MEDIA` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history.
 
 For initial enrollment only, run `pnpm invite` in a private terminal with `CLOUDFLARE_ACCOUNT_ID`, `KOTOBA_D1_ID` and `CLOUDFLARE_API_TOKEN` set. The single-use link expires after 24 hours. Once enrolled, only the owner's passkey can sign in.
+
+## Vocabulary and sentence mining
+
+Listening prompts start with audio alone. Tap the image icon for a hint. The answer shows the scene. Tap a word and choose 用例・履歴 for up to five other sentences and historical ratings by skill. The numerator counts Hard, Good and Easy. An example can contain a different sense of the same word.
+
+Vocabulary identity is spelling plus dictionary reading. A missing reading resolves only when the spelling is unique. Each context preserves its original JSON. Occurrence position -1 identifies a study target. Other positions index tokens. A mention alone never inherits a grade. The initial deck version represents the earliest available card text, including for older reviews. Subsequent edits create versions at review sequence boundaries. Undo removes the rating from word history while retaining the original evidence.
+
+### Miner contract
+
+Send a same-origin authenticated POST to `/api/events` with a JSON array of 1–50 records, at most 64 KiB total. Split long tracks by cue. Use stable IDs for retries. The first write wins per ID within contexts or observations. The response reports the number inserted. Use a fresh ID and a previous ID reference when reanalyzing a cue. Keep full media and large subtitle files private, with object keys and hashes in the payload. The endpoint stores metadata and raw cue content. It does not upload files.
+
+```json
+[
+  {
+    "kind": "context", "id": "episode-1:ja:42:v1", "source": "episode-1",
+    "sentence": "雨が降った。", "original": "<i>雨が降った。</i>",
+    "track": "ja", "cue": 42, "startMs": 52000, "endMs": 53700,
+    "speaker": "A", "analysisVersion": "v1",
+    "tokens": [["雨","あめ","a"], "が", ["降った","ふる","","","","降る"], "。"]
+  },
+  {
+    "kind": "exposure", "id": "watch-1:42", "session": "watch-1",
+    "at": 1780000000000, "context": "episode-1:ja:42:v1",
+    "mode": "listening", "subtitles": "ja", "speed": 1, "playedMs": 1700
+  }
+]
+```
+
+Context records require id, source, sentence and tokens. Use up to 512 strings or arrays of strings ordered by surface, dictionary reading, pitch, gloss, clip and lemma. Only surface is required. Keep unknown readings empty. Optional fields include target, targetReading, targetAccent, audio and image. Preserve offsets, morphology, senses, confidence, adjacent cue IDs, source or generation details and analyzer outputs as additional JSON fields. Never include secrets or signed URLs.
+
+Other records require id, session, kind and at (Unix milliseconds). Emit exposure only on playback or reading. Record pauses, replays, subtitle changes, lookups and mining decisions independently. Importing a sentence alone says nothing about comprehension. UI observations are best effort. A successful grade stores its own attempt evidence atomically with the review, including active time to reveal, hint timing (-1 if unused), front and back replay counts, lookups and wall timestamps. Only explicit ratings and undo change scheduling.
