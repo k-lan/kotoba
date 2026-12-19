@@ -1,4 +1,4 @@
-import type { Clip, Cue, Source } from "./model.ts";
+import { youtubeOrigin, type Clip, type Cue, type Source } from "./model.ts";
 import { parseSubtitles } from "./subtitles.ts";
 
 type Track = { index: number; codec: string; language: string; title: string };
@@ -47,6 +47,11 @@ async function request(route: string, signal: AbortSignal, file?: File) {
   return response;
 }
 
+export async function youtubeCaptions(id: string): Promise<Cue[]> {
+  const response = await request("captions/" + id, AbortSignal.timeout(35000));
+  return response.json();
+}
+
 export type Video = File | { id: string; start: number };
 
 export async function openVideo(video: Video, signal: AbortSignal) {
@@ -91,11 +96,7 @@ export async function openVideo(video: Video, signal: AbortSignal) {
           }
           const [audio, image] = await Promise.all([extract("audio", ".mp3"), extract("image", ".jpg")]);
           if (video instanceof File) return { audio, image };
-          const origin = {
-            source: "youtube:" + video.id,
-            startMs: Math.round(start * 1000), endMs: Math.round(end * 1000), frameMs: Math.round(frame * 1000),
-          };
-          return { audio, image, origin };
+          return { audio, image, origin: youtubeOrigin(video.id, { start, end, frame }) };
         },
       };
     },

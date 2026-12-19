@@ -9,7 +9,7 @@ type Props = {
   external: { id: string; file: File } | undefined;
   annotate: Annotate | undefined;
   choose: () => void;
-  mine: (selection: Selection) => void;
+  mine: (selection: Selection, preview?: boolean) => void;
 };
 
 function scroll(row: HTMLDivElement | null) {
@@ -124,21 +124,21 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
       if (error.name !== "AbortError") fail(true);
     });
   }
-  function select(index: number, target = "") {
+  function select(index: number, target = "", preview = false) {
     const node = video.current;
     if (!node) return;
     node.pause();
     const time = node.currentTime;
     const cue = lines[index] ?? recentClip(time, info.duration);
     const following = lines.slice(index < 0 ? next : index + 1);
-    mine({ source: file.source(audio), cue, following, time, target });
+    mine({ source: file.source(audio), cue, following, time, target }, preview);
   }
   function keys() {
     function handle(event: KeyboardEvent) {
       if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
         (event.target instanceof Element && event.target.matches("input,select,textarea"))) return;
       const key = event.key.toLowerCase();
-      if (key === "m") select(current);
+      if (key === "m" && !event.repeat) select(current, "", event.shiftKey);
       else if (key === "r") jump(current, true);
       else if (event.target === video.current) return;
       else if (key === "arrowleft") jump(previous);
@@ -172,9 +172,10 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
         <button disabled={previous < 0} onClick={() => jump(previous)} aria-label="前の行">←</button>
         <button disabled={current < 0} onClick={() => jump(current, true)} title="R">リプレイ</button>
         <button disabled={next >= lines.length} onClick={() => jump(next)} aria-label="次の行">→</button>
-        <button className="primary" id="mineLine" disabled={!playback.data} title="M" onClick={() => select(current)}>
+        <button className="primary" id="mineLine" disabled={!playback.data} title="M" onClick={e => select(current, "", e.shiftKey)}>
           {current >= 0 ? "＋ カード" : "直前の5秒"}
         </button>
+        {current >= 0 && <button title="Shift + M" onClick={() => select(current, "", true)}>編集</button>}
       </div>
       <div className="mine-settings">
         <label>音声<select id="soundTrack" value={audio} onChange={e => { fail(false); setTrack(undefined); selectAudio(e.target.value); }}>
@@ -204,20 +205,20 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
           <div key={i} aria-current={i === current} ref={i === current && !term ? scroll : undefined}>
             <button onClick={e => {
               const word = e.target instanceof HTMLElement ? e.target.closest("u") : null;
-              if (word) select(i, word.textContent ?? "");
+              if (word) select(i, word.textContent ?? "", e.shiftKey);
               else jump(i);
             }}>
               <time>{clock(line.start)}</time>
               <span>{line.parts.map((p, j) => p.unknown ?
-                <u key={j} title="この単語でカードを作成">{p.text}</u> : p.text)}</span>
+                <u key={j} title="クリックで保存 · Shift＋クリックで編集">{p.text}</u> : p.text)}</span>
             </button>
-            <button aria-label={clock(line.start) + " のカードを作成"} disabled={!playback.data} onClick={() => select(i)}>＋</button>
+            <button aria-label={clock(line.start) + " のカードを作成"} disabled={!playback.data} onClick={e => select(i, "", e.shiftKey)}>＋</button>
           </div>)}
       </div>
       {!lines.length && <p id="lineHint">{subs.error?.message ?? (subs.isFetching ? "字幕を読み込み中…" :
         "字幕を追加するか、動画を一時停止して直前の5秒からカードを作成できます。")}</p>}
       {!!lines.length && <small className="mt-2 text-neutral-400">
-        {noResults ? "一致する字幕はありません。" : underline && annotate ? "行を押して再生 · 下線の単語でカードを作成" : "行を押して再生 · ＋ でカードを作成"}
+        {noResults ? "一致する字幕はありません。" : underline && annotate ? "行を押して再生 · 下線の単語で保存 · Shift＋クリックで編集" : "行を押して再生 · ＋ でカードを作成"}
       </small>}
     </div>
   </div>;

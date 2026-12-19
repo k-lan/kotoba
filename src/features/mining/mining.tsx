@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 import { FilmSlateIcon, CaretLeftIcon } from "@phosphor-icons/react";
 import { youtubeLink } from "./youtube.ts";
-import { Editor } from "./editor.tsx";
+import { useCards } from "./editor.tsx";
 import { Player } from "./player.tsx";
 import { openVideo, type LocalVideo, type Video } from "./local.ts";
-import type { Annotate, Save, Selection } from "./model.ts";
+import type { Annotate, Save } from "./model.ts";
 
 interface Props {
   annotate: Annotate | undefined;
@@ -19,8 +19,7 @@ export function Mining({ annotate, save, back }: Props) {
   function attach(file?: File) {
     setExternal(file && { file, id: crypto.randomUUID() });
   }
-  const [editing, edit] = useState<Selection | "manual">();
-  const [status, report] = useState("");
+  const { editing, edit, busy, status, report, mount: cards, mine, editor } = useCards(save);
   const [opening, wait] = useState(false);
   const session = useRef<AbortController | null>(null);
   const movieFile = useRef<HTMLInputElement>(null);
@@ -76,18 +75,18 @@ export function Mining({ annotate, save, back }: Props) {
     input.value = "";
   }
   return <div id="mining" ref={mount} onDragOver={e => e.preventDefault()}
-    onDrop={e => { e.preventDefault(); if (!editing && !opening) open(Array.from(e.dataTransfer.files)); }}>
+    onDrop={e => { e.preventDefault(); if (!busy && !editing && !opening) open(Array.from(e.dataTransfer.files)); }}>
     <div className="mine-bar">
       <button id="exitMining" aria-label="ホームへ戻る" onClick={back}><CaretLeftIcon size={18} /></button>
       <h2>{movie?.name ?? "例文を追加"}</h2>
-      {movie && <button onClick={reset}>動画を変更</button>}
+      {movie && <button disabled={busy} onClick={reset}>動画を変更</button>}
     </div>
     <input hidden id="movieFile" ref={movieFile} type="file" multiple accept=".mkv,.srt,.vtt,.ass,.ssa"
       onChange={e => choose(e.currentTarget)} />
     <input hidden id="subtitleFile" ref={subtitleFile} type="file" accept=".srt,.vtt,.ass,.ssa"
       onChange={e => choose(e.currentTarget)} />
     {movie ? <Player key={movie.info.id} file={movie} external={external}
-      annotate={annotate} choose={() => subtitleFile.current?.click()} mine={edit} /> :
+      annotate={annotate} choose={() => subtitleFile.current?.click()} mine={mine} /> :
       opening ? <div className="mine-bar mt-5">
         <span className="flex-1 text-sm" role="status">動画と字幕を読み込み中…</span>
         <button onClick={reset}>キャンセル</button>
@@ -97,27 +96,28 @@ export function Mining({ annotate, save, back }: Props) {
           MKVを開く
           <small>動画と字幕をここにドロップ</small>
         </button>
-        <form id="youtube" onSubmit={e => {
-          e.preventDefault();
-          const video = youtubeLink(link);
-          if (video) void load(video);
-          else report("YouTubeの動画リンクを入力してください。");
-        }}>
-          <label htmlFor="youtubeLink">YouTube</label>
-          <div className="mine-bar">
-            <input id="youtubeLink" type="text" inputMode="url" autoComplete="off" value={link}
-              onChange={e => setLink(e.target.value)} placeholder="動画のリンクを貼り付け" />
-            <button type="submit" disabled={!link.trim()}>開く</button>
-          </div>
-        </form>
+        <p>YouTubeでは、動画の上にある「Kotoba」を押すと、そのまま例文を保存できます。Chrome拡張機能が必要です。</p>
+        <details>
+          <summary>動画全体を一時保存して開く</summary>
+          <form id="youtube" onSubmit={e => {
+            e.preventDefault();
+            const video = youtubeLink(link);
+            if (video) void load(video);
+            else report("YouTubeの動画リンクを入力してください。");
+          }}>
+            <label htmlFor="youtubeLink">YouTube</label>
+            <div className="mine-bar">
+              <input id="youtubeLink" type="text" inputMode="url" autoComplete="off" value={link}
+                onChange={e => setLink(e.target.value)} placeholder="動画のリンクを貼り付け" />
+              <button type="submit" disabled={!link.trim()}>開く</button>
+            </div>
+          </form>
+        </details>
         <p>動画はこのパソコンに一時保存します。字幕は後から追加できます（SRT・VTT・ASS）。</p>
         {location.hostname === "fluffest.com" && <p>動画を開く前に、パソコンで <code>pnpm mine</code> を起動してください。</p>}
         <button id="writeCard" onClick={() => edit("manual")}>動画なしでカードを作成</button>
       </div>}
-    <p role="status" id="mineStatus">{status}</p>
-    {editing && <Editor selection={editing === "manual" ? undefined : editing} save={save} close={added => {
-      edit(undefined);
-      if (added !== undefined) report(added ? "カードを保存しました。" : "このカードは保存済みです。");
-    }} />}
+    <p ref={cards} role="status" id="mineStatus">{busy ? "カードを保存中…" : status}</p>
+    {editor}
   </div>;
 }

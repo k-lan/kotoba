@@ -12,3 +12,5 @@ upload/
 dist-worker/
 imports/
 .cloudflare/
+dist-extension/
+dist-extension-local/

@@ -154,7 +154,7 @@ export async function media(db: D1Database, bucket: R2Bucket, name: string) {
   const thumb = "thumb/" + name + ".webp";
   const entry = await db.prepare("SELECT name,pack,start,bytes FROM media WHERE name IN (?,?) ORDER BY name=? DESC LIMIT 1")
     .bind(name,thumb,thumb).first<{name:string;pack:string;start:number;bytes:number}>();
-  const types = new Map([["mp3","audio/mpeg"],["jpg","image/jpeg"],["png","image/png"],["webp","image/webp"]]);
+  const types = new Map([["mp3","audio/mpeg"],["webm","audio/webm"],["jpg","image/jpeg"],["png","image/png"],["webp","image/webp"]]);
   const type = types.get(entry?.name.split(".").pop() ?? "");
   if (!entry || !type) return new Response(null,{status:404});
   const file = await bucket.get("v1/"+entry.pack,{range:{offset:entry.start,length:entry.bytes}});

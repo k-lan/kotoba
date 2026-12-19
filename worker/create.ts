@@ -3,7 +3,7 @@ import { createEmptyCard } from "ts-fsrs";
 const maxCardBytes = 8 * 1024 ** 2;
 
 const types = new Map([
-  ["audio/mpeg", "mp3"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
+  ["audio/mpeg", "mp3"], ["audio/webm", "webm"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
 ]);
 
 async function digest(bytes: ArrayBuffer) {

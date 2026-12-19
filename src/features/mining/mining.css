@@ -54,6 +54,8 @@ main:has(#mining) { max-width: none; }
 }
 #chooseMovie svg { display: block; width: 42px; margin: 0 auto 10px; }
 #chooseMovie small { display: block; font-size: 14px; font-weight: 400; }
+#startMining details { margin-top: 12px; color: #b7eed3; font-size: 14px; }
+#startMining summary { cursor: pointer; }
 #youtube { margin-top: 18px; font-size: 14px; }
 #youtube .mine-bar { margin-top: 6px; }
 #youtubeLink { min-width: 0; }

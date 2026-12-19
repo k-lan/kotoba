@@ -130,7 +130,11 @@ function Shell() {
             if (reviewing && study.last && performance.now() - study.last.at < 15000) study.undo();
           };
           window.addEventListener("review-undo", onShake);
-          return () => window.removeEventListener("review-undo", onShake);
+          window.addEventListener("kotoba-card-created", study.refresh);
+          return () => {
+            window.removeEventListener("review-undo", onShake);
+            window.removeEventListener("kotoba-card-created", study.refresh);
+          };
         }}
       >
         <p

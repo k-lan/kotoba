@@ -48,20 +48,23 @@ export async function japaneseTrack(dir, hasManualJa) {
   return fallback;
 }
 
-export async function youtube(id, dir, maxBytes, signal) {
+export async function youtube(id, dir, signal, maxBytes) {
   if (!/^[\w-]{11}$/.test(id)) throw new Error("Invalid YouTube video ID");
+  const media = maxBytes ? [
+    "--max-filesize", String(maxBytes), "--abort-on-unavailable-fragments",
+    "--format", format.join("/"), "--merge-output-format", "mkv", "--remux-video", "mkv",
+  ] : ["--skip-download"];
   const { stdout } = await execute("yt-dlp", [
     "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist", "--no-progress",
-    "--js-runtimes", "node:" + process.execPath, "--max-filesize", String(maxBytes),
+    "--js-runtimes", "node:" + process.execPath, ...media,
     "--match-filter", "live_status!=is_live & live_status!=is_upcoming & live_status!=post_live",
-    "--abort-on-unavailable-fragments", "--format", format.join("/"), "--merge-output-format", "mkv", "--remux-video", "mkv",
     "--write-subs", "--write-auto-subs", "--sub-langs", "ja.*", "--sub-format", "json3",
     "--extractor-args", "youtube:skip=translated_subs", "--ignore-errors",
     "--output", "video.%(ext)s", "--no-simulate",
-    "--print", "after_move:[%(.{title,language})j,%(subtitles.ja.0.ext&true|false)s]",
+    "--print", "video:[%(.{title,language})j,%(subtitles.ja.0.ext&true|false)s]",
     "--", "https://www.youtube.com/watch?v=" + id,
-  ], { cwd: dir, signal, timeout: 1800000 });
-  if (!stdout.trim() || (await stat(join(dir, "video.mkv"))).size > maxBytes)
+  ], { cwd: dir, signal, timeout: maxBytes ? 1800000 : 30000 });
+  if (!stdout.trim() || (maxBytes && (await stat(join(dir, "video.mkv"))).size > maxBytes))
     throw new Error("Missing or oversized video");
   const [{ title, language }, hasManualJa] = JSON.parse(stdout);
   return { title, language, track: await japaneseTrack(dir, hasManualJa) };

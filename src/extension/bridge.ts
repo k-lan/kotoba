@@ -1,0 +1,33 @@
+import type { Save, Cue } from "../features/mining/index.ts";
+
+type Draft = Parameters<Save>[0];
+type Attachment = { type: string; data: string };
+type Word = { word: string; reading: string; status: string };
+export type Request = { kind: "captions"; id: string } | { kind: "words" } | {
+  kind: "save";
+  card: Omit<Draft, "audio" | "image">;
+  audio: Attachment;
+  image: Attachment;
+};
+export type Reply = { cues: Cue[] } | { words: Word[] } | { added: boolean } | { error: string };
+
+export async function encode(file: File): Promise<Attachment> {
+  const reader = new FileReader();
+  return new Promise((resolve, reject) => {
+    reader.onload = () => {
+      const result = String(reader.result);
+      resolve({ type: file.type, data: result.slice(result.indexOf(",") + 1) });
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+export function decode({ type, data }: Attachment) {
+  return new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], "sentence", { type });
+}
+
+export function respond(work: Promise<Reply>, reply: (value: Reply) => void) {
+  work.then(reply, error => reply({ error: error instanceof Error ? error.message : "Kotobaに接続できません。" }));
+  return true;
+}

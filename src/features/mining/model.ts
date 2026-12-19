@@ -3,6 +3,13 @@ export type Clip = { start: number; end: number; frame: number };
 export type Media = { image: File; audio: File };
 
 type Origin = { source: string; startMs: number; endMs: number; frameMs: number };
+export function youtubeOrigin(id: string, { start, end, frame }: Clip): Origin {
+  return {
+    source: "youtube:" + id,
+    startMs: Math.round(start * 1000), endMs: Math.round(end * 1000), frameMs: Math.round(frame * 1000),
+  };
+}
+
 type Capture = Media & { origin?: Origin };
 
 export type Source = {

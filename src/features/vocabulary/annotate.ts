@@ -1,6 +1,6 @@
 import { normalize, type Word } from "./data.ts";
 
-export function annotator(words: readonly Word[]) {
+export function annotator(words: readonly Pick<Word, "word" | "reading" | "status">[]) {
   const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
   const known = new Set<string>();
   let longest = 0;

@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useCallback, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { timing, validate, type Clip, type Media, type Save, type Selection } from "./model.ts";
 
@@ -31,6 +31,50 @@ interface Props {
 }
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
+
+export function useCards(save: Save) {
+  const [editing, edit] = useState<Selection | "manual">();
+  const [busy, wait] = useState(false);
+  const [status, report] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  const timer = useRef<number>(0);
+  const mount = useCallback(() => () => {
+    pending.current?.abort();
+    clearTimeout(timer.current);
+  }, []);
+  function close(added?: boolean) {
+    edit(undefined);
+    if (added === undefined) return;
+    const notice = added ? "カードを保存しました。" : "このカードは保存済みです。";
+    report(notice);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => report(value => value === notice ? "" : value), 2500);
+  }
+  async function mine(selection: Selection, preview = false) {
+    if (pending.current || editing) return;
+    const { cue, time, source, target } = selection;
+    report("");
+    if (preview || !cue.text.trim()) return edit(selection);
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
+    wait(true);
+    try {
+      const clip = timing(cue, source.duration, time);
+      validate(clip, source.duration);
+      const media = await source.capture(clip, signal);
+      signal.throwIfAborted();
+      close(await save({ ja: cue.text.trim(), target, definition: "", ...media }));
+    } catch (error) {
+      if (!signal.aborted) report(error instanceof Error ? error.message : String(error));
+    } finally {
+      pending.current = null;
+      wait(false);
+    }
+  }
+  const editor = editing && <Editor selection={editing === "manual" ? undefined : editing} save={save} close={close} />;
+  return { editing, edit, busy, status, report, mount, mine, editor };
+}
 
 export function Editor({ selection, save, close }: Props) {
   const [id] = useState(() => crypto.randomUUID());

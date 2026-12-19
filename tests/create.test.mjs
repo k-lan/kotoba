@@ -53,9 +53,10 @@ test("new listening cards enter the review queue, reuse both media ranges and pr
 
 test("YouTube context retains the final clip once, without share links or unrelated query parameters", async t => {
   const db = collection(t);
-  const bucket = { put() {} };
+  let bytes;
+  const bucket = { put(key, pack) { bytes = pack; }, get() { return { body: bytes }; } };
   const draft = {
-    ja: "朝だ。", target: "朝", audio: new File(["sound"], "a.mp3", { type: "audio/mpeg" }),
+    ja: "朝だ。", target: "朝", audio: new File(["sound"], "a.webm", { type: "audio/webm" }),
     source: "youtube:example_123", startMs: "1000", endMs: "3200", frameMs: "2000",
   };
   for (const change of [{ source: draft.source + "?si=secret" }, { frameMs: "3200" }, { endMs: "61001" }, { startMs: "-1" }])
@@ -63,7 +64,10 @@ test("YouTube context retains the final clip once, without share links or unrela
   const add = async fields => (await create(db, bucket, await upload(fields))).json();
   assert.deepEqual(await add(draft), { added: true });
   assert.deepEqual(await add({ ...draft, frameMs: "1250" }), { added: false });
-  const { source, raw } = db.sql.prepare("SELECT source,raw FROM contexts").get();
+  const { source, raw, audio } = db.sql.prepare("SELECT source,raw,audio FROM contexts").get();
+  const response = await media(db, bucket, audio);
+  assert.equal(response.headers.get("content-type"), "audio/webm");
+  assert.equal(await response.text(), "sound");
   assert.equal(source, draft.source);
   const { startMs, endMs, frameMs } = JSON.parse(raw);
   assert.deepEqual([startMs, endMs, frameMs], [1000, 3200, 2000]);

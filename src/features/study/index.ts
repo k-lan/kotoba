@@ -38,7 +38,7 @@ async function post(path: string, body?: string | FormData, priority: RequestPri
   });
   if (response.status === 401) location.replace("/");
   if (path === "create" && response.status === 413) throw new Error("添付ファイルは合計8MB未満にしてください。");
-  if (path === "create" && response.status === 415) throw new Error("MP3、JPEG、PNG、WebPを選んでください。");
+  if (path === "create" && response.status === 415) throw new Error("MP3、WebM音声、JPEG、PNG、WebPを選んでください。");
   if (path === "edit" && response.status === 409)
     throw new Error("別の画面で編集されました。変更内容をコピーしてから再読み込みしてください。");
   if (response.status === 409) throw new Error("別の画面で更新されました。復習リストを更新してください。");

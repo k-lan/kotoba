@@ -4,6 +4,8 @@ import ts from "typescript";
 export function createChecker() {
   const dependencies = new Map([
     ["vite.config.mjs", ["@tailwindcss/vite", "@cloudflare/vite-plugin"]],
+    ["src/extension/overlay.tsx", ["react", "@tanstack/react-query"]],
+    ["src/extension/youtube.tsx", [ "react-dom/client", "@tanstack/react-query"]],
     ["src/main.tsx", ["react", "react-dom/client", "@phosphor-icons/react", "@tanstack/react-query", "@tanstack/react-router"]],
     ["src/features/controls/menu.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],
@@ -75,10 +77,12 @@ export function createChecker() {
           if (path.startsWith(".") && !file.startsWith("worker/")) {
             const target = relative(resolve("src"), resolve(dirname(file), path)).replaceAll("\\", "/");
             const owner = file.split("/")[2];
+            const entry = file === "src/main.tsx" || file.startsWith("src/extension/");
+            const local = file.startsWith("src/extension/") && target.startsWith("extension/");
             if (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
-                : file !== "src/main.tsx" || !/^features\/[^/]+\/index\.ts$/.test(target)
+                : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))
             )
               fail("Feature boundary " + path);
           } else if (!dependencies.get(file)?.includes(path)) fail("Unapproved dependency " + path);

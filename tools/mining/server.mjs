@@ -63,6 +63,19 @@ export function miningServer(server, site) {
     try {
       const { pathname, searchParams: query } = new URL(req.url, "http://localhost");
       const [, action, id] = pathname.split("/");
+      if (action === "captions") {
+        if (!/^\/captions\/[\w-]{11}$/.test(pathname)) return fail(400, "動画IDを確認してください。");
+        error = "字幕を取得できません。YouTubeの字幕をオンにするか、字幕ファイルを追加してください。";
+        await mkdir(root, { recursive: true });
+        const dir = await mkdtemp(join(root, "captions-"));
+        try {
+          const { track } = await youtube(id, dir, signal);
+          res.setHeader("Content-Type", "application/json");
+          return res.end(JSON.stringify(track?.cues ?? []));
+        } finally {
+          await rm(dir, { recursive: true, force: true });
+        }
+      }
       if (action === "open" || action === "youtube") {
         const online = action === "youtube";
         if (online && !/^\/youtube\/[\w-]{11}$/.test(pathname))
@@ -80,7 +93,7 @@ export function miningServer(server, site) {
           let imported;
           if (online) {
             error = "動画を取得できません。公開済みの動画か、接続とyt-dlpのバージョンを確認してください。";
-            imported = await youtube(id, dir, maxBytes, signal);
+            imported = await youtube(id, dir, signal, maxBytes);
           } else {
             await pipeline(req, createWriteStream(file), { signal });
           }
