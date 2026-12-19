@@ -75,20 +75,20 @@ test("the signed-out page has no product identity", () => {
     assert.doesNotMatch(source, /kotoba|ことば|japanese listening/i);
 });
 
-test("look ahead two cards and undo only the latest unchanged rating once", async () => {
+test("look ahead six cards and undo only the latest unchanged rating once", async () => {
   const db = database();
   for (const name of ["0001_study","0003_fsrs","0005_lookup"])
     db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
   db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
   const before = createEmptyCard(new Date(1000));
-  for (const id of ["a","b","c","d"]) {
+  for (const id of ["a","b","c","d","e","f","g","h"]) {
     db.sql.prepare("INSERT INTO cards(id,sentence,created_ms) VALUES(?,?,0)").run(id,id);
     db.sql.prepare("INSERT INTO schedules VALUES(?,'reading',0,1000,?,0)").run(id,JSON.stringify(before));
   }
   const view = async () => (await today(db)).json();
-  assert.deepEqual(await (await home(db)).json(),{due:4,reviewed:0,wake:null});
+  assert.deepEqual(await (await home(db)).json(),{due:8,reviewed:0,wake:null});
   const first = await view();
-  assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c"]);
+  assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c","d","e","f","g"]);
   const submit = (id,revision=0) => rate(db,post({id,revision,rating:3,elapsedMs:3500}));
   const a = await (await submit("a")).json();
   assert.equal(first.upcoming[0].id,a.next.id);
@@ -109,7 +109,7 @@ test("look ahead two cards and undo only the latest unchanged rating once", asyn
   assert.equal(week.at(-1).again,0);
   assert.equal(week.at(-1).timed,1);
   assert.equal(week.at(-1).elapsed,3500);
-  assert.equal(restored.due,3);
+  assert.equal(restored.due,7);
   const row = db.sql.prepare("SELECT * FROM schedules WHERE card_id='b'").get();
   assert.equal(row.due_ms,1000);
   assert.deepEqual(JSON.parse(row.state_json),JSON.parse(JSON.stringify(before)));

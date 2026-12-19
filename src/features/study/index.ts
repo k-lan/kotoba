@@ -27,9 +27,10 @@ export interface Today {
   wake: number | null;
 }
 
-async function post(path: string, body?: string) {
+async function post(path: string, body?: string, priority: RequestPriority = "auto") {
   const response = await fetch("/api/" + path, {
     method: "POST",
+    priority,
     keepalive: path === "rate" || path === "undo" || path === "edit",
     body: body ?? null,
   }).catch(() => {
@@ -61,14 +62,14 @@ const queue = queryOptions({
   staleTime: (q) => Math.min(60000, Math.max(0, (q.state.data?.wake ?? Infinity) - q.state.dataUpdatedAt)),
 });
 
-export function mediaQuery(name: string) {
+export function mediaQuery(name: string, priority: RequestPriority = "high") {
   return queryOptions({
     queryKey: ["media", name],
     enabled: !!name,
     staleTime: Infinity,
     gcTime: 60000,
     async queryFn() {
-      const response = await post("media?name=" + encodeURIComponent(name));
+      const response = await post("media?name=" + encodeURIComponent(name), undefined, priority);
       if (!response.ok) return null;
       const blob = await response.blob();
       return new File([blob], name, { type: blob.type });
@@ -145,9 +146,13 @@ export function useStudy(reviewing: boolean) {
     navigator.connection.saveData;
   const warm = reviewing || !saveData;
   const audio = useQuery(mediaQuery(warm ? (note?.audio ?? "") : ""));
-  const image = useQuery(mediaQuery(warm ? (note?.image ?? "") : ""));
-  const ahead = new Set(reviewing ? card?.upcoming?.flatMap((n) => [n.audio, n.image]).filter(Boolean) : []);
-  useQueries({ queries: Array.from(ahead, mediaQuery) });
+  const image = useQuery(mediaQuery(warm ? (note?.image ?? "") : "", "auto"));
+  const ahead = reviewing ? (card?.upcoming?.slice(0, saveData ? 1 : 6) ?? []) : [];
+  const names = new Set([...ahead.map((n) => n.audio), ...ahead.map((n) => n.image)].filter(Boolean));
+  useQueries({
+    queries: Array.from(names, (name) => mediaQuery(name, name === ahead[0]?.audio ? "auto" : "low")),
+    combine: () => null,
+  });
 
   function change(next: Today, run: Write["run"]) {
     report("");
@@ -210,7 +215,8 @@ export function useStudy(reviewing: boolean) {
     saving: editing.isPending,
     audio: audio.data,
     image: image.data,
-    loading: !card || (!!card.due && !note) || audio.isLoading || image.isLoading,
+    imagePending: image.isLoading,
+    loading: !card || (!!card.due && !note) || audio.isLoading,
     error: error || today.error?.message || audio.error?.message || image.error?.message,
   };
 }

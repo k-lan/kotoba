@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon, CaretLeftIcon, PencilSimpleIcon, PlayIcon } from "@phosphor-icons/react";
 import { alignWords, cleanText, definitionParts } from "./definition.ts";
 import { tapZones } from "./gestures.ts";
@@ -11,6 +11,7 @@ interface Props {
   note: (Fields & { detail?: string | null }) | undefined;
   audio: File | null | undefined;
   image: File | null | undefined;
+  imagePending: boolean;
   due: number;
   reviewed: number;
   wake: number | null;
@@ -92,6 +93,7 @@ export function Review({
   note: source,
   audio,
   image,
+  imagePending,
   due,
   reviewed,
   wake,
@@ -113,8 +115,8 @@ export function Review({
   const [status, report] = useState("");
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
-  const [scene] = useState(() => (image ? imageSource(image) : undefined));
-  const listening = !shown && !!(audio || image);
+  const scene = useMemo(() => (image ? imageSource(image) : undefined), [image]);
+  const listening = !shown && !!(audio || image || imagePending);
   const details: (string | string[])[][] = note?.detail ? JSON.parse(note.detail) : [];
   const play = useCallback(() => {
     if (audio) replay(audio, report);
@@ -277,10 +279,9 @@ export function Review({
       <article
         hidden={loading}
         ref={mount}
-        tabIndex={0}
         aria-label="復習カード"
         aria-keyshortcuts="Space"
-        className={`group flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center overflow-y-auto overscroll-contain px-[min(5vw,40px)] pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] scroll-pt-20 scroll-pb-24 [&:not(.listening)]:[mask-image:linear-gradient(to_bottom,transparent,black_4rem,black_calc(100%_-_5rem),transparent)] [&>*]:shrink-0 [&.listening]:touch-pinch-zoom [&.listening]:overflow-hidden [&.listening]:pb-[max(6dvh,env(safe-area-inset-bottom))] [&.listening]:select-none [@media(max-height:450px)]:[&.listening]:flex-row [@media(max-height:450px)]:[&.listening]:justify-evenly ${listening ? "listening" : ""} ${shown ? "revealed" : ""} ${draft ? "editing" : ""}`}
+        className={`group flex outline-none min-h-0 w-full flex-1 touch-pan-y flex-col items-center overflow-y-auto overscroll-contain px-[min(5vw,40px)] pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] scroll-pt-20 scroll-pb-24 [&:not(.listening)]:[mask-image:linear-gradient(to_bottom,transparent,black_4rem,black_calc(100%_-_5rem),transparent)] [&>*]:shrink-0 [&.listening]:touch-pinch-zoom [&.listening]:overflow-hidden [&.listening]:pb-[max(6dvh,env(safe-area-inset-bottom))] [&.listening]:select-none [@media(max-height:450px)]:[&.listening]:flex-row [@media(max-height:450px)]:[&.listening]:justify-evenly ${listening ? "listening" : ""} ${shown ? "revealed" : ""} ${draft ? "editing" : ""}`}
       >
         {!note ? (
           <div id="summary" className="m-auto text-center leading-loose">
@@ -308,6 +309,13 @@ export function Review({
               className="contents group-[.revealed]:flex group-[.revealed]:w-full group-[.revealed]:flex-col items-center gap-3 md:group-[.revealed]:flex-row md:gap-6"
             >
               <div className="contents group-[.revealed]:relative group-[.revealed]:block group-[.revealed]:shrink-0">
+                {imagePending && (
+                  <span
+                    role="status"
+                    aria-label="画像を読み込み中"
+                    className="aspect-video w-[min(48%,180px)] max-h-[25dvh] rounded-xl bg-white/10 motion-safe:animate-pulse group-[.revealed]:max-h-[22dvh] group-[.revealed]:w-[min(64vw,255px)]"
+                  />
+                )}
                 {scene && (
                   <img
                     ref={scene}
@@ -322,7 +330,7 @@ export function Review({
                 )}
                 {audio && (
                   <button
-                    className="mt-auto grid size-20 place-items-center rounded-full bg-white/10 p-5 text-white shadow-lg backdrop-blur-lg hover:bg-white/15 group-[.revealed]:size-11 group-[.revealed]:p-2.5 group-[.revealed]:[img:not([hidden])+&]:absolute group-[.revealed]:[img:not([hidden])+&]:right-2 group-[.revealed]:[img:not([hidden])+&]:bottom-2 group-[.revealed]:[img:not([hidden])+&]:bg-black/45"
+                    className="mt-auto grid size-20 place-items-center rounded-full bg-white/10 p-5 text-white shadow-lg backdrop-blur-lg hover:bg-white/15 group-[.revealed]:size-11 group-[.revealed]:p-2.5 group-[.revealed]:[:is(img:not([hidden]),span)+&]:absolute group-[.revealed]:[:is(img:not([hidden]),span)+&]:right-2 group-[.revealed]:[:is(img:not([hidden]),span)+&]:bottom-2 group-[.revealed]:[:is(img:not([hidden]),span)+&]:bg-black/45"
                     id="play"
                     onClick={play}
                     aria-label="例文を再生"

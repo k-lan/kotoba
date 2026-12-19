@@ -235,6 +235,7 @@ function Study() {
       note={study.loading ? undefined : card?.note}
       audio={study.audio}
       image={study.image}
+      imagePending={study.imagePending}
       due={card?.due ?? 0}
       reviewed={card?.reviewed ?? 0}
       wake={card?.wake ?? null}
