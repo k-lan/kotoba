@@ -13,27 +13,49 @@ export type Item = {
   note: Note;
   added: number;
   introduced?: number;
+  suspended?: boolean;
   schedule: Card;
 };
 
 export const scheduler = fsrs({ enable_fuzz: false });
 export const limit = 15;
+let fitted: typeof scheduler | undefined;
+
+export function configure(weights: number[]) {
+  if (weights.length !== 21 || !weights.every(Number.isFinite))
+    throw new Error("Invalid FSRS-6 weights");
+  fitted = fsrs({ enable_fuzz: false, w: weights });
+}
+
+export function schedulerFor(item: Item) {
+  if (!item.id.startsWith("anki:")) return scheduler;
+  if (!fitted) throw new Error("Open this collection with pnpm study");
+  return fitted;
+}
 
 export function createItem(note: Note, id: string, added: number): Item {
   return { id, note, added, schedule: createEmptyCard(new Date(added)) };
 }
 
 export function queue(items: Item[], now: Date) {
+  const active = items.filter(i => !i.suspended);
   const day = new Date(now);
   day.setHours(0, 0, 0, 0);
   const introduced = items.filter((i) => i.introduced !== undefined && i.introduced >= +day).length;
-  const pending = items.filter((i) => i.introduced !== undefined)
+  const pending = active.filter((i) => i.introduced !== undefined)
     .sort((a, b) => +a.schedule.due - +b.schedule.due);
-  const due = pending.filter((i) => i.schedule.due <= now);
-  const fresh = items.filter((i) => i.introduced === undefined)
+  const due = pending.filter((i) => i.schedule.due <= now)
+    .map(item => ({
+      item,
+      priority: item.schedule.state === 2
+        ? schedulerFor(item).get_retrievability(item.schedule, now, false)
+        : -1,
+    }))
+    .sort((a,b) => a.priority - b.priority || +a.item.schedule.due - +b.item.schedule.due);
+  const fresh = active.filter((i) => i.introduced === undefined)
     .sort((a, b) => a.added - b.added);
   const available = Math.min(fresh.length, Math.max(0, limit - introduced));
-  const first = due[0] ?? (available ? fresh[0] : undefined);
+  const first = due[0]?.item ?? (available ? fresh[0] : undefined);
   const tomorrow = new Date(day);
   tomorrow.setDate(day.getDate() + 1);
   const next = pending[due.length]?.schedule.due;

@@ -18,6 +18,23 @@ Preview is temporary. Choose **Save to device** to store notes and matched media
 
 **Today** opens the local FSRS queue with due reviews first and up to 15 new cards per local day. Show the answer, then rate recall. Reopen Today to check for newly due cards. **Words** imports a JSON array or a WordList array with manually selectable columns. It retains the original rows and source statuses. Replacing the word list leaves flashcards unchanged. Browser storage is local to this origin and can be cleared. Keep your originals.
 
+## Review the December collection
+
+Use Node 24, pnpm, Python 3 and Git LFS. After installing dependencies, run the following from the repository root.
+
+```sh
+git lfs pull
+pnpm study
+```
+
+Open the printed loopback address in the same browser profile each time. This mode is specific to the December archive. The first launch fits FSRS-6 locally, regenerates the baseline under ignored private/ and reads matching media directly from the APKG. The original archive is opened read-only. Use pnpm dev for the separate sample app.
+
+The converter keeps the source queue and due values. It anchors review days to the most recent active card's review day minus its due offset and uses a 04:00 Japan time rollover for Anki day numbers and model fitting. It keeps suspended cards out of practice. Learning steps due now come first, followed by due reviews in increasing order of predicted recall, then new cards. Ranking never moves a future review into today's queue.
+
+The fitter splits by study day near the 80th percentile, scores cross-day predictions using only preceding history, and refits on all reviews if log loss and binned RMSE both improve. Default parameters remain in use for regular text imports. Run pnpm fit to recompute the private model.
+
+The browser adds missing Anki IDs only. Subsequent ratings stay in IndexedDB at this origin. The D1 migration preserves the historical baseline separately. New ratings do not sync yet. Keep the original archive, and avoid parallel reviewing in Anki and Kotoba if you need one continuous history.
+
 ## Local source inventory and optional D1 staging
 
 The baseline exports are public in `imports/2026-12-19/`. Install Git LFS and fetch the archive before inspecting it. Have Python 3 available for modern Anki metadata tables that require the unicase collation. Pass a path after any command to inspect a different local copy. Keep new personal data under ignored `private/`.
@@ -41,7 +58,7 @@ pnpm stage:source anki --apply
 pnpm stage:source migaku --apply
 ```
 
-Each file digest identifies a snapshot. An interrupted transfer can be rerun with the same file. Only snapshots with a verified row count receive a source_manifests entry. Anki integers are stored as decimal strings and binary columns as base64 objects. The staging command does not upload media to D1. Staging does not convert scheduling, publish a Worker or connect browser data to D1.
+Each file digest identifies a snapshot. An interrupted transfer can be rerun with the same file. Only snapshots with a verified row count receive a source_manifests entry. Anki integers are stored as decimal strings and binary columns as base64 objects. After applying migrations 0001 through 0003 once, staging both baselines and preparing the local collection, run `node tools/seed.mjs --apply` to populate the review tables. Existing IDs are left untouched. The staging command does not upload media to D1. Staging does not convert scheduling, publish a Worker or connect browser data to D1.
 
 ## Development
 

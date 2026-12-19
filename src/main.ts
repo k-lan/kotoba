@@ -51,3 +51,11 @@ get("#vocab", HTMLButtonElement).onclick = () => run(async () => {
   const vocabulary = await import("./features/vocabulary/index.ts");
   await vocabulary.open(get);
 });
+
+if (document.documentElement.dataset["study"] === "local") {
+  void run(async () => {
+    const study = await import("./features/study/index.ts");
+    await study.restore();
+    await openToday();
+  });
+}

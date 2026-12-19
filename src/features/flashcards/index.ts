@@ -131,7 +131,7 @@ export function mountReview(
         ? "Next review · " + value.wake.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
         : "";
       move(0);
-      if (value.note) status.textContent = value.reviewed + " ratings today";
+      if (value.note) status.textContent = value.reviewed + (value.reviewed === 1 ? " rating today" : " ratings today");
     },
     load(imported: readonly Card[], total: number) {
       if (!imported.length) throw new Error("Empty deck");

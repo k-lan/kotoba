@@ -1,5 +1,5 @@
 import { openDB, type DBSchema } from "idb";
-import { createItem, scheduler, type Item, type Note } from "./queue.ts";
+import { configure, createItem, schedulerFor, type Item, type Note } from "./queue.ts";
 
 export type Grade = 1 | 2 | 3 | 4;
 
@@ -62,10 +62,36 @@ export async function save(notes: readonly Note[], media: ReadonlyMap<string, Fi
   return added;
 }
 
+export async function restore() {
+  const response = await fetch("/__study/collection", { method: "POST" });
+  if (!response.ok) throw new Error("Could not open local collection");
+  const { cards, weights }: { cards: Item[]; weights: number[] } = await response.json();
+  configure(weights);
+  const tx = (await db).transaction("cards", "readwrite");
+  const ids = new Set(await tx.store.getAllKeys());
+  const writes = [];
+  for (const card of cards) {
+    if (ids.has(card.id)) continue;
+    const state = card.schedule;
+    state.due = new Date(state.due);
+    if (state.last_review) state.last_review = new Date(state.last_review);
+    writes.push(tx.store.add(card));
+  }
+  await Promise.all([...writes, tx.done]);
+}
+
 export async function readMedia(item: Item) {
   const files = new Map<string, File>();
   for (const name of [item.note.audio, item.note.image]) {
     if (!name) continue;
+    if (item.id.startsWith("anki:")) {
+      const response = await fetch("/__study/media?name=" + encodeURIComponent(name), { method: "POST" });
+      if (response.ok) {
+        const blob = await response.blob();
+        files.set(name, new File([blob], name, { type: blob.type }));
+      }
+      continue;
+    }
     const file = await (await db).get("media", item.id + "/" + name);
     if (file) files.set(name, file);
   }
@@ -90,12 +116,12 @@ export async function grade(item: Item, rating: Grade) {
   if (!saved || saved.schedule.reps !== item.schedule.reps)
     throw new Error("This card changed in another tab. Reopen Today.");
   const now = new Date();
-  const { card } = scheduler.next(saved.schedule, now, rating);
+  const { card } = schedulerFor(saved).next(saved.schedule, now, rating);
   await Promise.all([
     cards.put({ ...saved, schedule: card, introduced: saved.introduced ?? +now }),
     tx.objectStore("reviews").add({
       id: crypto.randomUUID(),
-      skill: saved.note.audio || saved.note.image ? "listening" : "reading",
+      skill: saved.note.audio ? "listening" : "reading",
       cardId: saved.id,
       reviewed: +now, rating, before: saved.schedule, after: card,
     }),

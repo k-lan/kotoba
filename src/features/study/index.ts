@@ -1,7 +1,8 @@
-import { interval, queue, scheduler, type Note } from "./queue.ts";
+import { interval, queue, schedulerFor, type Note } from "./queue.ts";
 import { grade, readMedia, save, snapshot, type Grade } from "./store.ts";
 
 export { save };
+export { restore } from "./store.ts";
 
 export async function today() {
   const now = new Date();
@@ -11,7 +12,7 @@ export async function today() {
   const choices: { name: string; wait: string; submit: () => Promise<void> }[] = [];
   if (first) {
     const choice = (rating: Grade, name: string) => {
-      const { card } = scheduler.next(first.schedule, now, rating);
+      const { card } = schedulerFor(first).next(first.schedule, now, rating);
       return {
         name,
         wait: interval(+card.due - +now),

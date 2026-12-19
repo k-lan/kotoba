@@ -99,3 +99,55 @@ test("inspection explains an unhydrated Git LFS pointer", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("rank due reviews by recall risk without pulling forward or unsuspending cards", () => {
+  const make = (id, stability, overdue) => {
+    const item = createItem(note, id, +now - 12 * 86400000);
+    item.introduced = item.added;
+    Object.assign(item.schedule, {
+      state: 2, stability, difficulty: 5, reps: 3, last_review: new Date(item.added),
+      due: new Date(+now - overdue * 86400000),
+    });
+    return item;
+  };
+  const strong = make("older", 40, 3);
+  const weak = make("risk", 4, 1);
+  const tomorrow = make("tomorrow", 1, -1);
+  const paused = { ...make("paused", 1, 5), suspended: true };
+  const never = { ...createItem(note, "never", +now), suspended: true };
+  const before = +weak.schedule.due;
+  const result = queue([strong, weak, tomorrow, paused, never], now);
+  assert.equal(result.first.id, "risk");
+  assert.equal(result.due, 2);
+  assert.equal(result.available, 0);
+  assert.equal(+result.wake, +tomorrow.schedule.due);
+  assert.equal(+weak.schedule.due, before);
+  const learning = make("learning", 10, 0);
+  learning.schedule.state = 1;
+  assert.equal(queue([strong, weak, learning], now).first.id, "learning");
+});
+
+test("project staged rows without overwriting subsequent study", async () => {
+  const sql = await import("../tools/project.mjs");
+  const db = new DatabaseSync(":memory:");
+  for (const name of ["0001_study", "0002_sources", "0003_fsrs"])
+    db.exec(readFileSync("migrations/" + name + ".sql", "utf8"));
+  const put = db.prepare("INSERT INTO source_rows VALUES(?,?,?,?)");
+  put.run("m", "WordList", "0", JSON.stringify({dictForm:"朝",secondary:"あさ",knownStatus:"KNOWN"}));
+  put.run("a", "revlog", "1000", JSON.stringify({cid:"123", ease:"3"}));
+  const input = JSON.stringify([{id:"anki:123", note, added:1, schedule:{reps:2}, dueMs:2000, suspended:true}]);
+  for (let i=0; i<2; i++) {
+    db.prepare(sql.words).run("m");
+    db.prepare(sql.cards).run(input);
+    db.prepare(sql.schedules).run(input);
+    db.prepare(sql.reviews).run("a");
+    if (!i) db.exec("UPDATE schedules SET due_ms=3000");
+  }
+  const row = db.prepare("SELECT * FROM schedules").get();
+  assert.equal(row.due_ms, 3000);
+  assert.equal(row.suspended, 1);
+  assert.equal(row.skill, "reading");
+  assert.equal(db.prepare("SELECT count(*) n FROM reviews").get().n, 1);
+  assert.equal(db.prepare("SELECT term FROM vocabulary").get().term, "朝");
+  db.close();
+});

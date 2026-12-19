@@ -11,7 +11,7 @@ The Dune-inspired convention here is independent vertical features. The page sup
 ## Next steps
 
 1. Keep sentences comprehensible without translation. Word glosses are optional. Verify pitch indicators, reading visibility and autoplay against templates before implementing them. Never execute imported scripts.
-2. Verify the actual Migaku schema and Anki template variants before mapping staged records. Preserve source identifiers, deck presets and scheduling history. Keep speaking practice separate.
+2. The December baseline is staged in kotoba-dev and projected into the study tables. Keep source identifiers, deck presets and scheduling history intact. Use pnpm study for local review. Keep speaking practice separate.
 3. Local IndexedDB, an append-only rating log and FSRS are implemented. Add authenticated sync and an installable PWA after reconciling source and local identities.
 
 ## Deferred options

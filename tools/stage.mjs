@@ -57,7 +57,7 @@ export async function stage(source, snapshot, rows, query) {
   return count;
 }
 
-function client() {
+export function client() {
   const { CLOUDFLARE_ACCOUNT_ID: account, KOTOBA_D1_ID: id, CLOUDFLARE_API_TOKEN: token } = process.env;
   if (!account || !id || !token) throw new Error("Set CLOUDFLARE_ACCOUNT_ID, KOTOBA_D1_ID and CLOUDFLARE_API_TOKEN locally.");
   const url = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(account) +
