@@ -20,7 +20,11 @@ Preview is temporary. Choose **Save to device** to store notes and matched media
 
 ## Local source inventory and optional D1 staging
 
-Run these commands on the computer holding the exports after installing dependencies. Pass a path after the command to override the defaults in HANDOFF.md.
+The baseline exports are public in `imports/2026-12-19/`. Install Git LFS and fetch the archive before inspecting it. Have Python 3 available for modern Anki metadata tables that require the unicase collation. Pass a path after any command to inspect a different local copy. Keep new personal data under ignored `private/`.
+
+```sh
+git lfs pull
+```
 
 ```sh
 pnpm inspect:anki
@@ -28,7 +32,7 @@ pnpm stage:source anki
 pnpm stage:source migaku
 ```
 
-These commands are local dry runs. The inspector streams the database from legacy and Zstandard APKG archives into temporary storage, opens it read-only and removes the temporary copy. It reports sizes, note types, templates and combinations of populated text, image and audio fields. Media detection uses field markup. A word recording can count as audio even if a template never plays it. Inspect the report before choosing template mappings.
+These commands are local dry runs. The inspector streams the database from legacy and Zstandard APKG archives into temporary storage, opens it read-only and removes the temporary copy. It reports sizes, note types, templates and combinations of populated text, image and audio fields. Media detection uses field markup. The primaryMedia counts refer specifically to Sentence Audio and Screenshot. A word recording can count as audio even if a template never plays it. Inspect the report before choosing template mappings.
 
 For optional **private source staging** only, set CLOUDFLARE_ACCOUNT_ID, KOTOBA_D1_ID and CLOUDFLARE_API_TOKEN in the local process environment. Use an account-scoped D1 edit token and the migrated kotoba-dev database. Never paste tokens into chat or commit them. The following commands send private records to that database, including note contents, review history, deck settings and raw word rows.
 
@@ -37,7 +41,7 @@ pnpm stage:source anki --apply
 pnpm stage:source migaku --apply
 ```
 
-Each file digest identifies a snapshot. An interrupted transfer can be rerun with the same file. Only snapshots with a verified row count receive a source_manifests entry. Anki integers are stored as decimal strings and binary columns as base64 objects. Media files stay local. Staging does not convert scheduling, publish a Worker or connect browser data to D1.
+Each file digest identifies a snapshot. An interrupted transfer can be rerun with the same file. Only snapshots with a verified row count receive a source_manifests entry. Anki integers are stored as decimal strings and binary columns as base64 objects. The staging command does not upload media to D1. Staging does not convert scheduling, publish a Worker or connect browser data to D1.
 
 ## Development
 

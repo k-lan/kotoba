@@ -1,13 +1,41 @@
 import { DatabaseSync } from "node:sqlite";
 import { createWriteStream } from "node:fs";
 import { mkdtemp, rm, stat } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createZstdDecompress } from "node:zlib";
 import { promisify } from "node:util";
-import { pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { sourcePath, requireArchive } from "./sources.mjs";
 import yauzl from "yauzl";
+
+const metadata = new WeakMap();
+
+export function* tableRows(db, table) {
+  const cache = metadata.get(db);
+  if (cache?.has(table)) {
+    yield* cache.get(table);
+    return;
+  }
+  let stmt;
+  try {
+    stmt = db.prepare("SELECT * FROM " + table + " NOT INDEXED");
+  } catch (error) {
+    if (!cache || !/unicase|no query solution/.test(error.message)) throw error;
+    const script = fileURLToPath(new URL("./anki-table.py", import.meta.url));
+    const output = execFileSync("python3", [script, db.location(), table], {
+      encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
+    });
+    const rows = output.trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
+    cache.set(table, rows);
+    yield* rows;
+    return;
+  }
+  stmt.setReadBigInts(true);
+  yield* stmt.iterate();
+}
 
 function models(db) {
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r => r.name));
@@ -17,8 +45,10 @@ function models(db) {
       id: m.id, name: m.name, fields: m.flds.map(f => f.name), templates: m.tmpls.map(t => t.name),
     }));
   }
-  const columns = (table, id) => db.prepare("SELECT name FROM " + table +
-    " WHERE ntid=? ORDER BY ord").all(id).map(r => r.name);
+  const columns = (table, id) => Array.from(tableRows(db, table))
+    .filter(row => Number(row.ntid) === id)
+    .sort((a,b) => Number(a.ord) - Number(b.ord))
+    .map(row => row.name);
   return db.prepare("SELECT id,name FROM notetypes").all().map(m => ({
     ...m, fields: columns("fields", m.id), templates: columns("templates", m.id),
   }));
@@ -26,7 +56,8 @@ function models(db) {
 
 export function profile(db) {
   const types = new Map(models(db).map(m => [m.id, {
-    ...m, notes: 0, populated: m.fields.map(() => 0), variants: new Map(),
+    ...m, primaryMedia: { both: 0, sentenceAudioOnly: 0, screenshotOnly: 0, neither: 0 },
+    notes: 0, populated: m.fields.map(() => 0), variants: new Map(),
   }]));
   const counts = new Map();
   for (const row of db.prepare("SELECT nid,ord,count(*) AS n FROM cards GROUP BY nid,ord").iterate()) {
@@ -49,6 +80,11 @@ export function profile(db) {
     const kind = audio.length ? image.length ? "audio + image" : "audio"
       : image.length ? "image" : text.length ? "text only" : "empty";
     for (const { ord, n } of counts.get(note.id) ?? []) {
+      const sentence = audio.includes("Sentence Audio");
+      const screenshot = image.includes("Screenshot");
+      const group = sentence ? (screenshot ? "both" : "sentenceAudioOnly")
+        : (screenshot ? "screenshotOnly" : "neither");
+      model.primaryMedia[group] += n;
       const key = JSON.stringify({ template: model.templates[ord] ?? ord, kind, audio, image, text });
       model.variants.set(key, (model.variants.get(key) ?? 0) + n);
     }
@@ -58,7 +94,7 @@ export function profile(db) {
     notes: count("notes"), cards: count("cards"), reviews: count("revlog"),
     types: Array.from(types.values(), m => ({
       name: m.name, notes: m.notes, fields: m.fields.map((name, i) => ({ name, populated: m.populated[i] })),
-      templates: m.templates,
+      templates: m.templates, primaryMedia: m.primaryMedia,
       variants: Array.from(m.variants, ([key, cards]) => ({ ...JSON.parse(key), cards }))
         .sort((a,b) => b.cards - a.cards),
     })),
@@ -101,11 +137,13 @@ async function extract(path, target) {
 }
 
 export async function inspect(path, callback = profile) {
+  await requireArchive(path);
   const dir = await mkdtemp(join(tmpdir(), "kotoba-"));
   try {
     const target = join(dir, "collection.sqlite");
     const info = await extract(path, target);
     const db = new DatabaseSync(target, { readOnly: true });
+    metadata.set(db, new Map());
     try {
       db.exec("PRAGMA trusted_schema=OFF");
       return { archiveBytes: (await stat(path)).size, ...info, ...await callback(db) };
@@ -118,6 +156,6 @@ export async function inspect(path, callback = profile) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const path = process.argv[2] ?? join(homedir(), "Documents/Skydive/naisu v2.apkg");
+  const path = process.argv[2] ?? sourcePath("anki");
   console.log(JSON.stringify(await inspect(path), null, 2));
 }

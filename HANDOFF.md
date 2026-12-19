@@ -18,6 +18,6 @@ The Dune-inspired convention here is independent vertical features. The page sup
 
 The kotoba-dev D1 database has the versioned SQL migrations in migrations/. Cloudflare Workers with optional Hono and R2 media remain deferred. Keep provider keys server-side. Decide authentication and spending limits before connecting generation services. Prefer original recordings. Evaluate Claude for generation, Grok for speech synthesis and Whisper for transcription. None are required by the preview.
 
-## Local migration references · 2026-12-19
+## Migration references · 2026-12-19
 
-On the owner's Mac, start with the read-only Japanese WordList at `~/kotoba/private/migaku-vocabulary-starting-point-2026-12-19.json` (11,163 rows, all columns preserved, 9,897 known, 1,262 ignored and 4 tracked unknown). The adjacent `.txt` records selection and provenance. The owner reports that `~/Documents/Skydive/naisu v2.apkg` passed archive integrity checks and includes scheduling, deck presets and media. Both sources are local only. Verify the actual schema before migration and leave the originals unchanged.
+Public snapshot at `b4ec7be` in `imports/2026-12-19/`. The Migaku JSON contains 11,163 Japanese WordList rows. Preserve distinct `dictForm` and `secondary` pairs, original `knownStatus` and independent `tracked` flags. See the adjacent text file for provenance. Run `git lfs pull` before inspecting `naisu v2.apkg`. Keep the originals unchanged and use synthetic test fixtures.

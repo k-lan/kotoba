@@ -1,10 +1,9 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { homedir } from "node:os";
+import { sourcePath, requireArchive } from "./sources.mjs";
 import { pathToFileURL } from "node:url";
-import { inspect, profile } from "./inspect.mjs";
+import { inspect, profile, tableRows } from "./inspect.mjs";
 import { parse } from "../src/features/vocabulary/parse.ts";
 
 export const insert = `INSERT INTO source_rows(snapshot,kind,source_id,payload)
@@ -23,10 +22,8 @@ export function* records(db) {
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(t => t.name));
   for (const kind of allowed) {
     if (!tables.has(kind)) continue;
-    const stmt = db.prepare("SELECT * FROM " + kind);
-    stmt.setReadBigInts(true);
     let i = 0;
-    for (const data of stmt.iterate()) {
+    for (const data of tableRows(db, kind)) {
       const id = data.id ?? (data.ntid !== undefined ? data.ntid + "/" + data.ord : i);
       yield { kind, id: String(id), data };
       i++;
@@ -90,9 +87,8 @@ async function run() {
   const [source, ...args] = process.argv.slice(2);
   if (!["anki", "migaku"].includes(source)) throw new Error("Use anki or migaku, optional path, then optional --apply");
   const apply = args.includes("--apply");
-  const path = args.find(a => !a.startsWith("--")) ?? (source === "anki"
-    ? join(homedir(), "Documents/Skydive/naisu v2.apkg")
-    : join(homedir(), "kotoba/private/migaku-vocabulary-starting-point-2026-12-19.json"));
+  const path = args.find(a => !a.startsWith("--")) ?? sourcePath(source);
+  if (source === "anki") await requireArchive(path);
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   const snapshot = hash.digest("hex");

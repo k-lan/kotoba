@@ -46,9 +46,9 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
         select.replaceChildren(new Option("Choose…", ""), ...keys.map((k) => new Option(k, k)));
         select.value = keys.find((k) => names.test(k)) ?? "";
       }
-      setup(term, /^(word|term|surface|expression)$/i);
-      setup(reading, /^(reading|kana|pronunciation)$/i);
-      setup(status, /^(status|state|wordstatus)$/i);
+      setup(term, /^(dictForm|word|term|surface|expression)$/i);
+      setup(reading, /^(secondary|reading|kana|pronunciation)$/i);
+      setup(status, /^(knownStatus|status|state|wordstatus)$/i);
       function preview() {
         try {
           const [first] = mapWords(rows.slice(0, 1), term.value, reading.value, status.value);

@@ -7,6 +7,7 @@ export default {
         "*.{crt,pem}",
         "**/.git/**",
         "**/private/**",
+        "**/imports/**",
         "**/.dev.vars*",
       ],
     },

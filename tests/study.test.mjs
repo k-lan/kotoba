@@ -47,6 +47,7 @@ test("legacy Anki profile separates book and media notes without emitting text",
   add.run(2,"private text\x1f[sound:a.wav]<img src='a.png'>");
   const report = profile(db);
   assert.deepEqual(report.types[0].variants.map(v => v.kind), ["text only", "audio + image"]);
+  assert.equal(report.types[0].primaryMedia.neither, 2);
   assert.ok(!JSON.stringify(report).includes("private text"));
   db.close();
 });
@@ -72,4 +73,29 @@ test("source staging can resume and preserves source IDs and binary fields", asy
   assert.equal(JSON.parse(row.payload).data.base64, "AQI=");
   assert.equal(db.prepare("SELECT row_count FROM source_manifests").get().row_count, 1);
   db.close();
+});
+
+test("Migaku homographs keep separate readings and independent tracking", () => {
+  const rows = [
+    { dictForm: "人気", secondary: "にんき", knownStatus: "KNOWN", tracked: 1 },
+    { dictForm: "人気", secondary: "ひとけ", knownStatus: "UNKNOWN", tracked: 1 },
+  ];
+  const words = mapWords(rows, "dictForm", "secondary", "knownStatus");
+  assert.deepEqual(words.map(w => w.reading), ["にんき", "ひとけ"]);
+  assert.deepEqual(words.map(w => w.raw), rows);
+});
+
+test("inspection explains an unhydrated Git LFS pointer", async () => {
+  const { inspect } = await import("../tools/inspect.mjs");
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "kotoba-test-"));
+  try {
+    const path = join(dir, "test.apkg");
+    await writeFile(path, "version https://git-lfs.github.com/spec/v1\noid sha256:test\nsize 999\n");
+    await assert.rejects(inspect(path), /git lfs pull/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
