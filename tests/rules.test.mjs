@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createChecker } from "../tools/checker.mjs";
 
-const feature = "src/features/anki/index.ts";
-const external = "src/features/anki/external/client.ts";
+const feature = "src/features/study/index.ts";
+const external = "src/features/study/external/client.ts";
 const override = "// @ts-expect-error external API missing field\nclient.read()";
 
 test("only main connects public feature entry points", () => {
   const check = createChecker();
-  check("src/main.ts", 'import("./features/anki/index.ts")');
-  check(feature, 'import("./parser.ts")');
-  assert.throws(() => check("src/main.ts", 'import "./features/anki/parser.ts"'), /boundary/);
+  check("src/main.ts", 'import("./features/study/index.ts")');
+  check(feature, 'import("./client.ts")');
+  assert.throws(() => check("src/main.ts", 'import "./features/study/client.ts"'), /boundary/);
   for (const source of [
     'import "../flashcards/index.ts"',
     'export * from "../flashcards/audio.ts"',
@@ -18,7 +18,7 @@ test("only main connects public feature entry points", () => {
     'type T = import("../flashcards/index.ts").Card',
     'import(path)',
     'require("../flashcards/index.ts")',
-    'import "papaparse"',
+    'import "unapproved"',
   ]) assert.throws(() => check(feature, source));
 });
 

@@ -9,7 +9,7 @@ async function send(body: unknown) {
   const response = await fetch("/auth", {
     method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error("Sign-in failed");
+  if (!response.ok) throw new Error("ログインできませんでした");
   return response;
 }
 
@@ -20,8 +20,8 @@ if (button && message) {
     if (valid) invite = candidate;
   }
   button.disabled = false;
-  button.textContent = invite ? "Create passkey" : "Sign in with passkey";
-  message.textContent = invite ? "Save your passkey on a device you trust." : "";
+  button.textContent = invite ? "パスキーを作成" : "パスキーでログイン";
+  message.textContent = invite ? "信頼できる端末にパスキーを保存してください。" : "";
   button.onclick = async () => {
     button.disabled = true;
     try {
@@ -33,8 +33,8 @@ if (button && message) {
       location.replace("/");
     } catch {
       message.textContent = invite
-        ? "Setup failed. Retry or sign in if this link was already used."
-        : "Couldn’t sign in. Use your registered passkey and try again.";
+        ? "登録できませんでした。使用済みのリンクの場合はログインしてください。"
+        : "登録済みのパスキーでもう一度お試しください。";
       button.disabled = false;
     }
   };

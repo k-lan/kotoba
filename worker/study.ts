@@ -115,6 +115,23 @@ export async function undo(db: D1Database, request: Request) {
   return new Response(null,{status:restored?.meta.changes ? 204 : 409});
 }
 
+interface Fields { ja:string; target:string; definition:string }
+
+function valid(fields: Fields) {
+  return fields && [fields.ja,fields.target,fields.definition].every(value =>
+    typeof value === "string" && value.length <= 32000);
+}
+
+export async function edit(db: D1Database, request: Request) {
+  const { id, before, after } = await request.json<{id:string;before:Fields;after:Fields}>();
+  if (typeof id !== "string" || !valid(before) || !valid(after) || !after.ja.trim())
+    return new Response(null,{status:400});
+  const result = await db.prepare(`UPDATE cards SET sentence=?,target=?,definition=?
+    WHERE id=? AND sentence=? AND target=? AND definition=?`)
+    .bind(after.ja,after.target,after.definition,id,before.ja,before.target,before.definition).run();
+  return new Response(null,{status:result.meta.changes ? 204 : 409});
+}
+
 export async function media(db: D1Database, bucket: R2Bucket, name: string) {
   const thumb = "thumb/" + name + ".webp";
   const entry = await db.prepare("SELECT name,pack,start,bytes FROM media WHERE name IN (?,?) ORDER BY name=? DESC LIMIT 1")

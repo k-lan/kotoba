@@ -3,17 +3,13 @@ import ts from "typescript";
 
 export function createChecker() {
   const dependencies = new Map([
-    ["vite.config.mjs", ["@tailwindcss/vite"]],
+    ["vite.config.mjs", ["@tailwindcss/vite", "@cloudflare/vite-plugin"]],
     ["src/features/controls/menu.tsx", ["react", "react-dom/client", "@phosphor-icons/react"]],
     ["src/features/controls/primitives.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
     ["worker/index.ts", ["./auth.ts", "./study.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],
     ["worker/study.ts", ["ts-fsrs"]],
     ["worker/login.ts", ["@simplewebauthn/browser"]],
-    ["src/features/anki/parser.ts", ["papaparse"]],
-    ["src/features/study/queue.ts", ["ts-fsrs"]],
-    ["src/features/study/store.ts", ["idb"]],
-    ["src/features/vocabulary/data.ts", ["idb"]],
   ]);
   let overrides = 0;
   return function check(file, text) {

@@ -1,8 +1,14 @@
-import { load, save } from "./data.ts";
-import { parse, mapWords } from "./parse.ts";
-
 type Word = {word:string;reading:string;status:string;detail?:string};
 let cached: Promise<Word[]> | undefined;
+
+function label(status:string) {
+  switch (status.toUpperCase()) {
+    case "KNOWN": return "習得済み";
+    case "IGNORED": return "対象外";
+    case "UNKNOWN": return "未習得";
+    default: return "";
+  }
+}
 
 function normalize(value: string) {
   return value.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
@@ -11,45 +17,34 @@ function normalize(value: string) {
 async function vocabulary(): Promise<Word[]> {
   const response = await fetch("/api/words", { method:"POST" });
   if (response.status === 401) location.replace("/");
-  if (!response.ok) throw new Error("Could not load vocabulary. Reopen Words to retry.");
+  if (!response.ok) throw new Error("単語帳を開き直してください。");
   return response.json();
 }
 
-export async function open(get: <T extends HTMLElement>(selector: string, type: new () => T) => T, lookup:(detail:readonly string[]) => void) {
+export async function open(get: <T extends HTMLElement>(selector: string, type: new () => T) => T, lookup:(detail:readonly string[], anchor:HTMLElement) => void) {
   const dialog = get("#words", HTMLDialogElement);
-  const file = get("#json", HTMLInputElement);
-  const form = get("#words form", HTMLFormElement);
-  const term = get("#term", HTMLSelectElement);
-  const reading = get("#reading", HTMLSelectElement);
-  const status = get("#sourceStatus", HTMLSelectElement);
-  const feedback = get("#feedback", HTMLElement);
   const search = get("#search", HTMLInputElement);
   const results = get("#results", HTMLElement);
-  const sample = get("#sample", HTMLElement);
-  const submit = get("#words form button", HTMLButtonElement);
-  const hosted = document.documentElement.dataset["study"] === "cloud";
   let words: Word[] = [];
   const matches = get("#matches", HTMLElement);
-  get("#words p", HTMLElement).hidden = hosted;
-  get("#words label", HTMLElement).hidden = hosted;
   get("#exitWords", HTMLButtonElement).onclick = () => dialog.close();
-  matches.textContent = "Loading words…";
+  matches.textContent = "読み込み中…";
   search.oninput = null;
   results.replaceChildren();
   dialog.showModal();
   search.focus();
   search.select();
   try {
-    words = hosted ? await (cached ??= vocabulary()) : await load() ?? [];
-  } catch (error) {
+    words = await (cached ??= vocabulary());
+  } catch {
     cached = undefined;
-    matches.textContent = String(error);
+    matches.textContent = "単語帳を読み込めませんでした。";
     return;
   }
 
-  let index = words.map(entry);
+  const index = words.map(entry);
   function entry(word: Word) {
-    return { word, fields: [normalize(word.word),normalize(word.reading)], status:normalize(word.status) };
+    return { word, fields: [normalize(word.word),normalize(word.reading)], status:label(word.status) };
   }
   function render() {
     const query = normalize(search.value.trim());
@@ -60,8 +55,7 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
       else if (fields.some(field => field.includes(query)) || status.includes(query)) groups[2].push(word);
     }
     const hits = query ? groups.flat() : words;
-    get("#matches", HTMLElement).textContent = hits.length.toLocaleString() + " of " +
-      words.length.toLocaleString() + " entries" + (hits.length > 50 ? " · first 50 shown" : "");
+    matches.textContent = hits.length.toLocaleString() + "件" + (hits.length > 50 ? " · 先頭50件を表示" : "");
     results.replaceChildren(...hits.slice(0, 50).map((w) => {
       const li = document.createElement("li");
       const button = document.createElement("button");
@@ -71,69 +65,14 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
       reading.textContent = w.reading === w.word ? "" : w.reading;
       const state = document.createElement("small");
       state.className = "ml-auto text-xs text-neutral-400";
-      state.textContent = w.status;
+      state.textContent = label(w.status);
       button.append(w.word,reading,state);
-      button.onclick = () => lookup(w.detail ? JSON.parse(w.detail) : [w.word,w.reading]);
+      button.onclick = () => lookup(w.detail ? JSON.parse(w.detail) : [w.word,w.reading],button);
       li.append(button);
       return li;
     }));
   }
 
-  file.value = "";
-  feedback.textContent = "";
-  form.hidden = true;
   search.oninput = render;
-  file.onchange = async () => {
-    form.hidden = true;
-    feedback.textContent = "";
-    const selected = file.files?.[0];
-    if (!selected) return;
-    try {
-      const { rows, keys } = parse(await selected.text());
-      if (file.files?.[0] !== selected) return;
-      function setup(select: HTMLSelectElement, names: RegExp) {
-        select.replaceChildren(new Option("Choose…", ""), ...keys.map((k) => new Option(k, k)));
-        select.value = keys.find((k) => names.test(k)) ?? "";
-      }
-      setup(term, /^(dictForm|word|term|surface|expression)$/i);
-      setup(reading, /^(secondary|reading|kana|pronunciation)$/i);
-      setup(status, /^(knownStatus|status|state|wordstatus)$/i);
-      function preview() {
-        try {
-          const [first] = mapWords(rows.slice(0, 1), term.value, reading.value, status.value);
-          sample.textContent = [rows.length + " entries", first?.word, first?.reading, first?.status]
-            .filter(Boolean).join(" · ");
-          submit.disabled = false;
-        } catch (error) {
-          sample.textContent = String(error);
-          submit.disabled = true;
-        }
-      }
-      submit.textContent = words.length ? "Replace local word list" : "Save words to device";
-      form.onchange = preview;
-      preview();
-      form.hidden = false;
-      form.onsubmit = async (event) => {
-        event.preventDefault();
-        submit.disabled = true;
-        try {
-          const mapped = mapWords(rows, term.value, reading.value, status.value);
-          await save(mapped);
-          words = mapped;
-          index = words.map(entry);
-          form.hidden = true;
-          search.value = "";
-          feedback.textContent = words.length.toLocaleString() + " entries saved locally.";
-          render();
-        } catch (error) {
-          feedback.textContent = String(error);
-        } finally {
-          submit.disabled = false;
-        }
-      };
-    } catch (error) {
-      feedback.textContent = String(error);
-    }
-  };
   render();
 }

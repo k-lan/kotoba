@@ -10,3 +10,5 @@ private/
 .DS_Store
 upload/
 dist-worker/
+imports/
+.cloudflare/

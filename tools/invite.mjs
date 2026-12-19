@@ -1,10 +1,17 @@
 import { createHash, randomBytes } from "node:crypto";
-import { client } from "./stage.mjs";
-
-const query = await client()();
+const { CLOUDFLARE_ACCOUNT_ID: account, KOTOBA_D1_ID: id, CLOUDFLARE_API_TOKEN: token } = process.env;
+if (!account || !id || !token) throw new Error("Missing D1 credentials");
+const url = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(account) + "/d1/database/" + encodeURIComponent(id);
+const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+const database = await (await fetch(url,{headers})).json();
+if (database.result?.name !== "kotoba-dev") throw new Error("Expected kotoba-dev");
 const secret = randomBytes(32).toString("hex");
 const digest = createHash("sha256").update(secret).digest("hex");
 const expires = Date.now() + 86400000;
-const rows = await query("INSERT OR REPLACE INTO invitation SELECT 1,?,? WHERE NOT EXISTS (SELECT 1 FROM owner) RETURNING id", [digest, String(expires)]);
+const sql = "INSERT OR REPLACE INTO invitation SELECT 1,?,? WHERE NOT EXISTS (SELECT 1 FROM owner) RETURNING id";
+const response = await fetch(url+"/query",{method:"POST", headers,body:JSON.stringify({sql,params:[digest,expires]})});
+const payload = await response.json();
+if (!payload.success) throw new Error("Could not create invitation");
+const rows = payload.result[0].results;
 if (!rows.length) throw new Error("Owner already enrolled");
 console.log("https://fluffest.com/#" + secret);

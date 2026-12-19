@@ -3,8 +3,9 @@ export function tapZones(article: HTMLElement, tap: (zone: "left" | "middle" | "
   const cancel = () => { start = undefined; };
   article.onpointerdown = event => {
     cancel();
+    if (document.querySelector('[data-slot="word-popover"]')) return;
     if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
-    if (!event.target.closest("button, a, input, select")) start = event;
+    if (!event.target.closest("button, a, input, select, textarea")) start = event;
   };
   article.onpointermove = event => {
     if (start && Math.hypot(event.clientX-start.clientX, event.clientY-start.clientY) > 12) cancel();

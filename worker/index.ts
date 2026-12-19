@@ -1,5 +1,5 @@
 import { authenticate, logout, origin, session } from "./auth.ts";
-import { media, rate, stats, today, undo } from "./study.ts";
+import { edit, media, rate, stats, today, undo } from "./study.ts";
 
 interface Env { DB:D1Database; MEDIA:R2Bucket }
 declare const FILES: Record<string,string>;
@@ -30,6 +30,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
   if (request.method === "POST") {
     if (path === "/api/stats") return stats(DB);
     if (path === "/api/today") return today(DB);
+    if (path === "/api/edit") return edit(DB,request);
     if (path === "/api/undo") return undo(DB,request);
     if (path === "/api/rate") return rate(DB,request);
     if (path === "/api/media") return media(DB,MEDIA,url.searchParams.get("name") ?? "");

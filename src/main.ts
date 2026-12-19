@@ -1,6 +1,6 @@
 import { mountControls } from "./features/controls/index.ts";
 import { open as openWords } from "./features/vocabulary/index.ts";
-import { mountImport } from "./features/anki/index.ts";
+import { today } from "./features/study/index.ts";
 import { enableShake, mountReview } from "./features/flashcards/index.ts";
 
 function get<T extends HTMLElement>(selector: string, type: new () => T): T {
@@ -9,10 +9,9 @@ function get<T extends HTMLElement>(selector: string, type: new () => T): T {
   return node;
 }
 
-const review = mountReview(get, detail => lookup(detail));
+const review = mountReview(get, (detail,anchor) => lookup(detail,anchor));
 const message = get("#notice", HTMLElement);
 
-const add = get("#save", HTMLButtonElement);
 let busy = false;
 const undo = get("#undo", HTMLButtonElement);
 let revert: (() => Promise<void>) | undefined;
@@ -26,7 +25,7 @@ undo.onclick = () => run(async () => {
   await openToday();
 });
 const shake = enableShake(() => {
-  if (get("article", HTMLElement).classList.contains("studying") && performance.now() - ratedAt < 15000) undo.click();
+  if (!review.editing() && performance.now() - ratedAt < 15000) undo.click();
 });
 
 async function run(action: () => Promise<void>) {
@@ -37,7 +36,7 @@ async function run(action: () => Promise<void>) {
   try {
     await action();
   } catch (error) {
-    message.textContent = String(error);
+    message.textContent = error instanceof Error ? error.message : "エラーが発生しました。";
   } finally {
     get("main", HTMLElement).inert = false;
     busy = false;
@@ -45,9 +44,8 @@ async function run(action: () => Promise<void>) {
 }
 
 async function openToday() {
-  const study = await import("./features/study/index.ts");
-  const session = await study.today();
-  get("#metrics", HTMLElement).textContent = session.reviewed + " ratings today · " + session.due + " due · " + session.total.toLocaleString() + " cards";
+  const session = await today();
+  get("#metrics", HTMLElement).textContent = "今日の復習 " + session.reviewed + "回 · 残り" + session.due + "枚 · 全" + session.total.toLocaleString() + "枚";
   review.study(session, (submit) => run(async () => {
     const rollback = review.advance();
     try {
@@ -62,21 +60,10 @@ async function openToday() {
   }));
 }
 
-
-add.onclick = () => run(async () => {
-  const study = await import("./features/study/index.ts");
-  const { notes, files } = review.preview();
-  const added = await study.save(notes, files);
-  await openToday();
-  message.textContent = added + " added · " + (notes.length - added) + " already saved";
-});
-
-mountImport(get, review.load, review.setMedia);
 const lookup = mountControls({
   stats: openStats,
   refresh: () => run(openToday),
   logout: () => run(logout),
-  importNotes: () => get("#anki", HTMLDialogElement).showModal(),
   shake,
   pronounce: review.pronounce,
   stop: review.stop,
@@ -86,9 +73,8 @@ const stats = get("#statistics", HTMLDialogElement);
 get("#closeStats", HTMLButtonElement).onclick = () => stats.close();
 async function openStats() {
   stats.showModal();
-  if (document.documentElement.dataset["study"] !== "cloud") return;
   const week = get("#week", HTMLElement);
-  week.textContent = "Loading activity…";
+  week.textContent = "読み込み中…";
   try {
     const response = await fetch("/api/stats", { method: "POST" });
     if (response.status === 401) location.replace("/");
@@ -97,16 +83,16 @@ async function openStats() {
     const total = days.reduce((sum,d) => sum + d.total, 0);
     const again = days.reduce((sum,d) => sum + d.again, 0);
     const peak = Math.max(1,...days.map(d => d.total));
-    week.textContent = "Last 7 days · " + total + " ratings" + (total ? " · " + Math.round(100*(total-again)/total) + "% passed" : "");
+    week.textContent = "直近7日間 · " + total + "回" + (total ? " · 正答率 " + Math.round(100*(total-again)/total) + "%" : "");
     const today = days.at(-1);
     const elapsed = days.reduce((sum,d) => sum+d.elapsed,0);
     const timed = days.reduce((sum,d) => sum+d.timed,0);
-    const average = (ms:number,count:number) => count ? (ms/count/1000).toFixed(1)+" s/card" : "—";
+    const average = (ms:number,count:number) => count ? (ms/count/1000).toFixed(1)+"秒/枚" : "—";
     const timing = document.createElement("section");
     timing.className = "mb-5 grid grid-cols-2 gap-3";
     for (const [label,value] of [
-      ["Today",average(today?.elapsed ?? 0,today?.timed ?? 0)],
-      ["Last 7 days",average(elapsed,timed)],
+      ["今日",average(today?.elapsed ?? 0,today?.timed ?? 0)],
+      ["直近7日間",average(elapsed,timed)],
     ]) {
       const metric = document.createElement("div");
       metric.className = "rounded-2xl bg-white/5 p-3 text-xs text-neutral-400";
@@ -129,15 +115,20 @@ async function openStats() {
       week.append(row);
     }
   } catch {
-    week.textContent = "Could not load activity. Try again.";
+    week.textContent = "統計を読み込めませんでした。";
   }
 }
 
 window.addEventListener("keydown", event => {
-  if (document.querySelector('dialog[open],[role="dialog"],[role="menu"]') || event.altKey || event.shiftKey || event.isComposing) return;
+  if (review.editing() || document.querySelector('dialog[open],[role="dialog"],[role="menu"]') || event.altKey || event.shiftKey || event.isComposing) return;
   const command = event.metaKey || event.ctrlKey;
+  if (!command && /^[1-4]$/.test(event.key)) {
+    if (!event.repeat && !busy) review.number(Number(event.key));
+    return;
+  }
   if (!command && event.key.toLowerCase() === "r") {
-    if (!event.repeat && !busy) get("#play", HTMLButtonElement).click();
+    const play = get("#play", HTMLButtonElement);
+    if (!event.repeat && !busy && !play.hidden) play.click();
     return;
   }
   const reverse = command && event.key.toLowerCase() === "z";
@@ -149,23 +140,13 @@ window.addEventListener("keydown", event => {
   else review.space();
 });
 
-if (document.documentElement.dataset["study"] === "local") {
-  void run(async () => {
-    const study = await import("./features/study/index.ts");
-    await study.restore();
-    await openToday();
-  });
-}
-
-if (document.documentElement.dataset["study"] === "cloud") {
-  window.onpageshow = event => {
-    if (event.persisted) location.reload();
-  };
-  void run(openToday);
-}
+window.onpageshow = event => {
+  if (event.persisted) location.reload();
+};
+void run(openToday);
 
 async function logout() {
   const response = await fetch("/logout", { method: "POST" });
-  if (!response.ok) throw new Error("Sign out failed. Try again.");
+  if (!response.ok) throw new Error("ログアウトできませんでした。");
   location.replace("/");
 }
