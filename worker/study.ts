@@ -42,7 +42,7 @@ async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>
   ]);
   const summary = totals?.results[0];
   if (!summary || !("reviewed" in summary)) throw new Error("Missing totals");
-  const ranked = [];
+  const ranked: {row:Row;score:number}[] = [];
   for (const row of rows?.results ?? []) {
     if (!("card_id" in row)) continue;
     const card = state(row);
@@ -56,11 +56,17 @@ async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>
   const notes = await db.batch(ranked.slice(0,3).map(({row}) =>
     db.prepare("SELECT sentence ja,target,definition,coalesce(audio_key,'') audio,coalesce(image_key,'') image,detail FROM cards LEFT JOIN lookup_details USING(id) WHERE id=?").bind(row.card_id)
   ));
-  const [note, ...upcoming] = notes.flatMap(result => result.results);
   const grades: Grade[] = [1,2,3,4];
+  const intervals = (row:Row) => grades.map(grade => +scheduler.next(state(row), now, grade).card.due - +now);
+  const note = notes[0]?.results[0];
+  const upcoming = notes.slice(1).map((result,index) => {
+    const row = ranked[index+1]?.row;
+    if (!row || !result.results[0]) throw new Error("Missing card");
+    return {...result.results[0],id:row.card_id,revision:row.revision,intervals:intervals(row)};
+  });
   return {
     ...stats, note, upcoming, id:first.card_id, revision:first.revision,
-    intervals: grades.map(grade => +scheduler.next(state(first), now, grade).card.due - +now),
+    intervals: intervals(first),
   };
 }
 

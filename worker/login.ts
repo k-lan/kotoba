@@ -3,7 +3,7 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 const button = document.querySelector("button");
 const message = document.querySelector("p");
 const candidate = location.hash.slice(1);
-history.replaceState(null, "", "/");
+history.replaceState(null, "", location.pathname);
 
 async function send(body: unknown) {
   const response = await fetch("/auth", {
@@ -30,7 +30,7 @@ if (button && message) {
         ? await startRegistration({ optionsJSON })
         : await startAuthentication({ optionsJSON });
       await send({ response });
-      location.replace("/");
+      location.replace(location.pathname);
     } catch {
       message.textContent = invite
         ? "登録できませんでした。使用済みのリンクの場合はログインしてください。"

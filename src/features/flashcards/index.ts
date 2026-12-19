@@ -14,17 +14,16 @@ type Card = {
   detail?:string | null;
 };
 
-type Submit = (elapsedMs:number) => Promise<() => Promise<void>>;
-
 type Session = {
+  id: string;
+  revision: number;
   note: Card | undefined;
   edit: (fields: Pick<Card,"ja"|"target"|"definition">) => Promise<void>;
-  upcoming?: Card[];
   media: ReadonlyMap<string, File>;
   reviewed: number;
   due: number;
   wake: Date | undefined;
-  choices: { name: string; wait: string; submit: Submit }[];
+  choices: { name: string; wait: string }[];
 };
 
 export function mountReview(
@@ -64,7 +63,6 @@ export function mountReview(
   }
   const player = new Audio();
   let stop = () => {};
-  let pendingAudio: File | undefined;
   let media: ReadonlyMap<string, File> = new Map();
   const status = get("#status", HTMLElement);
   const scene = get("#scene", HTMLImageElement);
@@ -80,7 +78,7 @@ export function mountReview(
   const edit = get("#edit",HTMLButtonElement);
   const editor = mountEditor(get, render);
   edit.onclick = () => {
-    if (!shown || !session?.note) return;
+    if (!shown || !session?.note || editor.editing()) return;
     stop();
     editor.open(session.note,session.edit);
   };
@@ -140,11 +138,9 @@ export function mountReview(
     if (card && media.has(card.audio) && !document.hidden) replay();
   }
 
-  function move(next:Card | undefined, keepAudio = false) {
-    if (!keepAudio) {
-      stop();
-      status.textContent = "";
-    }
+  function move(next:Card | undefined) {
+    stop();
+    status.textContent = "";
     card = next;
     const file = card ? media.get(card.image) : undefined;
     if (file !== imageFile) {
@@ -186,7 +182,6 @@ export function mountReview(
     leave() {
       running = false;
       timer.update(false);
-      pendingAudio = undefined;
       session = undefined;
       move(undefined);
       article.hidden = true;
@@ -217,21 +212,6 @@ export function mountReview(
       report("");
       stop = play(player,file,report);
     },
-    advance() {
-      stop();
-      const nextCard = session?.upcoming?.[0];
-      if (!nextCard || [nextCard.audio,nextCard.image].some(name => name && !media.has(name))) return;
-      const previous = card;
-      move(nextCard);
-      autoplay();
-      pendingAudio = media.get(nextCard.audio);
-      return () => {
-        pendingAudio = undefined;
-        move(previous);
-        shown = true;
-        render();
-      };
-    },
     number(rating:number) {
       if (shown && session && !ratings.hidden) ratings.querySelectorAll("button")[rating-1]?.click();
     },
@@ -239,9 +219,20 @@ export function mountReview(
       if (!shown) reveal();
       else if (!ratings.hidden) ratings.querySelectorAll("button")[2]?.click();
     },
-    study(value: Session, rate: (submit: () => ReturnType<Submit>) => void) {
+    study(value: Session, rate: (index:number,elapsed:number) => void) {
+      const same = value.note && session?.id === value.id && session.revision === value.revision;
+      if (same && editor.editing()) return;
       session = value;
       media = value.media;
+      if (same) {
+        card = value.note;
+        get("#count", HTMLElement).textContent = "残り" + value.due + "枚";
+        for (const [index,node] of ratings.querySelectorAll("small").entries()) {
+          const wait = value.choices[index]?.wait;
+          if (wait && node.textContent !== wait) node.textContent = wait;
+        }
+        return;
+      }
       ratings.replaceChildren();
       for (const [index,choice] of value.choices.entries()) {
         const button = document.createElement("button");
@@ -252,14 +243,7 @@ export function mountReview(
         button.onclick = () => {
           const elapsed = timer.finish();
           running = false;
-          rate(async () => {
-            try {
-              return await choice.submit(elapsed);
-            } catch (error) {
-              startTimer();
-              throw error;
-            }
-          });
+          rate(index,elapsed);
         };
         ratings.append(button);
       }
@@ -268,10 +252,8 @@ export function mountReview(
       get("#wake", HTMLElement).textContent = value.wake
         ? "次の復習 · " + value.wake.toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" })
         : "";
-      const confirmed = !!pendingAudio && !!value.note && pendingAudio === media.get(value.note.audio);
-      pendingAudio = undefined;
-      move(value.note, confirmed);
-      if (!confirmed) autoplay();
+      move(value.note);
+      autoplay();
       if (value.note) startTimer();
     },
   };

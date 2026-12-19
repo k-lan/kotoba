@@ -33,18 +33,28 @@ export function mountEditor(
 
   async function save() {
     if (!commit || saving) return;
+    if (!sentence.value.trim()) {
+      status.textContent = "例文を入力してください。";
+      return;
+    }
+    const retry = commit;
     saving = true;
     status.textContent = "保存中…";
-    const controls = [sentence,target,definition,done,cancel];
-    for (const input of controls) input.disabled = true;
+    const buttons = get("#ratings",HTMLElement);
+    const header = get("header",HTMLElement);
     try {
-      await commit();
+      const pending = commit();
       toggle(false);
+      header.inert = buttons.inert = true;
+      await pending;
     } catch (error) {
+      commit = retry;
+      toggle(true);
       status.textContent = error instanceof Error ? error.message : "保存できませんでした。もう一度お試しください。";
     } finally {
       saving = false;
-      for (const input of controls) input.disabled = false;
+      buttons.inert = false;
+      header.inert = !!commit;
     }
   }
 
@@ -65,7 +75,7 @@ export function mountEditor(
   });
 
   return {
-    editing: () => !!commit,
+    editing: () => !!commit || saving,
     open(card:Fields, persist:(values:Fields) => Promise<void>) {
       const initial = {ja:cleanText(card.ja),target:cleanText(card.target),definition:cleanText(card.definition)};
       sentence.value = initial.ja;
@@ -74,7 +84,6 @@ export function mountEditor(
       status.textContent = "";
       commit = async () => {
         const values = {ja:sentence.value.trim(),target:target.value.trim(),definition:definition.value.trim()};
-        if (!values.ja) throw new Error("例文を入力してください。");
         const changed = {
           ja: values.ja === initial.ja ? card.ja : values.ja,
           target: values.target === initial.target ? card.target : values.target,

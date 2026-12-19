@@ -25,6 +25,13 @@ async function vocabulary() {
   return {words,index};
 }
 
+export function preloadWords() {
+  return cached ??= vocabulary().catch(error => {
+    cached = undefined;
+    throw error;
+  });
+}
+
 export async function open(get: <T extends HTMLElement>(selector: string, type: new () => T) => T, lookup:(detail:readonly string[], anchor:HTMLElement) => void) {
   const dialog = get("#words", HTMLDialogElement);
   const search = get("#search", HTMLInputElement);
@@ -39,9 +46,8 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
   search.focus();
   search.select();
   try {
-    data = await (cached ??= vocabulary());
+    data = await preloadWords();
   } catch {
-    cached = undefined;
     matches.textContent = "単語帳を読み込めませんでした。";
     return;
   }

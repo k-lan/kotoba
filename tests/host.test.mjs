@@ -91,6 +91,9 @@ test("look ahead two cards and undo only the latest unchanged rating once", asyn
   assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c"]);
   const submit = (id,revision=0) => rate(db,post({id,revision,rating:3,elapsedMs:3500}));
   const a = await (await submit("a")).json();
+  assert.equal(first.upcoming[0].id,a.next.id);
+  assert.equal(first.upcoming[0].revision,a.next.revision);
+  assert.deepEqual(first.upcoming[0].intervals,a.next.intervals);
   const b = await (await submit("b")).json();
   assert.equal((await undo(db,post(a))).status,409);
   assert.equal((await undo(db,post(b))).status,204);

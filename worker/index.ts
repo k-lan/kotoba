@@ -23,8 +23,9 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     }
   } else if (request.method !== "GET" && request.method !== "HEAD") return new Response(null,{status:405});
   if (path === "/login.js") return asset(path);
+  const page = path === "/" || path === "/review";
   if (!await session(request, DB)) {
-    return path === "/" ? asset("/login.html") : new Response(null,{status:401});
+    return page ? asset("/login.html") : new Response(null,{status:401});
   }
   if (request.method === "POST") {
     if (path === "/logout") return logout(request, DB);
@@ -40,7 +41,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
       return Response.json(results);
     }
   }
-  return asset(path === "/" ? "/index.html" : path);
+  return asset(page ? "/index.html" : path);
 }
 
 export default {
