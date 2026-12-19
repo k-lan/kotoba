@@ -21,16 +21,27 @@ async function model(db: D1Database) {
   return fsrs({ enable_fuzz: false, w: JSON.parse(weights) });
 }
 
-async function queue(db: D1Database) {
+function summaryQuery(db: D1Database, now:number, countDue:boolean) {
+  const start = Math.floor((now+18000000)/86400000)*86400000-18000000;
+  return db.prepare(`SELECT
+    (SELECT min(due_ms) FROM schedules WHERE suspended=0 AND due_ms>?) wake,
+    (SELECT count(*) FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL) reviewed
+    ${countDue ? ", (SELECT count(*) FROM schedules WHERE suspended=0 AND due_ms<=?) due" : ""}`)
+    .bind(now,start,...(countDue ? [now] : []));
+}
+
+export async function home(db: D1Database) {
+  return Response.json(await summaryQuery(db, Date.now(), true).first());
+}
+
+async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>>) {
   const now = new Date();
-  const start = Math.floor((+now+18000000)/86400000)*86400000-18000000;
-  const scheduler = await model(db);
-  const [rows, totals] = await db.batch<Row | {total:number;wake:number|null;reviewed:number}>([
+  const [rows, totals] = await db.batch<Row | {wake:number|null;reviewed:number}>([
     db.prepare("SELECT * FROM schedules WHERE suspended=0 AND due_ms<=? ORDER BY due_ms,card_id").bind(+now),
-    db.prepare("SELECT count(*) total,min(CASE WHEN suspended=0 AND due_ms>? THEN due_ms END) wake,(SELECT count(*) FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL) reviewed FROM schedules").bind(+now,start),
+    summaryQuery(db,+now,false),
   ]);
   const summary = totals?.results[0];
-  if (!summary || !("total" in summary)) throw new Error("Missing totals");
+  if (!summary || !("reviewed" in summary)) throw new Error("Missing totals");
   const ranked = [];
   for (const row of rows?.results ?? []) {
     if (!("card_id" in row)) continue;
@@ -39,7 +50,7 @@ async function queue(db: D1Database) {
     ranked.push({ row, score });
   }
   ranked.sort((a,b) => a.score - b.score);
-  const stats = { ...summary, due: ranked.length, available: 0 };
+  const stats = { ...summary, due: ranked.length };
   const first = ranked[0]?.row;
   if (!first) return stats;
   const notes = await db.batch(ranked.slice(0,3).map(({row}) =>
@@ -54,7 +65,7 @@ async function queue(db: D1Database) {
 }
 
 export async function today(db: D1Database) {
-  return Response.json(await queue(db));
+  return Response.json(await queue(db,await model(db)));
 }
 
 export async function stats(db: D1Database) {
@@ -92,7 +103,7 @@ export async function rate(db: D1Database, request: Request) {
       .bind(+card.due,JSON.stringify(card),id,row.skill,revision),
   ]);
   if (!event?.meta.changes || !changed?.meta.changes) return new Response(null,{status:409});
-  return Response.json({eventId, next:await queue(db).catch(() => undefined)});
+  return Response.json({eventId, next:await queue(db,scheduler).catch(() => undefined)});
 }
 
 export async function undo(db: D1Database, request: Request) {

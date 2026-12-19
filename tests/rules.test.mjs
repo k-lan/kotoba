@@ -25,6 +25,8 @@ test("only main connects public feature entry points", () => {
 test("reject unsafe types and inline comments", () => {
   for (const source of [
     "type T = any",
+    "React.useEffect(fn)",
+    'React["useEffect"](fn)',
     "x as string",
     "<number>x",
     "x!",

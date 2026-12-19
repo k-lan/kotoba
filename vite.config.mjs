@@ -5,11 +5,11 @@ import { readFileSync } from "node:fs";
 import { text } from "node:stream/consumers";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
 import { database } from "./tests/database.mjs";
-import { edit, rate, stats, today, undo } from "./worker/study.ts";
+import { edit, home, rate, stats, today, undo } from "./worker/study.ts";
 
 function localStudy(server) {
   const db = database();
-  for (const name of ["0001_study","0003_fsrs","0005_lookup"])
+  for (const name of ["0001_study","0003_fsrs","0005_lookup","0006_review_time"])
     db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
   db.sql.prepare("INSERT INTO fsrs_models VALUES('local','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
   for (const [word,reading,suffix] of [["朝","あさ","になった。"],["雨","あめ","が降っている。"]]) {
@@ -20,7 +20,7 @@ function localStudy(server) {
     db.sql.prepare("INSERT INTO lookup_details VALUES(?,?)").run(word,JSON.stringify([[detail,suffix],[detail]]));
   }
   const routes = new Map([
-    ["/api/today",today],["/api/rate",rate],["/api/stats",stats],["/api/undo",undo],["/api/edit",edit],
+    ["/api/home",home],["/api/today",today],["/api/rate",rate],["/api/stats",stats],["/api/undo",undo],["/api/edit",edit],
     ["/api/words",() => Response.json(db.sql.prepare("SELECT term word,reading,source_status status FROM vocabulary").all())],
     ["/logout",() => new Response(null,{status:204})],
   ]);

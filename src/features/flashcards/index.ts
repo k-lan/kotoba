@@ -22,9 +22,7 @@ type Session = {
   upcoming?: Card[];
   media: ReadonlyMap<string, File>;
   reviewed: number;
-  available: number;
   due: number;
-  total: number;
   wake: Date | undefined;
   choices: { name: string; wait: string; submit: Submit }[];
 };
@@ -48,13 +46,17 @@ export function mountReview(
   document.addEventListener("visibilitychange", update);
   document.addEventListener("pointerdown", update, true);
   document.addEventListener("keydown", update, true);
-  new MutationObserver(() => {
+  const activity = new MutationObserver(() => {
+    if (!running) return;
     const visible = active();
-    if (running && visible !== ticking) {
+    if (visible !== ticking) {
       ticking = visible;
       timer.update(visible);
     }
-  }).observe(document.body, {subtree:true,childList:true,attributes:true,attributeFilter:["open","inert","class"]});
+  });
+  activity.observe(document.body,{childList:true});
+  for (const node of document.querySelectorAll("dialog,main,article"))
+    activity.observe(node,{attributes:true,attributeFilter:["open","inert","class"]});
   function startTimer() {
     running = true;
     ticking = active();
@@ -119,6 +121,7 @@ export function mountReview(
     article.classList.toggle("listening", !!card && !shown && !textFirst);
     if (!card) return;
     passage.textContent = textFirst ? cleanText(card.ja) : "";
+    if (!shown) return;
     const details: (string | string[])[][] = card.detail ? JSON.parse(card.detail) : [];
     words("#ja", details[0], card.ja);
     words("#target", details[1], card.target);
@@ -180,6 +183,16 @@ export function mountReview(
   window.addEventListener("pagehide", () => stop());
   return {
     stop() { stop(); },
+    leave() {
+      running = false;
+      timer.update(false);
+      pendingAudio = undefined;
+      session = undefined;
+      move(undefined);
+      article.hidden = true;
+      get("footer",HTMLElement).hidden = edit.hidden = true;
+      ratings.replaceChildren();
+    },
     editing: editor.editing,
     async pronounce(name:string, report:(message:string) => void) {
       stop();
@@ -250,10 +263,8 @@ export function mountReview(
         };
         ratings.append(button);
       }
-      get("#headline", HTMLElement).textContent = value.total ? "復習完了" : "カードがありません";
-      get("#stats", HTMLElement).textContent = value.total
-        ? "今日の復習 " + value.reviewed + "回 · 全" + value.total + "枚"
-        : "";
+      get("#headline", HTMLElement).textContent = "復習完了";
+      get("#stats", HTMLElement).textContent = "今日の復習 " + value.reviewed + "回";
       get("#wake", HTMLElement).textContent = value.wake
         ? "次の復習 · " + value.wake.toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" })
         : "";

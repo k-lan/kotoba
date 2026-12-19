@@ -43,6 +43,8 @@ export function createChecker() {
         });
       }
       if (file.startsWith("src/") || file.startsWith("worker/")) {
+        if (ts.isIdentifier(node) && node.text === "useEffect") fail("No useEffect");
+        if (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression) && node.argumentExpression.text === "useEffect") fail("No useEffect");
         if (node.kind === ts.SyntaxKind.AnyKeyword) fail("No explicit any");
         if (ts.isNonNullExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node))
           fail("No unchecked assertions");

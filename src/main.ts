@@ -1,9 +1,9 @@
 import { mountControls } from "./features/controls/index.ts";
 import { open as openWords } from "./features/vocabulary/index.ts";
-import { today } from "./features/study/index.ts";
+import { overview, today } from "./features/study/index.ts";
 import { enableShake, mountReview } from "./features/flashcards/index.ts";
 
-function get<T extends HTMLElement>(selector: string, type: new () => T): T {
+function get<T extends Element>(selector: string, type: new () => T): T {
   const node = document.querySelector(selector);
   if (!(node instanceof type)) throw new Error(selector);
   return node;
@@ -16,6 +16,52 @@ let busy = false;
 const undo = get("#undo", HTMLButtonElement);
 let revert: (() => Promise<void>) | undefined;
 let ratedAt = -Infinity;
+const home = get("#home",HTMLElement);
+const back = get("#back",HTMLButtonElement);
+const start = get("#start",HTMLButtonElement);
+const action = get("#action",HTMLElement);
+const count = get("#count",HTMLElement);
+const done = get("#done",HTMLElement);
+const metrics = get("#metrics",HTMLElement);
+let version = 0;
+
+function updateCounts(due:number, reviewed:number) {
+  metrics.textContent = "今日の復習 " + reviewed + "回 · 残り" + due + "枚";
+  get("#remaining",HTMLElement).textContent = due.toLocaleString("ja-JP");
+  get("#progress",SVGCircleElement).setAttribute("stroke-dashoffset",String(100 - 100 * reviewed / Math.max(1, reviewed + due)));
+  done.textContent = "復習済み " + reviewed + "回";
+}
+
+async function showHome() {
+  const current = ++version;
+  review.leave();
+  back.hidden = undo.hidden = true;
+  count.textContent = "";
+  home.hidden = false;
+  message.textContent = "";
+  get("#date",HTMLElement).textContent = new Date().toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short",timeZone:"Asia/Tokyo"});
+  action.textContent = "復習を始める";
+  try {
+    const data = await overview();
+    if (current !== version) return;
+    updateCounts(data.due,data.reviewed);
+    if (!data.due && data.wake) done.textContent += " · 次回 " + new Date(data.wake).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+    action.textContent = !data.due ? "復習リストを更新" : data.reviewed ? "復習を続ける" : "復習を始める";
+  } catch {
+    if (current === version) done.textContent = "読み込めませんでした";
+  }
+}
+back.onclick = showHome;
+start.onclick = () => run(async () => {
+  version++;
+  action.textContent = "読み込み中…";
+  try { await openToday(); }
+  finally { action.textContent = "復習を始める"; }
+});
+get("#history",HTMLButtonElement).onclick = openStats;
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !home.hidden && !busy) void showHome();
+});
 
 undo.onclick = () => run(async () => {
   if (!revert) return;
@@ -25,7 +71,7 @@ undo.onclick = () => run(async () => {
   await openToday();
 });
 const shake = enableShake(() => {
-  if (!review.editing() && performance.now() - ratedAt < 15000) undo.click();
+  if (home.hidden && !review.editing() && performance.now() - ratedAt < 15000) undo.click();
 });
 
 async function run(action: () => Promise<void>) {
@@ -45,7 +91,9 @@ async function run(action: () => Promise<void>) {
 
 async function openToday() {
   const session = await today();
-  get("#metrics", HTMLElement).textContent = "今日の復習 " + session.reviewed + "回 · 残り" + session.due + "枚 · 全" + session.total.toLocaleString() + "枚";
+  updateCounts(session.due,session.reviewed);
+  home.hidden = true;
+  back.hidden = undo.hidden = false;
   review.study(session, (submit) => run(async () => {
     const rollback = review.advance();
     try {
@@ -62,7 +110,7 @@ async function openToday() {
 
 const lookup = mountControls({
   stats: openStats,
-  refresh: () => run(openToday),
+  refresh: () => home.hidden ? run(openToday) : showHome(),
   logout: () => run(logout),
   shake,
   pronounce: review.pronounce,
@@ -121,6 +169,11 @@ async function openStats() {
 
 window.addEventListener("keydown", event => {
   if (review.editing() || document.querySelector('dialog[open],[role="dialog"],[role="menu"]') || event.altKey || event.shiftKey || event.isComposing) return;
+  if (!home.hidden) return;
+  if (event.key === "Escape" && !event.defaultPrevented && !busy) {
+    back.click();
+    return;
+  }
   const command = event.metaKey || event.ctrlKey;
   if (!command && /^[1-4]$/.test(event.key)) {
     if (!event.repeat && !busy) review.number(Number(event.key));
@@ -143,7 +196,7 @@ window.addEventListener("keydown", event => {
 window.onpageshow = event => {
   if (event.persisted) location.reload();
 };
-void run(openToday);
+void showHome();
 
 async function logout() {
   const response = await fetch("/logout", { method: "POST" });

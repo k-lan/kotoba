@@ -1,5 +1,5 @@
 type Word = {word:string;reading:string;status:string;detail?:string};
-let cached: Promise<Word[]> | undefined;
+let cached: ReturnType<typeof vocabulary> | undefined;
 
 function label(status:string) {
   switch (status.toUpperCase()) {
@@ -14,18 +14,22 @@ function normalize(value: string) {
   return value.normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-96));
 }
 
-async function vocabulary(): Promise<Word[]> {
+async function vocabulary() {
   const response = await fetch("/api/words", { method:"POST" });
   if (response.status === 401) location.replace("/");
   if (!response.ok) throw new Error("単語帳を開き直してください。");
-  return response.json();
+  const words: Word[] = await response.json();
+  const index = words.map(word => ({
+    word, fields: [normalize(word.word),normalize(word.reading)], status:label(word.status),
+  }));
+  return {words,index};
 }
 
 export async function open(get: <T extends HTMLElement>(selector: string, type: new () => T) => T, lookup:(detail:readonly string[], anchor:HTMLElement) => void) {
   const dialog = get("#words", HTMLDialogElement);
   const search = get("#search", HTMLInputElement);
   const results = get("#results", HTMLElement);
-  let words: Word[] = [];
+  let data: Awaited<ReturnType<typeof vocabulary>>;
   const matches = get("#matches", HTMLElement);
   get("#exitWords", HTMLButtonElement).onclick = () => dialog.close();
   matches.textContent = "読み込み中…";
@@ -35,17 +39,14 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
   search.focus();
   search.select();
   try {
-    words = await (cached ??= vocabulary());
+    data = await (cached ??= vocabulary());
   } catch {
     cached = undefined;
     matches.textContent = "単語帳を読み込めませんでした。";
     return;
   }
 
-  const index = words.map(entry);
-  function entry(word: Word) {
-    return { word, fields: [normalize(word.word),normalize(word.reading)], status:label(word.status) };
-  }
+  const {words,index} = data;
   function render() {
     const query = normalize(search.value.trim());
     const groups: [Word[],Word[],Word[]] = [[],[],[]];
@@ -73,6 +74,11 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
     }));
   }
 
-  search.oninput = render;
+  let frame = 0;
+  search.oninput = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(render);
+  };
+  dialog.onclose = () => cancelAnimationFrame(frame);
   render();
 }

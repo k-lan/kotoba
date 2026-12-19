@@ -34,7 +34,7 @@ export async function session(request: Request, db: D1Database) {
   const value = read(request, sessionName);
   if (!value) return false;
   const digest = await hash(value);
-  return !!await db.prepare("SELECT 1 FROM sessions WHERE digest=? AND expires>?").bind(digest, Date.now()).first();
+  return !!await db.prepare("SELECT 1 FROM sessions JOIN owner USING(credential) WHERE owner.id=1 AND digest=? AND expires>?").bind(digest, Date.now()).first();
 }
 
 export async function logout(request: Request, db: D1Database) {

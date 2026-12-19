@@ -21,8 +21,6 @@ interface Today {
   intervals?: number[];
   due: number;
   reviewed: number;
-  total: number;
-  available: number;
   wake: number | null;
 }
 
@@ -53,6 +51,10 @@ function preload(name: string) {
     if (cache.get(name) === pending) cache.delete(name);
   });
   return pending;
+}
+
+export async function overview(): Promise<{due:number;reviewed:number;wake:number|null}> {
+  return (await post("home")).json();
 }
 
 let next: Today | undefined;

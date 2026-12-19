@@ -5,7 +5,7 @@ import { database } from "./database.mjs";
 import { createHash } from "node:crypto";
 import { origin, authenticate, session, logout } from "../worker/auth.ts";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
-import { edit, media, rate, stats, today, undo } from "../worker/study.ts";
+import { edit, home, media, rate, stats, today, undo } from "../worker/study.ts";
 import worker from "../worker/index.ts";
 
 const hash = value => createHash("sha256").update(value).digest("hex");
@@ -17,10 +17,18 @@ function post(data, cookie="") {
 
 test("private API and app bundles require a session", async () => {
   const DB = database();
-  for (const path of ["/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js"]) {
+  DB.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
+  DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash("expired"),"a",Date.now()-1);
+  for (const path of ["/logout","/api/home","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js"]) {
     const response = await worker.fetch(new Request(origin+path, {method:"POST",headers:{origin}}),{DB});
     assert.equal(response.status,401);
     assert.match(response.headers.get("Cache-Control"), /no-store/);
+    for (const method of ["GET","HEAD","POST"]) {
+      const invalid = new Request(origin+path,{method,headers:{origin,cookie:"__Host-kotoba=expired"}});
+      assert.equal((await worker.fetch(invalid,{DB})).status,401);
+    }
+    const foreign = new Request(origin+path,{method:"POST",headers:{origin:"https://example.org"}});
+    assert.equal((await worker.fetch(foreign,{DB})).status,403);
   }
   const cross = new Request(origin+"/auth",{method:"POST",headers:{origin:"https://example.org"}});
   assert.equal((await worker.fetch(cross,{DB})).status,403);
@@ -78,6 +86,7 @@ test("look ahead two cards and undo only the latest unchanged rating once", asyn
     db.sql.prepare("INSERT INTO schedules VALUES(?,'reading',0,1000,?,0)").run(id,JSON.stringify(before));
   }
   const view = async () => (await today(db)).json();
+  assert.deepEqual(await (await home(db)).json(),{due:4,reviewed:0,wake:null});
   const first = await view();
   assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c"]);
   const submit = (id,revision=0) => rate(db,post({id,revision,rating:3,elapsedMs:3500}));

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowUUpLeftIcon, ArrowClockwiseIcon, ChartBarIcon, DotsThreeIcon, DeviceMobileIcon,
+  CaretLeftIcon, ArrowRightIcon, ArrowUUpLeftIcon, ArrowClockwiseIcon, ChartBarIcon, DotsThreeIcon, DeviceMobileIcon,
   PencilSimpleIcon, SignOutIcon, PlayIcon, SpeakerHighIcon, XIcon,
 } from "@phosphor-icons/react";
 import {
@@ -65,13 +65,6 @@ function Lookup({detail,actions,container,anchor,dismiss}: {
 }) {
   const [word,reading="",accent="",,clip="",base] = detail;
   const [message,report] = useState("");
-  useEffect(() => {
-    const observer = new IntersectionObserver(entries => {
-      if (!entries[0]?.isIntersecting) dismiss();
-    });
-    observer.observe(anchor);
-    return () => observer.disconnect();
-  }, [anchor,dismiss]);
   return <WordPopover anchor={anchor} container={container} close={dismiss}>
     <div className="grid min-w-0 gap-2.5 wrap-anywhere" lang="ja">
       <div className="font-serif text-2xl">{word}{base && <span className="ml-3 text-lg text-neutral-400">{base}</span>}</div>
@@ -89,20 +82,30 @@ export function mountControls(actions:Actions) {
     return createRoot(node);
   }
   mount("controls").render(<Menu actions={actions}/>);
+  mount("back").render(<CaretLeftIcon size={21} weight="bold"/>);
+  mount("go").render(<ArrowRightIcon size={21} weight="bold"/>);
   mount("play").render(<PlayIcon weight="fill" className="size-full"/>);
   mount("edit").render(<PencilSimpleIcon size={21}/>);
   mount("undo").render(<ArrowUUpLeftIcon size={22} weight="bold"/>);
   for (const id of ["closeStats","exitWords"]) mount(id).render(<XIcon size={20}/>);
   const root = mount("lookup");
   let key = 0;
+  let close: (() => void) | undefined;
   return (detail:readonly string[], anchor:HTMLElement) => {
     const container = document.querySelector<HTMLDialogElement>("#words[open]") ?? document.body;
-    const id = ++key;
+    close?.();
+    const observer = new IntersectionObserver(entries => {
+      if (!entries[0]?.isIntersecting) dismiss();
+    });
     const dismiss = () => {
-      if (id !== key) return;
+      if (close !== dismiss) return;
+      close = undefined;
+      observer.disconnect();
       actions.stop();
       root.render(null);
     };
-    root.render(<Lookup dismiss={dismiss} anchor={anchor} key={id} detail={detail} actions={actions} container={container}/>);
+    close = dismiss;
+    observer.observe(anchor);
+    root.render(<Lookup dismiss={dismiss} anchor={anchor} key={++key} detail={detail} actions={actions} container={container}/>);
   };
 }

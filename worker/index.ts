@@ -1,5 +1,5 @@
 import { authenticate, logout, origin, session } from "./auth.ts";
-import { edit, media, rate, stats, today, undo } from "./study.ts";
+import { edit, home, media, rate, stats, today, undo } from "./study.ts";
 
 interface Env { DB:D1Database; MEDIA:R2Bucket }
 declare const FILES: Record<string,string>;
@@ -17,7 +17,6 @@ async function route(request: Request, {DB,MEDIA}: Env) {
   if (url.origin !== origin) return new Response(null,{status:404});
   if (request.method === "POST") {
     if (request.headers.get("Origin") !== origin) return new Response(null,{status:403});
-    if (path === "/logout") return logout(request, DB);
     if (path === "/auth") {
       if (Number(request.headers.get("content-length")) > 32768) return new Response(null,{status:413});
       return authenticate(request, DB);
@@ -28,6 +27,8 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     return path === "/" ? asset("/login.html") : new Response(null,{status:401});
   }
   if (request.method === "POST") {
+    if (path === "/logout") return logout(request, DB);
+    if (path === "/api/home") return home(DB);
     if (path === "/api/stats") return stats(DB);
     if (path === "/api/today") return today(DB);
     if (path === "/api/edit") return edit(DB,request);
