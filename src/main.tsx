@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { ArrowRightIcon } from "@phosphor-icons/react";
 import { Dialog, Lookup, Menu } from "./features/controls/index.ts";
-import { Review, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
+import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
 import { createCard, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
 import { annotator, Words, wordsQuery } from "./features/vocabulary/index.ts";
 
@@ -36,12 +36,36 @@ function usePage() {
   return page;
 }
 
+const session = crypto.randomUUID();
 function useShell() {
   const reviewing = useRouterState({ select: (s) => s.location.pathname === "/review" });
   const study = useStudy(reviewing);
   const [dialog, open] = useState<"words" | "statistics">();
   const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
+  function observe(kind: string, data: object) {
+    const card = reviewing && !dialog ? study.card : undefined;
+    const event = {
+      ...data,
+      id: crypto.randomUUID(),
+      session,
+      kind,
+      at: Date.now(),
+      card: card?.id,
+      revision: card?.revision,
+    };
+    void fetch("/api/events", {
+      method: "POST",
+      priority: "low",
+      keepalive: true,
+      body: JSON.stringify([event]),
+    }).catch(() => undefined);
+  }
+  function track(kind: string, detail: readonly string[]) {
+    const [surface, reading, accent, , , base] = detail;
+    observe(kind, { surface, reading, accent, lemma: base || surface });
+  }
   function lookup(detail: readonly string[], anchor: HTMLElement) {
+    track("lookup", detail);
     select({ detail, anchor });
   }
   function dismiss() {
@@ -50,6 +74,25 @@ function useShell() {
   }
   const [enabled, toggle] = useState<boolean | null>(false);
   const actions = {
+    track,
+    examples: (term: string, reading: string) => {
+      const exclude = reviewing ? study.card?.id : undefined;
+      return client.fetchQuery({
+        queryKey: ["examples", term, reading, exclude],
+        queryFn: async () => {
+          const response = await fetch("/api/word", {
+            method: "POST",
+            body: JSON.stringify({ term, reading, exclude }),
+          });
+          if (!response.ok) throw new Error();
+          const result: {
+            examples: { sentence: string }[];
+            history: { skill: string; total: number; passed: number }[];
+          } = await response.json();
+          return { ...result, examples: result.examples.map((e) => ({ sentence: cleanText(e.sentence) })) };
+        },
+      });
+    },
     stats: () => open("statistics"),
     refresh: study.refresh,
     logout: study.logout,
@@ -59,7 +102,7 @@ function useShell() {
     enabled,
     toggle,
   };
-  return { study, dialog, open, word, lookup, dismiss, actions, reviewing };
+  return { observe, study, dialog, open, word, lookup, dismiss, actions, reviewing };
 }
 
 const shake = enableShake(() => {
@@ -106,6 +149,7 @@ function Shell() {
       )}
       {word && (
         <Lookup
+          key={JSON.stringify(word.detail)}
           detail={word.detail}
           anchor={word.anchor}
           actions={actions}
@@ -242,7 +286,7 @@ function Home() {
 }
 
 function Study() {
-  const { study, lookup } = usePage();
+  const { study, lookup, observe } = usePage();
   const { card, last, undo } = study;
   const back = () => {
     if (router.history.canGoBack()) router.history.back();
@@ -263,7 +307,8 @@ function Study() {
       saving={study.saving}
       canEdit={!study.busy}
       canUndo={!!last}
-      grade={study.grade}
+      observe={observe}
+      grade={(index, ms, data) => study.grade(index, ms, { ...data, session })}
       undo={undo}
       back={back}
       edit={study.edit}

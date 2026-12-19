@@ -1,4 +1,5 @@
 import { create } from "./create.ts";
+import { ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
 
@@ -30,6 +31,8 @@ async function route(request: Request, {DB,MEDIA}: Env) {
   }
   if (request.method === "POST") {
     if (path === "/logout") return logout(request, DB);
+    if (path === "/api/events") return ingest(DB,request);
+    if (path === "/api/word") return insight(DB,request);
     if (path === "/api/home") return home(DB);
     if (path === "/api/stats") return stats(DB);
     if (path === "/api/today") return today(DB);

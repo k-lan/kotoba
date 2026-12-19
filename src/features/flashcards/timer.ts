@@ -15,6 +15,10 @@ export function reviewTimer(now = () => performance.now()) {
       start = active ? now() : undefined;
     },
     update,
+    elapsed() {
+      update(start !== undefined);
+      return Math.round(total);
+    },
     finish() {
       update(false);
       return Math.round(total);
