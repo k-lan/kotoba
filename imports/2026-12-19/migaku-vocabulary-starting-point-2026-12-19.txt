@@ -8,3 +8,4 @@ Original local snapshot: ~/kotoba/private/migaku-vocabulary-starting-point-2026-
 Anki naisu v2 deck export original: ~/Documents/Skydive/naisu v2.apkg
 Export options included scheduling information, deck presets and media. The APKG archive passed an integrity check.
 The APKG is approximately 1.2 GB and requires large-file handling for GitHub.
+Repository copy: imports/2026-12-19/naisu v2.apkg (Git LFS).
