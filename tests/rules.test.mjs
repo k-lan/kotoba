@@ -8,9 +8,9 @@ const override = "// @ts-expect-error external API missing field\nclient.read()"
 
 test("only main connects public feature entry points", () => {
   const check = createChecker();
-  check("src/main.ts", 'import("./features/study/index.ts")');
+  check("src/main.tsx", 'import("./features/study/index.ts")');
   check(feature, 'import("./client.ts")');
-  assert.throws(() => check("src/main.ts", 'import "./features/study/client.ts"'), /boundary/);
+  assert.throws(() => check("src/main.tsx", 'import "./features/study/client.ts"'), /boundary/);
   for (const source of [
     'import "../flashcards/index.ts"',
     'export * from "../flashcards/audio.ts"',

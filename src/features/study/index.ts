@@ -1,3 +1,6 @@
+import { useRef, useState } from "react";
+import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+
 interface Note {
   ja: string;
   detail?: string | null;
@@ -5,19 +8,19 @@ interface Note {
   definition: string;
   audio: string;
   image: string;
-};
+}
 
-function interval(ms: number) {
+export function interval(ms: number) {
   if (ms < 3600000) return Math.max(1, Math.round(ms / 60000)) + "分";
   if (ms < 86400000) return Math.round(ms / 3600000) + "時間";
   return Math.round(ms / 86400000) + "日";
 }
 
-interface Today {
+export interface Today {
   id: string;
   revision: number;
   note?: Note;
-  upcoming?: (Note & {id:string; revision:number; intervals:number[]})[];
+  upcoming?: (Note & { id: string; revision: number; intervals: number[] })[];
   intervals?: number[];
   due: number;
   reviewed: number;
@@ -25,106 +28,189 @@ interface Today {
 }
 
 async function post(path: string, body?: string) {
-  const response = await fetch("/api/" + path, { method:"POST", keepalive:path === "rate" || path === "undo" || path === "edit", body:body ?? null }).catch(() => { throw new Error("通信できませんでした。もう一度お試しください。"); });
+  const response = await fetch("/api/" + path, {
+    method: "POST",
+    keepalive: path === "rate" || path === "undo" || path === "edit",
+    body: body ?? null,
+  }).catch(() => {
+    throw new Error("通信できませんでした。もう一度お試しください。");
+  });
   if (response.status === 401) location.replace("/");
-  if (path === "edit" && response.status === 409) throw new Error("別の画面で編集されました。変更内容をコピーしてから再読み込みしてください。");
+  if (path === "edit" && response.status === 409)
+    throw new Error("別の画面で編集されました。変更内容をコピーしてから再読み込みしてください。");
   if (response.status === 409) throw new Error("別の画面で更新されました。復習リストを更新してください。");
-  if (!response.ok && !(response.status === 404 && path.startsWith("media?"))) throw new Error("接続できませんでした。もう一度お試しください。");
+  if (!response.ok && !(response.status === 404 && path.startsWith("media?")))
+    throw new Error("接続できませんでした。もう一度お試しください。");
   return response;
 }
 
-const cache = new Map<string, Promise<File | undefined>>();
+type Fields = Pick<Note, "ja" | "target" | "definition">;
+type Day = { day: string; total: number; again: number; elapsed: number; timed: number };
+type RecordGrade = { eventId: string; next?: Today };
+type Undo = { before: Today; eventId?: string; at: number };
 
-async function download(name: string) {
-  const response = await post("media?name=" + encodeURIComponent(name));
-  if (!response.ok) return;
-  const blob = await response.blob();
-  return new File([blob], name, { type: blob.type });
-}
+export const statsQuery = queryOptions({
+  queryKey: ["stats"],
+  queryFn: async (): Promise<Day[]> => (await post("stats")).json(),
+  staleTime: 60000,
+});
 
-function preload(name: string) {
-  const existing = cache.get(name);
-  if (existing) {
-    cache.delete(name);
-    cache.set(name,existing);
-    return existing;
-  }
-  const oldest = cache.keys().next().value;
-  if (cache.size >= 8 && oldest) cache.delete(oldest);
-  const pending = download(name);
-  cache.set(name, pending);
-  void pending.catch(() => {
-    if (cache.get(name) === pending) cache.delete(name);
-  });
-  return pending;
-}
+const queue = queryOptions({
+  queryKey: ["today"],
+  queryFn: async (): Promise<Today> => (await post("today")).json(),
+  staleTime: (q) => Math.min(60000, Math.max(0, (q.state.data?.wake ?? Infinity) - q.state.dataUpdatedAt)),
+});
 
-export async function overview(): Promise<{due:number;reviewed:number;wake:number|null}> {
-  return (await post("home")).json();
-}
-
-export async function fetchQueue(): Promise<Today> {
-  return (await post("today")).json();
-}
-
-export async function prepare(result: Today) {
-  const media = new Map<string, File>();
-  const { note } = result;
-  const names = (card: Note) => [card.audio, card.image].filter(Boolean);
-  const current = note ? names(note) : [];
-  await Promise.all(current.map(async name => {
-    const file = await preload(name);
-    if (file) media.set(name,file);
-  }));
-  return session(result,media);
-}
-
-export type Session = ReturnType<typeof session>;
-
-function session(result:Today,media:Map<string,File>) {
-  const {note} = result;
-  function preview(): Session | undefined {
-    const [next,...rest] = result.upcoming ?? [];
-    const counts = {reviewed:result.reviewed+1,due:result.due-1,wake:result.wake};
-    if (!next) {
-      if (counts.due) return;
-      return session({...counts,id:"",revision:0},media);
-    }
-    if ([next.audio,next.image].some(name => name && !media.has(name))) return;
-    return session({...counts,note:next,id:next.id,revision:next.revision,intervals:next.intervals,upcoming:rest},media);
-  }
-  function restored(): Session {
-    return session({...result,revision:result.revision+2},media);
-  }
-  const choices = (result.intervals ?? []).map((ms, index) => ({
-    name: ["もう一度","難しい","正解","簡単"][index] ?? "",
-    wait: interval(ms),
-    async submit(elapsedMs:number) {
-      const response = await post("rate", JSON.stringify({ id:result.id, revision:result.revision, rating:index+1, elapsedMs }));
-      const receipt: { eventId:string; next?:Today } = await response.json();
-      return {
-        next:receipt.next,
-        undo:async () => { await post("undo", JSON.stringify({ eventId:receipt.eventId })); },
-      };
+export function mediaQuery(name: string) {
+  return queryOptions({
+    queryKey: ["media", name],
+    enabled: !!name,
+    staleTime: Infinity,
+    gcTime: 60000,
+    async queryFn() {
+      const response = await post("media?name=" + encodeURIComponent(name));
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      return new File([blob], name, { type: blob.type });
     },
-  }));
-  async function edit(after:Pick<Note,"ja"|"target"|"definition">) {
-    if (!note) throw new Error("カードが見つかりません。");
-    const { ja, target, definition } = note;
-    const before = {ja,target,definition};
-    Object.assign(note,after);
-    try {
-      await post("edit",JSON.stringify({id:result.id,before,after}));
-    } catch (error) {
-      Object.assign(note,before);
-      throw error;
-    }
+  });
+}
+
+export function preview(before: Today): Today {
+  const [note, ...upcoming] = before.upcoming ?? [];
+  const counts = { due: before.due - 1, reviewed: before.reviewed + 1, wake: before.wake };
+  if (!note) return { ...counts, id: "", revision: 0 };
+  return { ...counts, id: note.id, revision: note.revision, intervals: note.intervals, note, upcoming };
+}
+
+export function restored(before: Today) {
+  return { ...before, revision: before.revision + 2 };
+}
+
+type Write = { generation: number; run: () => Promise<Today | undefined> };
+
+export function useStudy(reviewing: boolean) {
+  const client = useQueryClient();
+  const [last, setLast] = useState<Undo>();
+  const generation = useRef(0);
+  const [error, report] = useState("");
+  const key = ["review-write"];
+  const writing = useMutation({
+    mutationKey: key,
+    scope: { id: "schedule" },
+    retry: false,
+    mutationFn: (job: Write) =>
+      job.generation === generation.current ? job.run() : Promise.resolve(undefined),
+    onError: (reason, job) => {
+      if (job.generation !== generation.current) return;
+      generation.current++;
+      setLast(undefined);
+      report(reason.message);
+    },
+    onSettled: async (data, _, job) => {
+      if (client.isMutating({ mutationKey: key }) !== 1) return;
+      void client.invalidateQueries({ queryKey: statsQuery.queryKey });
+      if (data && job.generation === generation.current) client.setQueryData(queue.queryKey, data);
+      else await client.invalidateQueries({ queryKey: queue.queryKey });
+    },
+  });
+  const editing = useMutation({
+    mutationFn: async ({ card, after }: { card: Today; after: Fields }) => {
+      if (!card.note) throw new Error("カードが見つかりません。");
+      const { ja, target, definition } = card.note;
+      await post("edit", JSON.stringify({ id: card.id, before: { ja, target, definition }, after }));
+    },
+    onError: (_, vars) => {
+      client.setQueryData(queue.queryKey, vars.card);
+    },
+  });
+  const busy = writing.isPending || editing.isPending;
+  const today = useQuery({
+    ...queue,
+    refetchOnWindowFocus: !busy && !reviewing,
+    refetchOnReconnect: !busy,
+    refetchInterval: ({ state }) => {
+      const wake = state.data?.wake;
+      if (reviewing || busy || !wake || state.error || wake - Date.now() > 2147483647) return false;
+      return Math.max(1000, wake - Date.now() + 250);
+    },
+  });
+  const card = today.data;
+  const note = card?.note;
+  const saveData =
+    "connection" in navigator &&
+    typeof navigator.connection === "object" &&
+    navigator.connection &&
+    "saveData" in navigator.connection &&
+    navigator.connection.saveData;
+  const warm = reviewing || !saveData;
+  const audio = useQuery(mediaQuery(warm ? (note?.audio ?? "") : ""));
+  const image = useQuery(mediaQuery(warm ? (note?.image ?? "") : ""));
+  const ahead = new Set(reviewing ? card?.upcoming?.flatMap((n) => [n.audio, n.image]).filter(Boolean) : []);
+  useQueries({ queries: Array.from(ahead, mediaQuery) });
+
+  function change(next: Today, run: Write["run"]) {
+    report("");
+    void client.cancelQueries({ queryKey: queue.queryKey });
+    client.setQueryData(queue.queryKey, next);
+    writing.mutate({ generation: generation.current, run });
   }
-  function warm() {
-    for (const next of result.upcoming ?? []) {
-      for (const name of [next.audio,next.image]) if (name && !media.has(name))
-        void preload(name).then(file => { if (file) media.set(name,file); },() => {});
-    }
+  function grade(index: number, elapsedMs: number) {
+    if (!card?.note || editing.isPending || card !== client.getQueryData(queue.queryKey)) return;
+    const receipt: Undo = { before: card, at: performance.now() };
+    setLast(receipt);
+    change(preview(card), async () => {
+      const response = await post(
+        "rate",
+        JSON.stringify({ id: card.id, revision: card.revision, rating: index + 1, elapsedMs }),
+      );
+      const result: RecordGrade = await response.json();
+      receipt.eventId = result.eventId;
+      return result.next;
+    });
   }
-  return { ...result, note, choices, media, edit, preview, restored, warm, wake:result.wake ? new Date(result.wake) : undefined };
+  function undo() {
+    if (!last || editing.isPending) return;
+    setLast(undefined);
+    change(restored(last.before), async () => {
+      if (!last.eventId) throw new Error("評価を取り消せませんでした。");
+      await post("undo", JSON.stringify({ eventId: last.eventId }));
+      return undefined;
+    });
+  }
+  async function edit(after: Fields) {
+    if (!card?.note) throw new Error("カードが見つかりません。");
+    void client.cancelQueries({ queryKey: queue.queryKey });
+    client.setQueryData(queue.queryKey, { ...card, note: { ...card.note, ...after } });
+    await editing.mutateAsync({ card, after });
+  }
+  async function logout() {
+    if (busy) return;
+    const response = await fetch("/logout", { method: "POST" }).catch(() => null);
+    if (response?.ok) {
+      client.clear();
+      location.replace("/");
+    } else report("ログアウトできませんでした。");
+  }
+  function refresh() {
+    if (busy) return;
+    report("");
+    void client.invalidateQueries({ queryKey: queue.queryKey });
+    void client.invalidateQueries({ queryKey: statsQuery.queryKey });
+  }
+  return {
+    card,
+    grade,
+    undo,
+    edit,
+    logout,
+    refresh,
+    last,
+    busy,
+    saving: editing.isPending,
+    audio: audio.data,
+    image: image.data,
+    loading: !card || (!!card.due && !note) || audio.isLoading || image.isLoading,
+    error: error || today.error?.message || audio.error?.message || image.error?.message,
+  };
 }

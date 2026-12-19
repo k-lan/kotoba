@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { Popover, DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
+import { Dialog as Panel, Popover, DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -99,3 +99,5 @@ export function DropdownMenuSeparator({
     />
   )
 }
+
+export {Panel};

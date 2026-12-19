@@ -3,4 +3,4 @@
 @import "shadcn/tailwind.css";
 @source "./index.html";
 @source "./features";
-@source "./main.ts";
+@source "./main.tsx";

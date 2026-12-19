@@ -1,0 +1,321 @@
+import { createContext, useContext, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+  useBlocker,
+  useRouterState,
+} from "@tanstack/react-router";
+import { ArrowRightIcon } from "@phosphor-icons/react";
+import { Dialog, Lookup, Menu } from "./features/controls/index.ts";
+import { Review, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
+import { interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
+import { Words, wordsQuery } from "./features/vocabulary/index.ts";
+
+const client = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, refetchOnWindowFocus: false },
+    mutations: { retry: false, networkMode: "always" },
+  },
+});
+const root = createRootRoute({ component: Shell });
+const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
+const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
+const router = createRouter({ routeTree: root.addChildren([home, review]), defaultPendingMs: 0 });
+const StudyContext = createContext<ReturnType<typeof useShell> | null>(null);
+
+function usePage() {
+  const page = useContext(StudyContext);
+  if (!page) throw new Error("画面を開けませんでした。");
+  return page;
+}
+
+function useShell() {
+  const reviewing = useRouterState({ select: (s) => s.location.pathname === "/review" });
+  const study = useStudy(reviewing);
+  const [dialog, open] = useState<"words" | "statistics">();
+  const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
+  function lookup(detail: readonly string[], anchor: HTMLElement) {
+    select({ detail, anchor });
+  }
+  function dismiss() {
+    silence();
+    select(undefined);
+  }
+  const [enabled, toggle] = useState<boolean | null>(false);
+  const actions = {
+    stats: () => open("statistics"),
+    refresh: study.refresh,
+    logout: study.logout,
+    shake,
+    pronounce: (name: string, report: (text: string) => void) =>
+      pronounce(client.fetchQuery(mediaQuery(name)), report),
+    enabled,
+    toggle,
+  };
+  return { study, dialog, open, word, lookup, dismiss, actions, reviewing };
+}
+
+const shake = enableShake(() => {
+  if (location.pathname === "/review" && !document.querySelector(".editing"))
+    window.dispatchEvent(new Event("review-undo"));
+});
+
+function Shell() {
+  const page = useShell();
+  const { dialog, open, word, lookup, dismiss, actions, study, reviewing } = page;
+  useBlocker({
+    shouldBlockFn: () => !!document.querySelector("article.editing") || study.saving,
+    enableBeforeUnload: study.busy,
+  });
+  const close = () => {
+    dismiss();
+    open(undefined);
+  };
+  return (
+    <StudyContext.Provider value={page}>
+      <main
+        className="relative mx-auto flex h-dvh max-w-230 flex-col items-center"
+        ref={() => {
+          const onShake = () => {
+            if (reviewing && study.last && performance.now() - study.last.at < 15000) study.undo();
+          };
+          window.addEventListener("review-undo", onShake);
+          return () => window.removeEventListener("review-undo", onShake);
+        }}
+      >
+        <p
+          role="status"
+          id="notice"
+          className="absolute top-16 z-10 rounded-full bg-neutral-900/90 px-4 py-2 text-center text-emerald-200 empty:hidden"
+        >
+          {study.error}
+        </p>
+        <Outlet />
+      </main>
+      {dialog && (
+        <Dialog id={dialog} title={dialog === "statistics" ? "統計" : "単語帳"} close={close}>
+          {dialog === "statistics" ? <Stats /> : <Words lookup={lookup} />}
+        </Dialog>
+      )}
+      {word && (
+        <Lookup
+          detail={word.detail}
+          anchor={word.anchor}
+          actions={actions}
+          container={word.anchor.closest("#words") ?? document.body}
+          dismiss={dismiss}
+        />
+      )}
+    </StudyContext.Provider>
+  );
+}
+
+function Tools() {
+  const { actions, open } = usePage();
+  return (
+    <>
+      <button
+        id="vocab"
+        className="min-h-11 rounded-full bg-white/10 px-4 backdrop-blur-xl"
+        onClick={() => open("words")}
+      >
+        単語
+      </button>
+      <Menu actions={actions} />
+    </>
+  );
+}
+
+function Home() {
+  const {
+    study: { card, refresh, busy, error },
+    actions,
+  } = usePage();
+  const { due = 0, reviewed = 0, wake } = card ?? {};
+  const date = new Date().toLocaleDateString("ja-JP", {
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+    timeZone: "Asia/Tokyo",
+  });
+  const progress = (100 * reviewed) / Math.max(1, reviewed + due);
+  const next =
+    wake && !due
+      ? " · 次回 " +
+        new Date(wake).toLocaleString("ja-JP", {
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+  function start() {
+    if (card && !due && !busy) refresh();
+    else void router.navigate({ to: "/review" });
+  }
+  return (
+    <>
+      <header className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium">
+        <span className="mr-auto" />
+        <Tools />
+      </header>
+      <div
+        id="home"
+        className="my-auto flex max-h-full w-full max-w-sm flex-col overflow-y-auto px-6 py-20 text-center"
+      >
+        <p className="text-sm font-medium tracking-wide text-neutral-400">{date}</p>
+        <h1 className="mt-3 text-xl font-semibold">今日の復習</h1>
+        <div className="relative mx-auto my-[min(5dvh,36px)] grid size-[min(51vw,30dvh,210px)] place-items-center">
+          <svg
+            viewBox="0 0 100 100"
+            className="absolute inset-0 -rotate-90"
+            fill="none"
+            strokeWidth="3.5"
+            aria-hidden="true"
+          >
+            <circle cx="50" cy="50" r="47" stroke="currentColor" className="text-neutral-800" />
+            <circle
+              cx="50"
+              cy="50"
+              r="47"
+              pathLength="100"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeDasharray="100"
+              strokeDashoffset={100 - progress}
+              className="text-emerald-200 motion-safe:transition-[stroke-dashoffset]"
+            />
+          </svg>
+          <div className="grid gap-1">
+            <span className="text-sm text-neutral-400">残り</span>
+            <strong id="remaining" className="text-5xl font-medium tracking-tight tabular-nums">
+              {card ? due.toLocaleString("ja-JP") : "—"}
+            </strong>
+          </div>
+        </div>
+        <div className="mb-7 text-sm text-neutral-400" aria-live="polite">
+          {card ? "復習済み " + reviewed + "回" + next : error ? "" : "読み込み中…"}
+        </div>
+        <button
+          id="start"
+          className="flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-full bg-emerald-200 font-semibold text-emerald-950 active:scale-95"
+          onClick={start}
+        >
+          {card && !due ? "復習リストを更新" : reviewed ? "復習を続ける" : "復習を始める"}
+          <ArrowRightIcon size={21} weight="bold" />
+        </button>
+        <button
+          id="history"
+          className="mt-2 min-h-12 shrink-0 text-sm font-medium text-neutral-300"
+          onClick={actions.stats}
+        >
+          統計を見る
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Study() {
+  const { study, lookup } = usePage();
+  const { card, last, undo } = study;
+  const back = () => {
+    if (router.history.canGoBack()) router.history.back();
+    else void router.navigate({ to: "/", replace: true });
+  };
+  return (
+    <Review
+      key={study.loading ? "pending" : card?.id + "-" + card?.revision}
+      loading={study.loading}
+      note={study.loading ? undefined : card?.note}
+      audio={study.audio}
+      image={study.image}
+      due={card?.due ?? 0}
+      reviewed={card?.reviewed ?? 0}
+      wake={card?.wake ?? null}
+      intervals={card?.intervals?.map(interval) ?? []}
+      saving={study.saving}
+      canEdit={!study.busy}
+      canUndo={!!last}
+      grade={study.grade}
+      undo={undo}
+      back={back}
+      edit={study.edit}
+      lookup={lookup}
+    >
+      <Tools />
+    </Review>
+  );
+}
+
+function Stats() {
+  const {
+    study: { card, busy },
+  } = usePage();
+  const { data: days, error } = useQuery({ ...statsQuery, enabled: !busy });
+  if (!days) return <p>{error ? "統計を読み込めませんでした。" : "読み込み中…"}</p>;
+  const total = days.reduce((sum, d) => sum + d.total, 0);
+  const again = days.reduce((sum, d) => sum + d.again, 0);
+  const peak = Math.max(1, ...days.map((d) => d.total));
+  const today = days.at(-1);
+  const elapsed = days.reduce((sum, d) => sum + d.elapsed, 0);
+  const timed = days.reduce((sum, d) => sum + d.timed, 0);
+  const average = (ms: number, count: number) => (count ? (ms / count / 1000).toFixed(1) + "秒/枚" : "—");
+  return (
+    <>
+      {card && (
+        <div>
+          今日の復習 {card.reviewed}回 · 残り{card.due}枚
+        </div>
+      )}
+      <div
+        className="mt-5 [&>div]:mt-3 [&>div]:grid [&>div]:grid-cols-[52px_1fr_44px] [&>div]:items-center [&>div]:gap-2 [&>div]:text-right [&>div]:tabular-nums"
+        id="week"
+        role="status"
+      >
+        <section className="mb-5 grid grid-cols-2 gap-3">
+          {["今日", "直近7日間"].map((label, i) => (
+            <div key={label} className="rounded-2xl bg-white/5 p-3 text-xs text-neutral-400">
+              {label}
+              <strong className="mt-1 block text-lg font-medium text-emerald-200 tabular-nums">
+                {i ? average(elapsed, timed) : average(today?.elapsed ?? 0, today?.timed ?? 0)}
+              </strong>
+            </div>
+          ))}
+        </section>
+        直近7日間 · {total}回{total ? " · 正答率 " + Math.round((100 * (total - again)) / total) + "%" : ""}
+        {days.map((day) => (
+          <div key={day.day}>
+            {day.day}
+            <span className="h-2 overflow-hidden rounded-full bg-white/10">
+              <span
+                className="block h-full rounded-full bg-emerald-200"
+                style={{ width: (day.total / peak) * 100 + "%" }}
+              />
+            </span>
+            {day.total}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+const app = document.getElementById("app");
+if (!app) throw new Error("画面を開けませんでした。");
+window.addEventListener("pagehide", silence);
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
+void client.prefetchQuery(wordsQuery);
+void client.prefetchQuery(statsQuery);
+createRoot(app).render(
+  <QueryClientProvider client={client}>
+    <RouterProvider router={router} />
+  </QueryClientProvider>,
+);

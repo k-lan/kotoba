@@ -14,7 +14,7 @@ pnpm check
 
 Development uses an in-memory SQLite collection with synthetic data. Restart the server to reset it. No `.env`, production credentials or deck files are required.
 
-The browser entry point composes features through their public index files. Run `pnpm check` to check feature boundaries, strict TypeScript, tests and the production bundle.
+The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, tests and the production bundle.
 
 ## Review
 

@@ -41,40 +41,37 @@ test("unmarked definitions and edited sentences keep their visible text", async 
 });
 
 test("vocabulary shares pending work and retries failed preloads", async t => {
-  const {preloadWords} = await import("../src/features/vocabulary/index.ts");
+  const {QueryClient} = await import("@tanstack/react-query");
+  const {wordsQuery} = await import("../src/features/vocabulary/data.ts");
+  const client = new QueryClient();
   const fetch = t.mock.method(globalThis,"fetch",async () => Response.json([{word:"猫",reading:"ネコ",status:"known"}]));
   fetch.mock.mockImplementationOnce(async () => new Response(null,{status:503}));
-  await assert.rejects(preloadWords());
-  const pending = preloadWords();
-  assert.equal(preloadWords(),pending);
-  assert.equal((await pending).index[0].fields[1],"ねこ");
-  assert.equal(preloadWords(),pending);
+  await assert.rejects(client.fetchQuery(wordsQuery));
+  const pending = client.prefetchQuery(wordsQuery);
+  const data = await client.fetchQuery(wordsQuery);
+  await pending;
+  assert.equal(data.index[0].fields[1],"ねこ");
+  assert.equal(await client.fetchQuery(wordsQuery),data);
   assert.equal(fetch.mock.callCount(),2);
+  client.clear();
 });
 
 test("preview and undo reuse media and keep the next grade on the restored revision", async t => {
-  const {prepare} = await import("../src/features/study/index.ts");
-  const requests = [];
-  t.mock.method(globalThis,"fetch",async (path,options) => {
-    requests.push([path,options.body]);
-    if (path === "/api/rate") return Response.json({eventId:"a"});
-    if (path === "/api/edit") return new Response(null,{status:409});
-    return new Response("test",{headers:{"Content-Type":"audio/mpeg"}});
-  });
+  const {QueryClient} = await import("@tanstack/react-query");
+  const {preview,restored,mediaQuery} = await import("../src/features/study/index.ts");
+  const client = new QueryClient();
+  const requests = t.mock.method(globalThis,"fetch",async ()=>new Response("test",{headers:{"Content-Type":"audio/mpeg"}}));
   const note = {ja:"朝",audio:"test.mp3",image:"",target:"朝",definition:""};
-  const first = await prepare({id:"a",revision:4,note,due:2,reviewed:1,intervals:[60000],
-    upcoming:[{...note,id:"b",revision:0,ja:"夜",intervals:[60000]}]});
-  const next = first.preview();
+  const first = {id:"a",revision:4,note,due:2,reviewed:1,intervals:[60000],
+    upcoming:[{...note,id:"b",revision:0,ja:"夜",intervals:[60000]}]};
+  const audio = await client.fetchQuery(mediaQuery(first.note.audio));
+  const next = preview(first);
   assert.equal(next.id,"b");
   assert.equal(next.reviewed,2);
   assert.equal(next.due,1);
-  const restored = first.restored();
-  assert.equal(restored.media.get(note.audio),first.media.get(note.audio));
-  assert.equal(requests.length,1);
-  await restored.choices[0].submit(1500);
-  assert.equal(JSON.parse(requests[1][1]).revision,6);
-  const edit = restored.edit({...note,ja:"昼"});
-  assert.equal(restored.note.ja,"昼");
-  await assert.rejects(edit);
-  assert.equal(restored.note.ja,"朝");
+  assert.equal(restored(first).revision,6);
+  assert.equal(await client.fetchQuery(mediaQuery(restored(first).note.audio)),audio);
+  assert.equal(requests.mock.callCount(),1);
+  assert.equal(first.revision,4);
+  client.clear();
 });

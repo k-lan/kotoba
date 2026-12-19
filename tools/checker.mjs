@@ -4,7 +4,12 @@ import ts from "typescript";
 export function createChecker() {
   const dependencies = new Map([
     ["vite.config.mjs", ["@tailwindcss/vite", "@cloudflare/vite-plugin"]],
-    ["src/features/controls/menu.tsx", ["react", "react-dom/client", "@phosphor-icons/react"]],
+    ["src/main.tsx", ["react", "react-dom/client", "@phosphor-icons/react", "@tanstack/react-query", "@tanstack/react-router"]],
+    ["src/features/controls/menu.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/vocabulary/data.ts", ["@tanstack/react-query"]],
+    ["src/features/vocabulary/words.tsx", ["react","@tanstack/react-query"]],
+    ["src/features/study/index.ts", ["react","@tanstack/react-query"]],
     ["src/features/controls/primitives.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
     ["worker/index.ts", ["./auth.ts", "./study.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],
@@ -65,7 +70,7 @@ export function createChecker() {
             if (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
-                : file !== "src/main.ts" || !/^features\/[^/]+\/index\.ts$/.test(target)
+                : file !== "src/main.tsx" || !/^features\/[^/]+\/index\.ts$/.test(target)
             )
               fail("Feature boundary " + path);
           } else if (!dependencies.get(file)?.includes(path)) fail("Unapproved dependency " + path);
