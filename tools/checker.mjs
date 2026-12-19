@@ -3,6 +3,10 @@ import ts from "typescript";
 
 export function createChecker() {
   const dependencies = new Map([
+    ["worker/index.ts", ["./auth.ts", "./study.ts"]],
+    ["worker/auth.ts", ["@simplewebauthn/server"]],
+    ["worker/study.ts", ["ts-fsrs"]],
+    ["worker/login.ts", ["@simplewebauthn/browser"]],
     ["src/features/anki/parser.ts", ["papaparse"]],
     ["src/features/study/queue.ts", ["ts-fsrs"]],
     ["src/features/study/store.ts", ["idb"]],
@@ -39,7 +43,7 @@ export function createChecker() {
             fail("No comments");
         });
       }
-      if (file.startsWith("src/")) {
+      if (file.startsWith("src/") || file.startsWith("worker/")) {
         if (node.kind === ts.SyntaxKind.AnyKeyword) fail("No explicit any");
         if (ts.isNonNullExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node))
           fail("No unchecked assertions");
@@ -54,7 +58,7 @@ export function createChecker() {
         if (spec) {
           if (!ts.isStringLiteral(spec)) fail("Literal imports only");
           const path = spec.text;
-          if (path.startsWith(".")) {
+          if (path.startsWith(".") && !file.startsWith("worker/")) {
             const target = relative(resolve("src"), resolve(dirname(file), path)).replaceAll("\\", "/");
             const owner = file.split("/")[2];
             if (

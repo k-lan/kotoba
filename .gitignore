@@ -9,3 +9,4 @@ private/
 *.anki2
 .DS_Store
 upload/
+dist-worker/

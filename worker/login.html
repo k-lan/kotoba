@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kotoba · Sign in</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#090b0b;color:#f7f5ed}
+body{margin:0;min-height:100dvh;display:grid;place-content:center;text-align:center}
+main{width:min(82vw,350px);padding-bottom:7vh}
+h1{font:normal 52px "Yu Mincho",serif;letter-spacing:.08em;margin:12px 0}
+small{color:#a2e4c2;letter-spacing:.36em}
+p{color:#bcbfbd;margin:0 0 36px}
+button{font:600 16px system-ui;cursor:pointer;background:#a2e4c2;color:#11291d;border:none;padding:16px 24px;border-radius:15px;width:100%}
+button:disabled{opacity:.6}
+</style>
+<main><small>KOTOBA</small><h1 lang="ja">ことば</h1><p role="status"></p><button disabled>Sign in with passkey</button></main>
+<script src="/login.js" type="module"></script>
+</html>

@@ -59,3 +59,15 @@ if (document.documentElement.dataset["study"] === "local") {
     await openToday();
   });
 }
+
+if (document.documentElement.dataset["study"] === "cloud") {
+  get("#logout", HTMLButtonElement).onclick = () => run(async () => {
+    const response = await fetch("/logout", { method: "POST" });
+    if (!response.ok) throw new Error("Sign out failed. Try again.");
+    location.replace("/");
+  });
+  window.onpageshow = event => {
+    if (event.persisted) location.reload();
+  };
+  void run(openToday);
+}

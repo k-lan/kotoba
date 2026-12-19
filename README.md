@@ -65,3 +65,11 @@ Each file digest identifies a snapshot. An interrupted transfer can be rerun wit
 No environment variables, provider keys or database setup are needed. Use pnpm dev for local development. Run pnpm check before committing. It runs the source rules, Node tests, TypeScript checks and a production build into dist/.
 
 See [HANDOFF.md](HANDOFF.md) for the architecture and next steps and [AGENTS.md](AGENTS.md) for contribution rules. Keep personal decks and reference files in the ignored private/ directory.
+
+## Hosted review
+
+The Worker at https://fluffest.com serves the signed-in review queue, ratings and vocabulary from D1. R2 is private. The media table maps archive filenames to byte ranges in content-addressed packs. The hosted app requires a network connection. Local preview and import remain available separately.
+
+Run `pnpm build` to generate dist-worker/index.mjs. Bind DB to kotoba-dev and MEDIA to kotoba-media. Apply migration 0004 once before enrollment. Run `pnpm invite` with the D1 environment variables from the staging section in a private terminal to replace an unused invitation. Never commit or forward the generated URL. It expires after 24 hours and cannot enroll a second owner. There is no email or password reset. Sign-out revokes the current seven-day session.
+
+GitHub source visibility and hosted access are independent. The original exports in this repository are publicly accessible.

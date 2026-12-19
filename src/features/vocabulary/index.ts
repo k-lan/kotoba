@@ -13,7 +13,16 @@ export async function open(get: <T extends HTMLElement>(selector: string, type: 
   const results = get("#results", HTMLElement);
   const sample = get("#sample", HTMLElement);
   const submit = get("#words form button", HTMLButtonElement);
-  let words = await load() ?? [];
+  const hosted = document.documentElement.dataset["study"] === "cloud";
+  let words: {word:string;reading:string;status:string}[] = [];
+  if (hosted) {
+    const response = await fetch("/api/words", { method:"POST" });
+    if (response.status === 401) location.replace("/");
+    if (!response.ok) throw new Error("Could not load vocabulary");
+    words = await response.json();
+    get("#words p", HTMLElement).hidden = true;
+    get("#words label", HTMLElement).hidden = true;
+  } else words = await load() ?? [];
 
   function render() {
     const query = search.value.trim().toLowerCase();

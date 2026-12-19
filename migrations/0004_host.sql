@@ -1,0 +1,28 @@
+CREATE TABLE IF NOT EXISTS owner (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  credential TEXT UNIQUE NOT NULL,
+  public_key TEXT NOT NULL,
+  counter INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS invitation (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  digest TEXT NOT NULL,
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS challenges (
+  key TEXT PRIMARY KEY,
+  challenge TEXT NOT NULL,
+  enrollment TEXT,
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  digest TEXT PRIMARY KEY,
+  credential TEXT NOT NULL REFERENCES owner(credential) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media (
+  name TEXT PRIMARY KEY,
+  pack TEXT NOT NULL,
+  start INTEGER NOT NULL,
+  bytes INTEGER NOT NULL
+);

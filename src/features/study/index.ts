@@ -5,6 +5,7 @@ export { save };
 export { restore } from "./store.ts";
 
 export async function today() {
+  if (document.documentElement.dataset["study"] === "cloud") return (await import("./hosted.ts")).hosted();
   const now = new Date();
   const { items, reviewed } = await snapshot(now);
   const { first, ...stats } = queue(items, now);
