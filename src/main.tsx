@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { ArrowRightIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { Button, Dialog, Lookup, Menu } from "./features/controls/index.ts";
+import { Button, Dialog, Lookup, Menu, Select } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
 import { createCard, undoCreation, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
 import { annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
@@ -158,6 +158,7 @@ function Shell() {
             <Stats />
           ) : (
             <Words
+              Select={Select}
               lookup={lookup}
               play={actions.pronounce}
               stop={silence}

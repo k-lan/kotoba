@@ -46,9 +46,9 @@ p, h2 { margin: 0; }
   transition: opacity 140ms, transform 180ms, background-color 150ms;
 }
 #launcher:hover { background: #20372fee; }
-#launcher[inert], :host-context(.ytp-autohide) #launcher:not(:focus-visible) {
+#launcher[inert] { pointer-events: none; }
+#launcher[inert], :host-context(.ytp-autohide) #launcher:not(:hover, :focus-visible) {
   opacity: 0;
-  pointer-events: none;
   transform: scale(.9);
 }
 #tools {
@@ -79,17 +79,15 @@ p, h2 { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   #launcher, #tools, #tools[inert] { transition: none; }
 }
-#tools button, #line button { background: transparent; }
-#tools button { white-space: nowrap; border-radius: 9px; padding: 6px 10px; }
+#tools button { background: transparent; white-space: nowrap; border-radius: 9px; padding: 6px 10px; }
 #tools button:hover { background: #ffffff20; }
 #tools button:first-child { color: #a2e4c2; font-weight: 650; }
 #tools button[aria-pressed=true] { background: #205039; }
 #notice, #line { max-width: 88%; text-align: center; width: max-content; }
 #notice { align-self: center; font-size: 14px; padding: 8px 14px; }
 #line { left: 50%; transform: translateX(-50%); bottom: 16%; padding: 5px 14px; font-size: clamp(18px, 2vw, 32px); white-space: pre-line; text-wrap: balance; }
-#line button { padding: 0; overflow-wrap: anywhere; max-width: 100%; }
+#line { overflow-wrap: anywhere; }
 #line u { text-decoration-color: #8ef3bb; text-underline-offset: 4px; }
-#line button:hover { color: #8ef3bb; }
 #browser {
   position: relative;
   width: min(85%, 320px);

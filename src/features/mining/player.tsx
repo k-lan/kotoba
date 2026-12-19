@@ -2,6 +2,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { label, preferred, type LocalVideo } from "./local.ts";
 import { clock, locate, pausedCue, recentClip, type Annotate, type Selection } from "./model.ts";
+import { lookupWord } from "./dictionary.ts";
+import { splitWords, useMeaning } from "./lookup.tsx";
 import { readSubtitles, synchronize } from "./subtitles.ts";
 
 type Props = {
@@ -24,6 +26,7 @@ function caption(text: string) {
 
 export function Player({ file, external, annotate, choose, mine }: Props) {
   const { info } = file;
+  const meaning = useMeaning<number>(lookupWord);
   const [audio, selectAudio] = useState(() => preferred(info.audio, true));
   const [attachment, attach] = useState(external);
   const [subtitle, selectTrack] = useState(() => external ? "external" : preferred(info.subtitles, false));
@@ -40,6 +43,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
   const video = useRef<HTMLVideoElement | null>(null);
   const replay = useRef<VTTCue | null>(null);
   function changeSubtitles(value: string) {
+    meaning.clear();
     selectTrack(value);
     shift("0");
     filter("");
@@ -67,8 +71,8 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
   const lines = useMemo(() => synchronize(subs.data ?? [], Number(offset) || 0, info.duration)
     .map(line => ({
       ...line,
-      parts: underline && annotate ? annotate(line.text) : [{ text: line.text, unknown: false }],
-    })), [subs.data, info.duration, offset, annotate, underline]);
+      parts: (annotate ?? splitWords)(line.text),
+    })), [subs.data, info.duration, offset, annotate]);
   const { current, previous, next } = stopped >= 0 && lines[stopped]
     ? { current: stopped, previous: stopped - 1, next: stopped + 1 } : cursor;
   const follow = useCallback(() => {
@@ -97,7 +101,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
     follow();
     track.addEventListener("cuechange", follow);
     for (const line of lines) {
-      const body = line.parts.map(part => part.unknown ? "<u>" + caption(part.text) + "</u>" : caption(part.text)).join("");
+      const body = line.parts.map(part => underline && part.unknown ? "<u>" + caption(part.text) + "</u>" : caption(part.text)).join("");
       const cue = new VTTCue(line.start, line.end, body);
       cue.pauseOnExit = automatic;
       track.addCue(cue);
@@ -107,7 +111,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
       while (track.cues?.[0]) track.removeCue(track.cues[0]);
       replay.current = null;
     };
-  }, [track, lines, automatic, follow]);
+  }, [track, lines, automatic, follow, underline]);
 
   function jump(index: number, once = false) {
     const node = video.current;
@@ -127,6 +131,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
   function select(index: number, target = "", preview = false) {
     const node = video.current;
     if (!node) return;
+    meaning.clear();
     node.pause();
     const time = node.currentTime;
     const cue = lines[index] ?? recentClip(time, info.duration);
@@ -138,7 +143,10 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
       if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
         (event.target instanceof Element && event.target.matches("input,select,textarea"))) return;
       const key = event.key.toLowerCase();
-      if (key === "m" && !event.repeat) select(current, "", event.shiftKey);
+      if ((key === "q" || key === "m" || key === "e") && !event.repeat) {
+        const picked = meaning.picked;
+        select(picked?.cue ?? current, picked?.text ?? "", key === "e" || event.shiftKey);
+      }
       else if (key === "r") jump(current, true);
       else if (event.target === video.current) return;
       else if (key === "arrowleft") jump(previous);
@@ -158,7 +166,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
         onError={() => fail(true)}
         onTimeUpdate={follow}
         onSeeking={() => pin(-1)}
-        onPlay={() => pin(-1)}
+        onPlay={() => { meaning.clear(); pin(-1); }}
         onPause={e => {
           if (automatic || replay.current) pin(pausedCue(lines, e.currentTarget.currentTime));
           if (replay.current) replay.current.pauseOnExit = automatic;
@@ -172,10 +180,10 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
         <button disabled={previous < 0} onClick={() => jump(previous)} aria-label="前の行">←</button>
         <button disabled={current < 0} onClick={() => jump(current, true)} title="R">リプレイ</button>
         <button disabled={next >= lines.length} onClick={() => jump(next)} aria-label="次の行">→</button>
-        <button className="primary" id="mineLine" disabled={!playback.data} title="M" onClick={e => select(current, "", e.shiftKey)}>
+        <button className="primary" id="mineLine" disabled={!playback.data} title="Q" onClick={e => select(current, "", e.shiftKey)}>
           {current >= 0 ? "＋ カード" : "直前の5秒"}
         </button>
-        {current >= 0 && <button title="Shift + M" onClick={() => select(current, "", true)}>編集</button>}
+        {current >= 0 && <button title="E" onClick={() => select(current, "", true)}>編集</button>}
       </div>
       <div className="mine-settings">
         <label>音声<select id="soundTrack" value={audio} onChange={e => { fail(false); setTrack(undefined); selectAudio(e.target.value); }}>
@@ -204,22 +212,22 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
         {lines.map((line, i) => line.text.toLowerCase().includes(term) &&
           <div key={i} aria-current={i === current} ref={i === current && !term ? scroll : undefined}>
             <button onClick={e => {
-              const word = e.target instanceof HTMLElement ? e.target.closest("u") : null;
-              if (word) select(i, word.textContent ?? "", e.shiftKey);
+              if (!(e.target instanceof HTMLElement)) return;
+              const word = e.target.closest<HTMLElement>("[data-term]");
+              if (word || e.target.closest("[data-caption-text]")) meaning.inspect(i, word ?? e.target, video.current);
               else jump(i);
             }}>
               <time>{clock(line.start)}</time>
-              <span>{line.parts.map((p, j) => p.unknown ?
-                <u key={j} title="クリックで保存 · Shift＋クリックで編集">{p.text}</u> : p.text)}</span>
+              <span data-caption-text="">{line.parts.map((p, j) =>
+                <span key={j} data-term="">{underline && p.unknown ? <u>{p.text}</u> : p.text}</span>)}</span>
             </button>
             <button aria-label={clock(line.start) + " のカードを作成"} disabled={!playback.data} onClick={e => select(i, "", e.shiftKey)}>＋</button>
           </div>)}
       </div>
       {!lines.length && <p id="lineHint">{subs.error?.message ?? (subs.isFetching ? "字幕を読み込み中…" :
         "字幕を追加するか、動画を一時停止して直前の5秒からカードを作成できます。")}</p>}
-      {!!lines.length && <small className="mt-2 text-neutral-400">
-        {noResults ? "一致する字幕はありません。" : underline && annotate ? "行を押して再生 · 下線の単語で保存 · Shift＋クリックで編集" : "行を押して再生 · ＋ でカードを作成"}
-      </small>}
+      {noResults && <small>一致する字幕はありません。</small>}
+      {meaning.popup}
     </div>
   </div>;
 }

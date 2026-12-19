@@ -47,13 +47,14 @@ Home (`/`) and review (`/review`) share an in-memory vocabulary index and review
 
 1. Run `pnpm extension` for the hosted app or `pnpm extension --local` for development. Open `chrome://extensions`, enable Developer mode and use **Load unpacked** with `dist-extension` or `dist-extension-local` respectively. Load only one build. Reload the extension and both tabs after rebuilding.
 2. Keep a signed-in study tab open at `https://fluffest.com` or start `pnpm dev` and open `http://localhost:5173` for the local build. The local deck is temporary.
-3. Japanese captions appear automatically when available. Click the subtitle icon in the player or the extension toolbar icon to open the menu. Click an underlined word to save immediately. The player replays the selected interval in real time, then restores your position and speed. The card includes a JPEG, WebM audio, sentence and target. Use **E** for a definition or timing edits. With no text, the last five seconds open in the editor.
+3. Japanese captions appear automatically when available. Click the subtitle icon in the player or the extension toolbar icon to open the menu. Click a word to pause and look it up. Press **Q** to save. The player replays the selected interval in real time, then restores your position and speed. The card includes a JPEG, WebM audio, sentence and target. Use **E** for a definition or timing edits. With no text, the last five seconds open in the editor.
 4. For a full Japanese transcript, run the local helper with yt-dlp as described below. The extension requests subtitles only. If unavailable, it follows YouTube's visible CC with approximate timing. **字幕を追加** loads your own SRT, VTT, ASS or SSA file. Use only content you have permission to capture.
 
 | While mining on YouTube | Action |
 | --- | --- |
-| Hover + Q or click a word | Save immediately |
-| Hover + E or Shift + click | Preview and edit |
+| Click a word | Pause and show its reading and English meaning |
+| Q | Save one sentence card targeting the selection, or the whole line if nothing is selected |
+| E | Preview and edit |
 | A / ←, S / ↓, D / → | Previous, replay, next |
 | W / ↑ | Toggle captions |
 | Shift + W / Shift + ↑ | Toggle native YouTube CC as a second line under a timed track |
@@ -74,8 +75,8 @@ Open **＋ 例文を追加** on Home or visit `/mine`. Drop an MKV (up to 8 GiB)
 - For the optional full-video import, expand **動画全体を一時保存して開く** and paste a watch, Shorts or youtu.be link and press Enter. A timestamp in the link sets the starting position. The helper fetches one video before playback. Use videos you have permission to save. Live broadcasts and videos requiring sign-in are unsupported. YouTube can restrict access even to public videos.
 - The helper prefers Japanese audio, then the default track. It uses Japanese creator captions when available, then Japanese automatic captions. Check generated text and timing before saving. When captions are unavailable, add your own or use the five-second shortcut.
 - Check the audio and subtitle menus. Japanese dialogue is preferred over dubs and commentary. **字幕を追加** loads SRT, VTT, ASS or SSA, including Shift JIS. Positive offsets delay the text. Image-based tracks need a text subtitle file. Try **互換モード** if the browser cannot play the source codecs. Conversion to H.264/AAC can take several minutes.
-- Search the transcript, click a timestamp to jump, use **←** or **→** to move by line, **R** to replay and **M** to save immediately. **Shift + M** opens the editor. **行ごとに停止** pauses after each line. Without subtitles, pause and mine the last five seconds.
-- **未習得に下線** underlines likely unknown words in captions and the transcript. Click an underlined word in the transcript to save it as the target, or hold Shift to edit first. The vocabulary feature segments Japanese with `Intl.Segmenter` and matches normalized terms, readings and compounds against the cached list. Known and ignored matches stay unmarked. Inflections, names and ambiguous readings can be misclassified.
+- Search the transcript, click a timestamp to jump, use **←** or **→** to move by line, **R** to replay and **Q** to save the selected target or whole line. **E** opens the editor. **行ごとに停止** pauses after each line. Without subtitles, pause and mine the last five seconds.
+- **未習得に下線** underlines likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature segments Japanese with `Intl.Segmenter` and matches normalized terms, readings and compounds against the cached list. Known and ignored matches stay unmarked. Inflections, names and ambiguous readings can be misclassified.
 - Preview the actual audio and frame, adjust the clip (up to 60 seconds), or join the next line. Select sentence text to fill the target. Save with **⌘/Ctrl + Enter**. The authenticated API stores the note, media ranges and fresh FSRS schedule in D1 and the attachments in R2. Keep the full form under 8 MiB.
 
 Full videos and subtitles stay on this computer. YouTube imports contact YouTube directly from the local helper without browser cookies. Allow free space for a temporary copy plus an MP4 under ignored `private/mining-*`. The helper removes its files on close or after three hours without requests. Forced termination can leave temporary files behind. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
@@ -125,10 +126,16 @@ Other records require id, session, kind and at (Unix milliseconds). Emit exposur
 
 ### Word explorer
 
-In 単語 → 一覧, tap a word for the reading or its chevron for examples, playback and review history. The list shows successes out of the latest five ratings. 苦手 flags at least two Again or two Hard ratings. 要確認 highlights three or more recent ratings without Again alongside repeated help or poor transfer to other clips. 安定 requires five consecutive Good or Easy ratings without that flag. These are screening rules. FSRS estimates apply to individual scheduled cards. They cannot establish conversational fluency.
-
-聞き取り offers up to twelve ungraded listening checks. It favors words that have gone longest without a check, then recent difficulty. It skips original target sentences and audio keys, favors unused examples, and records separate self-assessments. 傾向 compares recent outcomes with hints and replays. A slow review or a lookup alone never changes a due date.
-
-字幕 saves a UTF-8 SRT in the private database in batches. Reopening the same file retries missing cues using stable IDs. Raw cue blocks, speakers, timestamps, candidate patterns and token arrays are retained. The reader matches the personal vocabulary and observed inflections. Suggestions prioritize one likely unfamiliar or weak term, repeated in the source. Segmentation, speaker labels and grammar patterns are approximate. A transcript row at least 80% visible for 1.8 seconds counts once per open transcript. With 動画を開く, select a browser-playable file locally and tap timestamps to seek. Only visible, unmuted playback covering at least 70% of a cue counts as a listening exposure. Neither signal proves comprehension. Video bytes stay local.
+In 単語, tap a word for the reading or its chevron for examples, playback and review history. The list shows successes out of the latest five ratings. 苦手 flags at least two Again or two Hard ratings. 要確認 highlights three or more recent ratings without Again alongside repeated help. 安定 requires five consecutive Good or Easy ratings without that flag. These are screening rules. FSRS estimates apply to individual scheduled cards. They cannot establish conversational fluency.
 
 Migration 0008 normalizes derived readings where the vocabulary confirms the kana variant and adds single targets with explicit readings. Multi-target annotations use positions below -1. They link examples without assigning a combined grade to each word. The attempts table projects review timing and assistance data and follows undo. Keep migrations in sequence before deployment.
+
+### Sentence analysis
+
+Install `python -m pip install -r tools/linguistics.txt` in a local virtual environment. Run `python tools/analyze.py < private/sentences.jsonl > private/analysis.jsonl` with one JSON object containing `id` (context ID) and `sentence` per line. Review the readings and grammar candidates before loading the resulting objects as `language_analysis.analysis` keyed by `context_id` in migration 0009. Run `tools/index-analysis.sql` after loading reviewed targets. It saves the previous occurrence links and updates the derived index. The original sentences and scheduling data stay intact.
+
+Word lookups use the analysis for the matching context version. New subtitle imports and edited versions need a separate analysis pass. The Worker does not run Sudachi.
+
+### Mining dictionary
+
+The build groups the first readings and English senses from [@langle/ja](https://www.npmjs.com/package/@langle/ja) and [@langle/ja-en](https://www.npmjs.com/package/@langle/ja-en) by spelling. These adapted data files are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each includes the source credits, including JMdict (EDRDG, Jim Breen and contributors), Wiktionary contributors and Langle's AI-assisted sense edits. The desktop app reads the files locally. The hosted player loads individual dictionary files on demand. Dictionary matches and inflected forms are approximate. English lookups stay in mining and are never copied onto review cards automatically.

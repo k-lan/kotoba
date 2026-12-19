@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { locate, readSubtitles, recentClip, useCards, type Annotate, type Cue, type Save, type UndoCreation } from "../features/mining/index.ts";
+import { useMeaning, splitWords, type Lookup, locate, readSubtitles, recentClip, useCards, type Annotate, type Cue, type Save, type UndoCreation } from "../features/mining/index.ts";
 import { streamingSource } from "./capture.ts";
 import { displayedCaption, liveCaptions } from "./captions.ts";
 import type { Command, Panel } from "./menu.ts";
@@ -12,6 +12,7 @@ type Props = {
   player: HTMLElement;
   id: string;
   active: () => boolean;
+  lookup: Lookup;
   connect: () => Promise<Annotate>;
   captions: (id: string) => Promise<Cue[]>;
   save: Save;
@@ -20,7 +21,7 @@ type Props = {
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, captions, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, lookup, captions, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, shortcuts, report, mount, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
@@ -30,7 +31,7 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
   const [hidden, hide] = useState(false);
   const [secondary, translate] = useState(false);
   const [translation, display] = useState("");
-  const caption = useRef<HTMLDivElement>(null);
+  const meaning = useMeaning<Cue>(lookup);
   const file = useRef<HTMLInputElement>(null);
   const live = useRef(liveCaptions());
   const words = useQuery({ queryKey: ["words"], queryFn: connect, staleTime: Infinity, gcTime: 0 });
@@ -84,14 +85,17 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
     update();
     const timer = window.setInterval(update, 80);
     video.addEventListener("seeking", reset);
+    video.addEventListener("play", meaning.clear);
     return () => {
       clearInterval(timer);
       video.removeEventListener("seeking", reset);
+      video.removeEventListener("play", meaning.clear);
     };
   }, [lines, video, player, active, automatic, secondary, !!editor, capturing]);
 
   async function select(cue?: Cue, target = "", preview = false) {
     if (!active() || !Number.isFinite(video.duration) || !video.duration || busy || editor) return;
+    meaning.clear();
     const resume = !video.paused && !preview && !!cue?.text;
     video.pause();
     const time = video.currentTime;
@@ -107,6 +111,7 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
 
   function jump(cue?: Cue) {
     if (!cue || busy) return;
+    meaning.clear();
     video.currentTime = cue.start + 0.01;
     void video.play().catch(() => {});
   }
@@ -116,18 +121,16 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
       if (!active() || !event.isTrusted || editor) return;
       if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]")) return;
       const action = shortcut(event);
-      if (action === "copy" && !line) return;
-      if (!action) return;
+      if (!action || (action === "copy" && !line)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (busy || event.repeat) return;
-      const hovered = caption.current?.querySelector("button:hover");
-      const target = hovered?.textContent ?? "";
+      const target = meaning.picked?.cue === line ? meaning.picked?.text ?? "" : "";
       switch (action) {
         case "save": void select(line, target); break;
         case "edit": void select(line, target, true); break;
         case "secondary": translate(!secondary); break;
-        case "hide": hide(!hidden); break;
+        case "hide": meaning.clear(); hide(!hidden); break;
         case "previous": jump(previous); break;
         case "replay": jump(line ?? previous); break;
         case "next": if (lines) jump(lines[locate(lines, line?.start ?? video.currentTime).next]); break;
@@ -156,7 +159,7 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
     }
   }
 
-  const parts = line && words.data?.(line.text);
+  const parts = line && (words.data ?? splitWords)(line.text);
   const hint = words.error?.message ||
     (!line && !lines?.length && (subs.isFetching ? "日本語字幕を取得中…" : "YouTubeで字幕をオンにするか、字幕を追加してください。"));
   const notice = cardNotice || (open && hint);
@@ -198,13 +201,17 @@ export function Overlay({ host, video, player, id, active, connect, captions, sa
         </div>)}
       </div>}
     </div>
-    {line && !hidden && !editor && !capturing && <div id="line" ref={caption}>
-      {parts ? parts.map((part, i) =>
-        <button key={i} title="クリック・Q で保存 / E で編集" onClick={e => void select(line, part.text, e.shiftKey)}>
+    {line && !hidden && !editor && !capturing && <div id="line">
+      <span data-caption-text="" onClick={e => {
+        if (e.target instanceof HTMLElement) meaning.inspect(line, e.target.closest<HTMLElement>("[data-term]") ?? e.currentTarget, video);
+      }}>
+        {parts?.map((part, i) => <span key={i} data-term="">
           {part.unknown ? <u>{part.text}</u> : part.text}
-        </button>) : <button onClick={() => void select(line)}>{line.text}</button>}
+        </span>)}
+      </span>
       {secondary && !!lines?.length && translation && translation !== line.text && <small>{translation}</small>}
     </div>}
+    {line && meaning.picked?.cue === line && meaning.popup}
     {editor}
   </div>;
 }

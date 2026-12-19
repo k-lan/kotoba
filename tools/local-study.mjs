@@ -1,4 +1,4 @@
-import { progress, profile, sources, practice, forms } from "../worker/explorer.ts";
+import { progress, profile } from "../worker/explorer.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
@@ -7,7 +7,7 @@ import { edit, home, media, rate, stats, today, undo } from "../worker/study.ts"
 import { ingest, insight } from "../worker/intelligence.ts";
 import { create, undoCreation } from "../worker/create.ts";
 
-const migrations = ["0001_study", "0003_fsrs", "0004_host", "0005_lookup", "0006_review_time", "0007_intelligence", "0008_evidence"];
+const migrations = ["0001_study", "0003_fsrs", "0004_host", "0005_lookup", "0006_review_time", "0007_intelligence", "0008_evidence", "0009_language"];
 
 function examples(db) {
   for (const [word,reading,suffix] of [["朝","あさ","になった。"],["雨","あめ","が降っている。"]]) {
@@ -61,8 +61,8 @@ export function library(path, directory, sample = false) {
   const routes = new Map([
     ["/api/home",home],["/api/today",today],["/api/rate",rate],["/api/stats",stats],["/api/undo",undo],["/api/edit",edit],
     ["/api/events",ingest],["/api/word",insight],
-    ["/api/progress",progress],["/api/forms",forms],["/api/practice",practice],
-    ["/api/profile",profile],["/api/sources",sources],
+    ["/api/progress",progress],
+    ["/api/profile",profile],
     ["/api/create/undo", (db,request) => undoCreation(db,bucket,request)],
     ["/api/create", (db,request) => create(db,bucket,request)],
     ["/api/media", (db,request) => media(db,bucket,new URL(request.url).searchParams.get("name") ?? "")],

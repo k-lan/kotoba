@@ -11,4 +11,7 @@ const files = {
 for (const name of readdirSync("dist/assets")) {
   if (/\.(js|css)$/.test(name)) files["/assets/"+name] = readFileSync("dist/assets/"+name, "utf8");
 }
+for (const name of readdirSync("dist/assets/dict")) {
+  files["/assets/dict/"+name] = readFileSync("dist/assets/dict/"+name, "utf8");
+}
 await build({...bundle,entryPoints:["worker/index.ts"],define:{FILES:JSON.stringify(files)},outfile:"dist-worker/index.mjs"});

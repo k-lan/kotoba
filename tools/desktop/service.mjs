@@ -1,3 +1,4 @@
+import { findEntry } from "../../src/features/mining/dictionary.ts";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { library } from "../local-study.mjs";
@@ -8,9 +9,9 @@ import { libraryOrigin, trusted, youtubePage } from "./policy.mjs";
 
 async function asset(root, path) {
   const file = ["/", "/review", "/mine"].includes(path) ? "/index.html" : path;
-  if (file !== "/index.html" && !/^\/assets\/[\w-]+\.(css|js)$/.test(file))
+  if (file !== "/index.html" && !/^\/assets\/dict\/\d{1,3}\.json$/.test(file) && !/^\/assets\/[\w-]+\.(css|js)$/.test(file))
     return new Response(null, { status: 404 });
-  const type = file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html";
+  const type = file.endsWith(".json") ? "application/json" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html";
   return new Response(await readFile(join(root, "ui", file)), { headers: {
     "Content-Type": type + "; charset=utf-8",
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
@@ -37,6 +38,9 @@ export function desktopService({ root, data, temp, media, notify }) {
   async function fromYoutube(url, message) {
     if (!youtubePage(url)) return { error: "このページからは利用できません。" };
     const id = new URL(url).searchParams.get("v");
+    if (message?.kind === "lookup" && typeof message.text === "string") {
+      return { entry: await findEntry(message.text, async n => JSON.parse(await readFile(join(root, "ui/assets/dict", n + ".json"), "utf8"))) };
+    }
     if (message?.kind === "words") {
       const response = await handle(new Request(libraryOrigin + "/api/words", { method: "POST" }));
       return { words: await response.json() };

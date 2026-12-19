@@ -1,5 +1,5 @@
+import { progress, profile } from "./explorer.ts";
 import { create, undoCreation } from "./create.ts";
-import { progress, profile, sources, practice, forms } from "./explorer.ts";
 import { ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
@@ -10,7 +10,7 @@ declare const FILES: Record<string,string>;
 function asset(path: string) {
   const content = FILES[path];
   if (typeof content !== "string") return new Response(null,{status:404});
-  const type = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
+  const type = path.endsWith(".json") ? "application/json" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
   return new Response(content,{headers:{"Content-Type":type+"; charset=utf-8"}});
 }
 
@@ -35,10 +35,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     if (path === "/api/events") return ingest(DB,request);
     if (path === "/api/word") return insight(DB,request);
     if (path === "/api/progress") return progress(DB);
-    if (path === "/api/forms") return forms(DB);
-    if (path === "/api/practice") return practice(DB,request);
     if (path === "/api/profile") return profile(DB,request);
-    if (path === "/api/sources") return sources(DB,request);
     if (path === "/api/home") return home(DB);
     if (path === "/api/stats") return stats(DB);
     if (path === "/api/today") return today(DB);

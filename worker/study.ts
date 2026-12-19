@@ -54,7 +54,7 @@ async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>
   const first = ranked[0]?.row;
   if (!first) return stats;
   const notes = await db.batch(ranked.slice(0,7).map(({row}) =>
-    db.prepare("SELECT sentence ja,target,definition,coalesce(audio_key,'') audio,coalesce(image_key,'') image,detail FROM cards LEFT JOIN lookup_details USING(id) WHERE id=?").bind(row.card_id)
+    db.prepare("SELECT c.sentence ja,c.target,c.definition,coalesce(c.audio_key,'') audio,coalesce(c.image_key,'') image,d.detail,a.analysis FROM cards c LEFT JOIN lookup_details d ON d.id=c.id LEFT JOIN live_contexts l ON l.card_id=c.id LEFT JOIN language_analysis a ON a.context_id=l.id WHERE c.id=?").bind(row.card_id)
   ));
   const grades: Grade[] = [1,2,3,4];
   const intervals = (row:Row) => grades.map(grade => +scheduler.next(state(row), now, grade).card.due - +now);

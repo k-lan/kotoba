@@ -147,7 +147,7 @@ export function Lookup({
   anchor: HTMLElement;
   dismiss: () => void;
 }) {
-  const [word, reading = "", accent = "", , clip = "", base] = detail;
+  const [word, reading = "", accent = "", , clip = "", base, pos, form, surfaceReading] = detail;
   const [message, report] = useState("");
   const [info, setInfo] = useState<Insight | "loading" | "error">();
   const term = (base?.trim() || word?.trim() || reading).trim();
@@ -186,6 +186,13 @@ export function Lookup({
               {base && <span className="ml-3 text-lg text-neutral-400">{base}</span>}
             </div>
             {reading && (accent || reading !== word) && <Pitch reading={reading} accent={accent} />}
+            {pos && (
+              <p className="text-xs text-neutral-400">
+                {pos}
+                {form && " · " + form}
+                {surfaceReading && surfaceReading !== reading && " · " + surfaceReading}
+              </p>
+            )}
             {message && (
               <span role="status" className="text-sm text-neutral-400">
                 {message}

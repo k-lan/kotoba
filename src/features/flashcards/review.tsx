@@ -1,3 +1,4 @@
+import { annotated, type Analysis } from "./language.ts";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowUUpLeftIcon,
@@ -14,7 +15,7 @@ import { replay, silence } from "./audio.ts";
 type Fields = { ja: string; target: string; definition: string };
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
 interface Props {
-  note: (Fields & { detail?: string | null }) | undefined;
+  note: (Fields & { detail?: string | null; analysis?: string | null }) | undefined;
   audio: File | null | undefined;
   image: File | null | undefined;
   imagePending: boolean;
@@ -138,6 +139,11 @@ export function Review({
   const scene = useMemo(() => (image ? imageSource(image) : undefined), [image]);
   const listening = !shown && !!(audio || image || imagePending);
   const details: (string | string[])[][] = note?.detail ? JSON.parse(note.detail) : [];
+  const analysis: Analysis | undefined =
+    note?.analysis && (!submitted || submitted.source !== source) ? JSON.parse(note.analysis) : undefined;
+  const target = analysis?.target?.[0] ?? note?.target ?? "";
+  const definition = analysis?.definition ?? note?.definition ?? "";
+  const sentence = annotated(cleanText(note?.ja ?? ""), details[0], analysis);
   const play = useCallback(() => {
     if (audio) replay(audio, report);
   }, [audio]);
@@ -182,14 +188,22 @@ export function Review({
     setError("");
     setDraft({
       ja: cleanText(note.ja),
-      target: cleanText(note.target),
-      definition: cleanText(note.definition),
+      target: cleanText(target),
+      definition: cleanText(definition),
     });
   }
   async function save() {
     if (!draft || !note || saving) return;
     if (!draft.ja.trim()) {
       setError("例文を入力してください。");
+      return;
+    }
+    if (
+      draft.ja.trim() === cleanText(note.ja) &&
+      draft.target.trim() === cleanText(target) &&
+      draft.definition.trim() === cleanText(definition)
+    ) {
+      setDraft(undefined);
       return;
     }
     const field = (key: keyof Fields) =>
@@ -256,7 +270,8 @@ export function Review({
         else if (event.key.toLowerCase() === "r") manualPlay();
         else if (event.code === "Space") {
           if (
-            event.target instanceof HTMLButtonElement &&
+            (event.target instanceof HTMLButtonElement ||
+              (event.target instanceof HTMLElement && event.target.tagName === "SUMMARY")) &&
             event.target.matches(":focus-visible") &&
             event.target.id !== "play"
           )
@@ -404,7 +419,7 @@ export function Review({
                     id="ja"
                     className="mx-auto min-w-0 text-center font-serif text-[clamp(24px,3.4vw,34px)] leading-snug whitespace-pre-line wrap-anywhere"
                   >
-                    <Sentence lookup={inspect} text={note.ja} tokens={details[0]} />
+                    <Sentence lookup={inspect} text={note.ja} tokens={sentence} />
                   </h1>
                 )
               )}
@@ -414,7 +429,7 @@ export function Review({
                 id="answer"
                 className="w-full font-serif wrap-anywhere motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
               >
-                {(draft || note.target || note.definition) && (
+                {(draft || target || definition) && (
                   <section className="mt-4 border-t border-white/10 pt-3 text-[clamp(17px,2.3vw,22px)] leading-normal">
                     {draft ? (
                       <div id="fields" className="grid gap-3 font-sans text-base">
@@ -454,10 +469,14 @@ export function Review({
                     ) : (
                       <>
                         <h2 id="target" className="mb-1 text-[1.5em] leading-snug empty:hidden">
-                          <Sentence lookup={inspect} text={note.target} tokens={details[1]} />
+                          <Sentence
+                            lookup={inspect}
+                            text={target}
+                            tokens={analysis?.target ? [analysis.target] : details[1]}
+                          />
                         </h2>
                         <div id="definition" className="whitespace-pre-line text-neutral-200">
-                          {definitionParts(note.definition).map((part, i) =>
+                          {definitionParts(definition).map((part, i) =>
                             typeof part === "string" ? (
                               part
                             ) : (

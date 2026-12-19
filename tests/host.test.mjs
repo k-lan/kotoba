@@ -19,7 +19,7 @@ test("private API and app bundles require a session", async () => {
   const DB = database();
   DB.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
   DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash("expired"),"a",Date.now()-1);
-  for (const path of ["/logout","/api/create","/api/create/undo","/api/practice","/api/forms","/api/progress","/api/profile","/api/sources","/api/word","/api/events","/api/home","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js"]) {
+  for (const path of ["/logout","/api/create","/api/create/undo","/api/progress","/api/profile","/api/word","/api/events","/api/home","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js"]) {
     const response = await worker.fetch(new Request(origin+path, {method:"POST",headers:{origin}}),{DB});
     assert.equal(response.status,401);
     assert.match(response.headers.get("Cache-Control"), /no-store/);
@@ -77,7 +77,7 @@ test("the signed-out page has no product identity", () => {
 
 test("look ahead six cards and undo only the latest unchanged rating once", async () => {
   const db = database();
-  for (const name of ["0001_study","0003_fsrs","0005_lookup"])
+  for (const name of ["0001_study","0003_fsrs","0005_lookup","0007_intelligence","0008_evidence","0009_language"])
     db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
   db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
   const before = createEmptyCard(new Date(1000));
@@ -150,7 +150,7 @@ test("edit note text without changing media or schedule and reject stale saves",
 
 test("rank due cards by risk while excluding future and suspended reviews", async () => {
   const db = database();
-  for (const name of ["0001_study","0003_fsrs","0005_lookup"])
+  for (const name of ["0001_study","0003_fsrs","0005_lookup","0007_intelligence","0008_evidence","0009_language"])
     db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
   db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
   const now = Date.now();

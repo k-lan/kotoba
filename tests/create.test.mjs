@@ -9,7 +9,7 @@ import { database } from "./database.mjs";
 function collection(t) {
   const db = database();
   t.after(() => db.sql.close());
-  for (const migration of ["0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence"])
+  for (const migration of ["0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence","0008_evidence","0009_language"])
     db.sql.exec(readFileSync("migrations/" + migration + ".sql", "utf8"));
   db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
   return db;
