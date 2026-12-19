@@ -161,3 +161,17 @@ export async function media(db: D1Database, bucket: R2Bucket, name: string) {
   if (!file) return new Response(null,{status:503});
   return new Response(file.body,{headers:{"Content-Type":type,"Content-Length":String(entry.bytes)}});
 }
+
+export async function forecasts(db:D1Database,wordId:string){
+  const {results}=await db.prepare(`SELECT s.* FROM word_contexts w
+    JOIN live_contexts c ON c.id=w.context_id JOIN schedules s ON s.card_id=c.card_id
+    WHERE w.word_id=? AND w.position=-1 AND s.suspended=0 ORDER BY s.due_ms LIMIT 10`).bind(wordId).all<Row>();
+  if(!results.length)return [];
+  const scheduler=await model(db);
+  const now=new Date();
+  return results.flatMap(row=>{
+    const card=state(row);
+    if(!card.last_review||card.state!==2)return [];
+    return [{skill:row.skill,due:row.due_ms,recall:Math.round(scheduler.get_retrievability(card,now,false)*100)}];
+  });
+}

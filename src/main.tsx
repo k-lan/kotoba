@@ -14,7 +14,7 @@ import { ArrowRightIcon } from "@phosphor-icons/react";
 import { Dialog, Lookup, Menu } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
 import { interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
-import { Words, wordsQuery } from "./features/vocabulary/index.ts";
+import { progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
   defaultOptions: {
@@ -58,12 +58,12 @@ function useShell() {
       body: JSON.stringify([event]),
     }).catch(() => undefined);
   }
-  function track(kind: string, detail: readonly string[]) {
+  function track(kind: string, detail: readonly string[], context?: string) {
     const [surface, reading, accent, , , base] = detail;
-    observe(kind, { surface, reading, accent, lemma: base || surface });
+    observe(kind, { context, surface, reading, accent, lemma: base || surface });
   }
-  function lookup(detail: readonly string[], anchor: HTMLElement) {
-    track("lookup", detail);
+  function lookup(detail: readonly string[], anchor: HTMLElement, context?: string) {
+    track("lookup", detail, context);
     select({ detail, anchor });
   }
   function dismiss() {
@@ -142,7 +142,17 @@ function Shell() {
       </main>
       {dialog && (
         <Dialog id={dialog} title={dialog === "statistics" ? "統計" : "単語帳"} close={close}>
-          {dialog === "statistics" ? <Stats /> : <Words lookup={lookup} />}
+          {dialog === "statistics" ? (
+            <Stats />
+          ) : (
+            <Words
+              lookup={lookup}
+              play={actions.pronounce}
+              stop={silence}
+              session={session}
+              clean={cleanText}
+            />
+          )}
         </Dialog>
       )}
       {word && (
@@ -358,7 +368,7 @@ window.addEventListener("pagehide", silence);
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) location.reload();
 });
-void client.prefetchQuery(wordsQuery);
+void client.prefetchQuery(wordsQuery).then(() => client.prefetchQuery(progressQuery));
 void client.prefetchQuery(statsQuery);
 createRoot(app).render(
   <QueryClientProvider client={client}>

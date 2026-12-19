@@ -1,3 +1,4 @@
+import { progress, profile, sources, practice, forms } from "./worker/explorer.ts";
 import { ingest, insight } from "./worker/intelligence.ts";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
@@ -21,10 +22,16 @@ function localStudy(server) {
     db.sql.prepare("INSERT INTO lookup_details VALUES(?,?)").run(word,JSON.stringify([[detail,suffix],[detail]]));
   }
   db.sql.exec(readFileSync("migrations/0007_intelligence.sql","utf8"));
+  db.sql.exec(readFileSync("migrations/0008_evidence.sql","utf8"));
   const routes = new Map([
     ["/api/events",ingest],["/api/word",insight],
+    ["/api/progress",progress],
+    ["/api/forms",forms],
+    ["/api/practice",practice],
+    ["/api/profile",profile],
+    ["/api/sources",sources],
     ["/api/home",home],["/api/today",today],["/api/rate",rate],["/api/stats",stats],["/api/undo",undo],["/api/edit",edit],
-    ["/api/words",() => Response.json(db.sql.prepare("SELECT term word,reading,source_status status FROM vocabulary").all())],
+    ["/api/words",() => Response.json(db.sql.prepare("SELECT id,term word,reading,source_status status FROM vocabulary").all())],
     ["/logout",() => new Response(null,{status:204})],
   ]);
   server.middlewares.use(async (req,res,next) => {

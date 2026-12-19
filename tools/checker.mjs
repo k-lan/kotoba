@@ -8,12 +8,16 @@ export function createChecker() {
     ["src/features/controls/menu.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/vocabulary/data.ts", ["@tanstack/react-query"]],
-    ["src/features/vocabulary/words.tsx", ["react","@tanstack/react-query"]],
+    ["src/features/vocabulary/words.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],
+    ["src/features/vocabulary/explorer.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],
+    ["src/features/vocabulary/reader.tsx", ["react","@tanstack/react-query"]],
+    ["src/features/vocabulary/learning.ts", ["@tanstack/react-query"]],
     ["src/features/study/index.ts", ["react","@tanstack/react-query"]],
     ["src/features/controls/primitives.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
-    ["worker/index.ts", ["./auth.ts", "./study.ts", "./intelligence.ts"]],
+    ["worker/index.ts", ["./auth.ts", "./study.ts", "./intelligence.ts", "./explorer.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],
     ["worker/study.ts", ["ts-fsrs"]],
+    ["worker/explorer.ts", ["./study.ts"]],
     ["worker/login.ts", ["@simplewebauthn/browser"]],
   ]);
   let overrides = 0;
