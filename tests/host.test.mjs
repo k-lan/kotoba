@@ -51,12 +51,15 @@ test("enrollment needs a valid invitation and locks after ownership is claimed",
   assert.equal((await authenticate(post({invite}), db)).status,403);
   setup().run(hash(invite),Date.now()+60000);
   assert.equal((await authenticate(post({invite:"wrong"}), db)).status,403);
+  assert.equal((await authenticate(post({check:invite}),db)).status,204);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM challenges").get().n,0);
   const reply = await authenticate(post({invite}),db);
   const options = await reply.json();
   assert.equal(options.rp.id,"fluffest.com");
   assert.equal(options.authenticatorSelection.userVerification,"required");
   assert.match(reply.headers.get("Set-Cookie"),/Secure; HttpOnly; SameSite=Strict/);
   db.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
+  assert.equal((await authenticate(post({check:invite}),db)).status,403);
   assert.equal((await authenticate(post({invite}),db)).status,403);
   db.sql.close();
 });
@@ -71,4 +74,11 @@ test("sign-out invalidates the server session", async () => {
   await logout(request,db);
   assert.equal(await session(request,db),false);
   db.sql.close();
+});
+
+test("the signed-out page has no product identity", () => {
+  const page = readFileSync("worker/login.html","utf8");
+  assert.match(page, /<title>Sign in<\/title>/);
+  for (const source of [page, readFileSync("worker/login.ts","utf8")])
+    assert.doesNotMatch(source, /kotoba|ことば|japanese listening/i);
 });

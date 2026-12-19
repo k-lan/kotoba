@@ -2,7 +2,7 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 
 const button = document.querySelector("button");
 const message = document.querySelector("p");
-const invite = location.hash.slice(1);
+const candidate = location.hash.slice(1);
 history.replaceState(null, "", "/");
 
 async function send(body: unknown) {
@@ -14,9 +14,14 @@ async function send(body: unknown) {
 }
 
 if (button && message) {
+  let invite = "";
+  if (/^[a-f0-9]{64}$/.test(candidate)) {
+    const valid = await send({ check: candidate }).then(() => true, () => false);
+    if (valid) invite = candidate;
+  }
   button.disabled = false;
   button.textContent = invite ? "Create passkey" : "Sign in with passkey";
-  message.textContent = invite ? "Save your passkey on a device you trust." : "Japanese listening practice";
+  message.textContent = invite ? "Save your passkey on a device you trust." : "";
   button.onclick = async () => {
     button.disabled = true;
     try {

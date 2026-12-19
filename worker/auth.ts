@@ -44,19 +44,21 @@ export async function logout(request: Request, db: D1Database) {
 }
 
 export async function authenticate(request: Request, db: D1Database) {
-  const body = await request.json<{ invite?: string; response?: RegistrationResponseJSON | AuthenticationResponseJSON }>();
+  const body = await request.json<{ check?: string; invite?: string; response?: RegistrationResponseJSON | AuthenticationResponseJSON }>();
   const owner = await db.prepare("SELECT * FROM owner WHERE id=1").first<Owner>();
   const now = Date.now();
   const denied = () => new Response(null, { status: 403 });
   if (!body.response) {
-    const invite = body.invite ? await hash(body.invite) : null;
+    const candidate = body.check ?? body.invite;
+    const invite = candidate ? await hash(candidate) : null;
     if (invite) {
       if (owner || !await db.prepare("SELECT 1 FROM invitation WHERE digest=? AND expires>?").bind(invite, now).first())
         return denied();
     } else if (!owner) return denied();
+    if (body.check !== undefined) return invite ? new Response(null, { status: 204 }) : denied();
     const options = invite
       ? await generateRegistrationOptions({
-          rpID, rpName: "Kotoba", userName: "Kotoba owner",
+          rpID, rpName: rpID, userName: "Owner",
           authenticatorSelection: { residentKey: "required", userVerification: "required" },
         })
       : await generateAuthenticationOptions({ rpID, userVerification: "required" });
