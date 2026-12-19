@@ -122,7 +122,9 @@ export function useStudy(reviewing: boolean) {
       const { ja, target, definition } = card.note;
       await post("edit", JSON.stringify({ id: card.id, before: { ja, target, definition }, after }));
     },
-    onSuccess:()=>{void client.invalidateQueries({queryKey:["learning"]});},
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["learning"] });
+    },
     onError: (_, vars) => {
       client.setQueryData(queue.queryKey, vars.card);
     },
@@ -204,7 +206,7 @@ export function useStudy(reviewing: boolean) {
     report("");
     void client.invalidateQueries({ queryKey: queue.queryKey });
     void client.invalidateQueries({ queryKey: statsQuery.queryKey });
-      void client.invalidateQueries({ queryKey: ["learning"] });
+    void client.invalidateQueries({ queryKey: ["learning"] });
   }
   return {
     card,

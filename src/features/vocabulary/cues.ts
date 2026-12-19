@@ -8,7 +8,7 @@ export type Line = {
   source: string;
   sentence: string;
   startMs: number;
-  endMs:number;
+  endMs: number;
   tokens: Token[];
   patterns: string[];
   speaker: string;
@@ -77,7 +77,27 @@ const constructions = [
   "しかない",
   "とは限らない",
 ];
-export function analyzer(words: Word[], forms: string[][] = []) {
+const label = /^[ \t]*（([^（）\n]{1,32})）/gmu;
+const reading = /(?<=[一-龯々])\([ぁ-ゖァ-ヺー]+\)/gu;
+
+function speakerNames(cues: Cue[]) {
+  const names = new Set<string>();
+  for (const cue of cues) {
+    for (const match of cue.text.matchAll(label)) {
+      const name = match[1] ?? "";
+      for (const part of [name.replace(reading, ""), name.split("(")[0] ?? ""]) {
+        if (/^[一-龯々]{2,8}$/.test(part)) names.add(part);
+      }
+    }
+  }
+  for (const full of [...names])
+    for (const short of names) {
+      if (full.length >= short.length + 2 && full.endsWith(short)) names.add(full.slice(0, -short.length));
+    }
+  return [...names].sort((a, b) => b.length - a.length);
+}
+
+export function analyzer(words: Word[], forms: string[][] = [], names: string[] = []) {
   const entries = new Map<string, string[] | null>();
   const put = (key: string, item: string[]) => {
     const old = entries.get(key);
@@ -89,24 +109,40 @@ export function analyzer(words: Word[], forms: string[][] = []) {
     if (surface && lemma && reading && !entries.has(surface))
       put(surface, [surface, reading, "", "", "", lemma]);
   const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+  const parts = names.length ? new RegExp("(" + names.join("|") + ")", "u") : undefined;
+  const proper = new Set(names);
   return (cue: Cue, source: string, index: number) => {
     const original = cue.text;
     const text = original
       .replace(/<[^>]*>|\{\\[^}]*\}/g, "")
-      .replace(/(?<=[一-龯々])\([ぁ-ゖァ-ヺー]+\)/gu, "")
+      .replace(reading, "")
       .trim();
-    const speaker = text.match(/^（([^（）\n]{1,32})）/)?.[1] ?? "";
-    const sentence =
-      (speaker ? text.slice(speaker.length + 2) : text).replace(/\s+/g, "").trim() || text || original;
-    const pieces = Array.from(segmenter.segment(sentence));
+    const speakers = Array.from(text.matchAll(label), (m) => m[1] ?? "");
+    const speaker = speakers.join("・");
+    const dialogue = text.replace(label, "").replace(/\s+/g, "");
+    const sentence = dialogue || text || original;
+    const pieces = (parts ? dialogue.split(parts) : [dialogue]).flatMap((segment) =>
+      proper.has(segment)
+        ? [{ segment, isWordLike: false, proper: true }]
+        : Array.from(segmenter.segment(segment), (item) => ({
+            segment: item.segment,
+            isWordLike: item.isWordLike ?? false,
+            proper: false,
+          })),
+    );
     const tokens: Token[] = [];
     for (let i = 0; i < pieces.length; i++) {
       const part = pieces[i];
       if (!part) continue;
+      if (part.proper) {
+        tokens.push(part.segment);
+        continue;
+      }
       let best: Token = part.segment;
       let end = i,
         span = "";
       for (let j = i; j < Math.min(pieces.length, i + 9); j++) {
+        if (pieces[j]?.proper) break;
         span += pieces[j]?.segment ?? "";
         const item = entries.get(span);
         if (item) {
@@ -128,6 +164,7 @@ export function analyzer(words: Word[], forms: string[][] = []) {
       startMs: Math.round(cue.start * 1000),
       endMs: Math.round(cue.end * 1000),
       speaker,
+      speakers,
       sentence,
       tokens,
       patterns: constructions.filter((p) => sentence.includes(p)),
@@ -140,7 +177,7 @@ export async function timeline(cues: Cue[], words: Word[], forms: string[][]) {
   const bytes = new TextEncoder().encode(JSON.stringify(cues));
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   const source = "ja-1-" + Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
-  const analyze = analyzer(words, forms);
+  const analyze = analyzer(words, forms, speakerNames(cues));
   return cues.map((cue, i) => analyze(cue, source, i));
 }
 
@@ -165,6 +202,7 @@ export function batches(rows: object[]) {
 
 export function recommendations(lines: Line[], words: Word[], progress: Progress) {
   const vocab = new Map(words.map((w) => [w.word + "\t" + w.reading, w]));
+  const spellings = new Set(words.map((w) => w.word));
   const frequency = new Map<string, number>();
   const annotated = lines.map((line) => {
     const candidates = new Map<string, number>();
@@ -172,11 +210,11 @@ export function recommendations(lines: Line[], words: Word[], progress: Progress
       if (typeof token === "string" || !token[0]) continue;
       const term = token[5] || token[0];
       const w = vocab.get(term + "\t" + (token[1] ?? ""));
-      if (w?.status === "IGNORED") continue;
+      if (w?.status === "IGNORED" || (!w && spellings.has(term))) continue;
       const category = w && progress.category(w.id);
       if (category === "苦手" || category === "要確認") candidates.set(term, 3);
       else if (
-        (!w || w.status === "UNKNOWN") &&
+        (w?.status === "UNKNOWN" || (!w && term.length >= 2)) &&
         (/[一-龯々]/.test(term) || /[ァ-ヺ]{2}/.test(term) || term.length >= 3)
       )
         candidates.set(term, 1);

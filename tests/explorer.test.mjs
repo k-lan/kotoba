@@ -116,3 +116,27 @@ test("forecasts use the active schedule and leave its revision untouched", async
   assert.equal(db.sql.prepare("select revision from schedules").get().revision, 4);
   db.sql.close();
 });
+
+test("speaker cues protect names in dialogue and suppress fragment recommendations", async () => {
+  const rows = await timeline(
+    [
+      { start: 0, end: 2, text: "（山田太郎(やまだたろう)）こんにちは" },
+      { start: 2, end: 3, text: "（太郎）うん\n（田中）太郎と山田さん" },
+    ],
+    [
+      { word: "山", reading: "やま", id: "a", status: "KNOWN" },
+      { word: "太郎", reading: "たろう", id: "b", status: "KNOWN" },
+    ],
+    [],
+  );
+  assert.equal(rows[1].speaker, "太郎・田中");
+  assert.equal(rows[1].sentence, "うん太郎と山田さん");
+  assert.ok(rows[1].tokens.includes("太郎"));
+  assert.ok(rows[1].tokens.includes("山田"));
+  const suggestions = recommendations(
+    [{ ...rows[0], tokens: [["閉"], "じ込める"] }],
+    [],
+    summarize({ reviews: [], probes: [], habits: [] }),
+  );
+  assert.equal(suggestions[0].score, 0);
+});
