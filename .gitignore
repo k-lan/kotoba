@@ -1,0 +1,10 @@
+.codex/
+node_modules/
+dist/
+private/
+.env*
+.dev.vars*
+*.apkg
+*.colpkg
+*.anki2
+.DS_Store
