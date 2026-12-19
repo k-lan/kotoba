@@ -20,6 +20,11 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
     return annotator(reply.words);
   }
 
+  async function lookup(text: string) {
+    const reply = await request({ kind: "lookup", text });
+    return "entry" in reply ? reply.entry : null;
+  }
+
   async function captions(id: string) {
     const reply = await request({ kind: "captions", id });
     if (!("cues" in reply)) throw new Error("字幕を取得できません。");
@@ -59,7 +64,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
     }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, enabled, connect, captions, save, undo, toggle }} />
+        <Overlay {...{ player, video, host, id, active, enabled, connect, lookup, captions, save, undo, toggle }} />
       </QueryClientProvider>);
     }
     render();

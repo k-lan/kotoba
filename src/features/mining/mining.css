@@ -174,3 +174,27 @@ main:has(#mining) { max-width: none; }
   font-weight: 600;
 }
 #undoCreation:hover { background: #a2e4c233; }
+
+[data-caption-text], [data-caption-text] * { user-select: text; -webkit-user-select: text; cursor: text; }
+[data-term]:hover, [data-picked] { color: #a2e4c2; background: #a2e4c21f; border-radius: 4px; }
+.mining-meaning {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  pointer-events: auto;
+  width: max-content;
+  max-width: min(300px, 90vw);
+  max-height: 45vh;
+  overflow: auto;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: #181818f7;
+  color: #fff;
+  border: 1px solid #ffffff20;
+  box-shadow: 0 8px 32px #0006;
+  font: 15px/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.mining-meaning ruby { font-size: 24px; }
+.mining-meaning rt { color: #a2e4c2; font-size: 13px; }
+.mining-meaning div { color: #ddd; margin-top: 4px; }

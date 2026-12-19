@@ -1,10 +1,11 @@
-import { youtubeCaptions } from "../features/mining/index.ts";
+import { youtubeCaptions, lookupWord } from "../features/mining/index.ts";
 import { createCard, undoCreation } from "../features/study/index.ts";
 import { attachments, respond, type Request, type Reply } from "./bridge.ts";
 
 declare const KOTOBA: string;
 
 async function handle(request: Request): Promise<Reply> {
+  if (request.kind === "lookup") return { entry: await lookupWord(request.text) };
   if (request.kind === "captions") return { cues: await youtubeCaptions(request.id) };
   if (request.kind === "words") {
     const response = await fetch("/api/words", { method: "POST" });

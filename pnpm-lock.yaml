@@ -51,6 +51,12 @@ importers:
       '@electron/packager':
         specifier: 20.3.1
         version: 20.3.1(supports-color@10.2.2)
+      '@langle/ja':
+        specifier: 2026.1214.0
+        version: 2026.1214.0
+      '@langle/ja-en':
+        specifier: 2026.1209.1
+        version: 2026.1209.1
       '@resvg/resvg-js':
         specifier: 2.6.2
         version: 2.6.2
@@ -844,6 +850,12 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
+
+  '@langle/ja-en@2026.1209.1':
+    resolution: {integrity: sha512-3cdmf2YD849SFcp6CIVf7BcGc4dR7RE9/RnO3Jgdn0JdEzyACUDSeTswA9ZvfvL8Nf/uUTNsh9aOgmnERxutUA==}
+
+  '@langle/ja@2026.1214.0':
+    resolution: {integrity: sha512-Fz0VNV+2fStveVrUq6ROmIhUOur4FqnIW/G4FLyg1p6ckqoscjcsjMvnKhoL39T4PY19ZOPSbcX5safb5W10xw==}
 
   '@levischuck/tiny-cbor@0.2.13':
     resolution: {integrity: sha512-cGi6gJbe8/gC11KLNeBSUlq6jyuPTO4xQWka+8xn3m3JROdW062nu/x156z/7N4TnhMMBKSNOOpNw7++prLr5Q==}
@@ -3915,6 +3927,10 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@langle/ja-en@2026.1209.1': {}
+
+  '@langle/ja@2026.1214.0': {}
 
   '@levischuck/tiny-cbor@0.2.13': {}
 

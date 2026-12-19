@@ -4,3 +4,5 @@ export { locate, recentClip, youtubeOrigin, type Annotate, type Clip, type Cue, 
 export { readSubtitles } from "./subtitles.ts";
 export { youtubeLink } from "./youtube.ts";
 export { youtubeCaptions } from "./local.ts";
+export { lookupWord, type Entry, type Lookup } from "./dictionary.ts";
+export { useMeaning, splitWords } from "./lookup.tsx";

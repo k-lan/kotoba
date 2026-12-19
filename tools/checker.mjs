@@ -19,6 +19,7 @@ export function createChecker() {
     ["src/features/mining/mining.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/mining/editor.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/mining/player.tsx", ["react", "@tanstack/react-query"]],
+    ["src/features/mining/lookup.tsx", ["react", "@tanstack/react-query"]],
     ["worker/create.ts", ["ts-fsrs"]],
     ["worker/index.ts", ["./auth.ts", "./study.ts", "./create.ts", "./intelligence.ts", "./explorer.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],

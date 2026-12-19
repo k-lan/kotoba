@@ -10,7 +10,7 @@ declare const FILES: Record<string,string>;
 function asset(path: string) {
   const content = FILES[path];
   if (typeof content !== "string") return new Response(null,{status:404});
-  const type = path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
+  const type = path.endsWith(".json") ? "application/json" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
   return new Response(content,{headers:{"Content-Type":type+"; charset=utf-8"}});
 }
 

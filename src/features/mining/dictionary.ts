@@ -1,0 +1,49 @@
+export type Entry = { spelling: string; reading: string; meaning: string };
+export type Lookup = (text: string) => Promise<Entry | null>;
+type Page = { words: Record<string, [string, string]> };
+
+export function candidates(text: string) {
+  const forms = new Set([text]);
+  if (text.length > 1) {
+    const stem = text.replace(/(ませんでした|ました|ます|ません|たい|たくない|なかった|ない|た|て|れば|よう)$/, "");
+    if (stem) forms.add(stem + "る");
+    for (const [ending, replacements] of [
+      ["っ", "うつる"], ["ん", "むぶぬ"], ["い", "くぐ"], ["し", "す"], ["き", "く"], ["み", "む"],
+      ["り", "る"], ["ち", "つ"], ["か", "く"], ["ま", "む"], ["ら", "る"], ["わ", "う"],
+    ] satisfies [string, string][]) {
+      const base = text.replace(/[だで]$/, "") || stem;
+      for (const word of [stem, base]) {
+        if (word.endsWith(ending)) for (const tail of replacements) forms.add(word.slice(0,-1) + tail);
+      }
+    }
+    if (text.endsWith("かった") || text.endsWith("く")) forms.add(text.replace(/かった$|く$/, "い"));
+  }
+  return [...forms].filter(word => word[0] === text[0]);
+}
+
+export async function findEntry(text: string, load: (n: number) => Promise<Page>) {
+  if (!text || text.length > 100) return null;
+  const { words } = await load(text.charCodeAt(0) % 128);
+  for (const spelling of candidates(text)) {
+    if (!Object.hasOwn(words, spelling)) continue;
+    const pair = words[spelling];
+    if (pair) return { spelling, reading: pair[0], meaning: pair[1] };
+  }
+  return null;
+}
+
+const pages = new Map<number, Promise<Page>>();
+export const lookupWord: Lookup = text => findEntry(text, n => {
+  const cached = pages.get(n);
+  if (cached) return cached;
+  const page = fetch("/assets/dict/" + n + ".json").then(async response => {
+    if (!response.ok) throw new Error("辞書を読み込めませんでした");
+    const data: Page = await response.json();
+    return data;
+  }).catch(error => {
+    pages.delete(n);
+    throw error;
+  });
+  pages.set(n, page);
+  return page;
+});

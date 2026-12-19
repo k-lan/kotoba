@@ -92,3 +92,13 @@ test("navigation keeps both neighbors during gaps and restores overlapping dialo
   assert.equal(recentClip(3, 18).end, 3);
   assert.equal(recentClip(0, 2).end, 2);
 });
+
+test("mining lookups resolve stems locally and return no guesses for missing terms", async () => {
+  const { findEntry } = await import("../src/features/mining/dictionary.ts");
+  const load = async () => ({words: {"食べる":["たべる","to eat"],"読む":["よむ","to read"],"料理":["りょうり","cooking"]}});
+  assert.deepEqual(await findEntry("料理", load), {spelling:"料理", reading:"りょうり", meaning:"cooking"});
+  assert.equal((await findEntry("食べ", load)).spelling, "食べる");
+  assert.equal((await findEntry("読ん", load)).reading, "よむ");
+  assert.equal(await findEntry("ふがふが", load), null);
+  assert.equal(await findEntry("constructor", load), null);
+});
