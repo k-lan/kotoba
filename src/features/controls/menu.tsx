@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Panel } from "./primitives.tsx";
 import {
   ArrowClockwiseIcon,
+  BookOpenIcon,
   ChartBarIcon,
   DotsThreeIcon,
   DeviceMobileIcon,
@@ -124,6 +125,10 @@ function Pitch({ reading, accent }: { reading: string; accent: string }) {
   );
 }
 
+const useShirabe =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
 export function Lookup({
   detail,
   actions,
@@ -139,6 +144,10 @@ export function Lookup({
 }) {
   const [word, reading = "", accent = "", , clip = "", base] = detail;
   const [message, report] = useState("");
+  const term = (base?.trim() || word?.trim() || reading).trim();
+  const query = encodeURIComponent(term);
+  const web = "https://jisho.org/search/" + query;
+  const dictionary = useShirabe ? "Shirabe Jisho" : "Jisho.org";
   return (
     <WordPopover anchor={anchor} container={container} close={dismiss}>
       <div
@@ -153,7 +162,13 @@ export function Lookup({
         lang="ja"
       >
         <div className="font-serif text-2xl">
-          {word}
+          {useShirabe && term ? (
+            <a href={web} target="_blank" rel="noopener noreferrer" aria-label={word + "をJisho.orgで調べる"}>
+              {word}
+            </a>
+          ) : (
+            word
+          )}
           {base && <span className="ml-3 text-lg text-neutral-400">{base}</span>}
         </div>
         {reading && (accent || reading !== word) && <Pitch reading={reading} accent={accent} />}
@@ -163,15 +178,29 @@ export function Lookup({
           </span>
         )}
       </div>
-      {clip && (
-        <button
-          aria-label="発音を再生"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10"
-          onClick={() => actions.pronounce(clip, report)}
-        >
-          <SpeakerHighIcon size={21} />
-        </button>
-      )}
+      <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+        {clip && (
+          <button
+            aria-label="発音を再生"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10"
+            onClick={() => actions.pronounce(clip, report)}
+          >
+            <SpeakerHighIcon size={21} />
+          </button>
+        )}
+        {term && (
+          <a
+            href={useShirabe ? "shirabelookup://search?w=" + query : web}
+            target={useShirabe ? undefined : "_blank"}
+            rel="noopener noreferrer"
+            title={dictionary + "で調べる"}
+            aria-label={term + "を" + dictionary + "で調べる"}
+            className="grid size-11 place-items-center rounded-full bg-white/10 hover:bg-white/15 active:scale-95"
+          >
+            <BookOpenIcon size={21} />
+          </a>
+        )}
+      </div>
     </WordPopover>
   );
 }
