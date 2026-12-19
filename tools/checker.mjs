@@ -1,0 +1,67 @@
+import { dirname, relative, resolve } from "node:path";
+import ts from "typescript";
+
+export function createChecker() {
+  let overrides = 0;
+  return function check(file, text) {
+    const fail = (reason) => {
+      throw new Error(file + " — " + reason);
+    };
+    if (/\.html$|\.css$/.test(file)) {
+      if (file.endsWith(".html") ? text.includes("<!--") : text.includes("/*"))
+        fail("No comments");
+      return;
+    }
+    if (file.startsWith("src/") && !file.endsWith(".ts")) fail("TypeScript only");
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const seen = new Set();
+    function inspect(node) {
+      for (const scan of [
+        ts.forEachLeadingCommentRange,
+        ts.forEachTrailingCommentRange,
+      ]) {
+        scan(text, node.pos, (start, end) => {
+          if (seen.has(start)) return;
+          seen.add(start);
+          if (
+            !/^src\/features\/[^/]+\/external\//.test(file) ||
+            !/^\/\/ @ts-expect-error external API .+/.test(
+              text.slice(start, end),
+            ) ||
+            ++overrides > 1
+          )
+            fail("No comments");
+        });
+      }
+      if (file.startsWith("src/")) {
+        if (node.kind === ts.SyntaxKind.AnyKeyword) fail("No explicit any");
+        if (ts.isNonNullExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node))
+          fail("No unchecked assertions");
+        if (ts.isImportEqualsDeclaration(node) || (ts.isIdentifier(node) && node.text === "require"))
+          fail("ES modules only");
+        const spec = ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
+          ? node.argument.literal
+          : node.moduleSpecifier ??
+          (node.expression?.kind === ts.SyntaxKind.ImportKeyword
+            ? node.arguments[0]
+            : undefined);
+        if (spec) {
+          if (!ts.isStringLiteral(spec)) fail("Literal imports only");
+          const path = spec.text;
+          if (path.startsWith(".")) {
+            const target = relative(resolve("src"), resolve(dirname(file), path)).replaceAll("\\", "/");
+            const owner = file.split("/")[2];
+            if (
+              file.startsWith("src/features/")
+                ? !target.startsWith("features/" + owner + "/")
+                : file !== "src/main.ts" || !/^features\/[^/]+\/index\.ts$/.test(target)
+            )
+              fail("Feature boundary " + path);
+          } else if (path !== "papaparse" || file !== "src/features/anki/parser.ts") fail("Unapproved dependency " + path);
+        }
+      }
+      for (const child of node.getChildren(source)) inspect(child);
+    }
+    inspect(source);
+  };
+}

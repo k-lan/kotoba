@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kotoba · Listening</title>
+  <link rel="stylesheet" href="/src/style.css" />
+  <main>
+    <header>
+      <strong>ことば <span>Kotoba</span></strong
+      ><small>Listening practice</small>
+    </header>
+    <section>
+      <div class="row"><span id="deck"></span><span id="count"></span></div>
+      <progress value="1" max="3"></progress>
+      <article>
+        <button id="play" aria-label="Play sentence">
+          <svg viewBox="0 0 80 48" aria-hidden="true">
+            <path
+              d="M4 21v6m9-13v20m9-26v32m9-23v14m9-28v42m9-33v24m9-19v14m9-22v30m9-19v8"
+            />
+          </svg>
+        </button>
+        <small id="source"></small>
+        <div aria-live="polite">
+          <h1 id="ja" lang="ja"></h1>
+          <p id="en"></p>
+        </div>
+      </article>
+      <div class="row">
+        <button id="back" aria-label="Previous card">←</button
+        ><button id="flip">Reveal answer</button
+        ><button id="next" aria-label="Next card">→</button>
+      </div>
+      <p role="status" id="status"></p>
+    </section>
+    <details>
+      <summary>Preview my Anki cards</summary>
+      <p>
+        Choose a Notes in Plain Text export. Files stay in this tab. Refresh to
+        reset.
+      </p>
+      <label
+        >Notes (.txt or .tsv)<input id="notes" type="file" accept=".txt,.tsv"
+      /></label>
+      <label
+        >Optional audio files<input
+          id="media"
+          type="file"
+          multiple
+          accept="audio/*"
+      /></label>
+      <form hidden>
+        <label>Japanese<select id="sentence"></select></label
+        ><label>Meaning<select id="meaning"></select></label>
+        <button>Load preview</button>
+      </form>
+      <p role="alert" id="error"></p>
+    </details>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</html>
