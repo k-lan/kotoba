@@ -1,3 +1,4 @@
+import { renderDefinition } from "./definition.ts";
 import { play, samples, type Card } from "./audio.ts";
 
 export function mountReview(
@@ -9,6 +10,13 @@ export function mountReview(
   let stop = () => {};
   let media: ReadonlyMap<string, File> = new Map();
   const status = get("#status", HTMLElement);
+  const scene = get("#scene", HTMLImageElement);
+  const article = get("article", HTMLElement);
+  const answer = get("#answer", HTMLElement);
+  const flip = get("#flip", HTMLButtonElement);
+  const playButton = get("#play", HTMLButtonElement);
+  let imageUrl = "";
+
   function current() {
     const card = cards[position];
     if (!card) throw new Error("Invalid review position");
@@ -20,17 +28,15 @@ export function mountReview(
     const card = current();
     get("#deck", HTMLElement).textContent = cards === samples ? "Sample deck" : "Anki preview";
     get("#count", HTMLElement).textContent = position + 1 + " / " + cards.length;
-    const meter = get("progress", HTMLProgressElement);
-    meter.max = cards.length;
-    meter.value = position + 1;
-    get("#source", HTMLElement).textContent = media.has(card.audio)
-      ? "Play recording"
-      : "Play with local voice";
-    get("#ja", HTMLElement).textContent = shown ? card.ja : "What did you hear?";
-    get("#en", HTMLElement).textContent = shown
-      ? card.en
-      : "Listen, then repeat the sentence aloud.";
-    get("#flip", HTMLButtonElement).textContent = shown ? "Hide answer" : "Reveal answer";
+    article.classList.toggle("revealed", shown);
+    answer.hidden = !shown;
+    get("#ja", HTMLElement).textContent = shown ? card.ja : "";
+    get("#target", HTMLElement).textContent = shown ? card.target : "";
+    get("section", HTMLElement).hidden = !card.target && !card.definition;
+    renderDefinition(get("#definition", HTMLElement), shown ? card.definition : "");
+    flip.textContent = shown ? "Hide answer" : "Show answer";
+    flip.setAttribute("aria-expanded", String(shown));
+    playButton.title = media.has(card.audio) ? "Play recording" : "Play with local voice";
     get("#back", HTMLButtonElement).disabled = position === 0;
     get("#next", HTMLButtonElement).disabled = position === cards.length - 1;
   }
@@ -39,22 +45,32 @@ export function mountReview(
     stop();
     status.textContent = "";
     position = index;
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    const file = media.get(current().image);
+    scene.hidden = true;
+    scene.removeAttribute("src");
+    imageUrl = "";
+    if (file && file.type.startsWith("image/")) {
+      imageUrl = URL.createObjectURL(file);
+      scene.src = imageUrl;
+      scene.hidden = false;
+    }
     shown = false;
     render();
   }
 
-  get("#play", HTMLButtonElement).onclick = () => {
+  scene.onerror = () => { scene.hidden = true; };
+  playButton.onclick = () => {
     stop();
     status.textContent = "";
     stop = play(current(), media, (message) => (status.textContent = message));
   };
-  get("#flip", HTMLButtonElement).onclick = () => {
+  flip.onclick = () => {
     shown = !shown;
     render();
   };
   get("#back", HTMLButtonElement).onclick = () => move(position - 1);
   get("#next", HTMLButtonElement).onclick = () => move(position + 1);
-
 
   render();
   return {

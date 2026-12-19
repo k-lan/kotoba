@@ -6,56 +6,47 @@
   <link rel="stylesheet" href="/src/style.css" />
   <main>
     <header>
-      <strong>ことば <span>Kotoba</span></strong
-      ><small>Listening practice</small>
+      <strong lang="ja">ことば</strong>
+      <span><span id="deck"></span> · <span id="count"></span></span>
+      <button id="import">Import</button>
     </header>
-    <section>
-      <div class="row"><span id="deck"></span><span id="count"></span></div>
-      <progress value="1" max="3"></progress>
-      <article>
-        <button id="play" aria-label="Play sentence">
-          <svg viewBox="0 0 80 48" aria-hidden="true">
-            <path
-              d="M4 21v6m9-13v20m9-26v32m9-23v14m9-28v42m9-33v24m9-19v14m9-22v30m9-19v8"
-            />
-          </svg>
-        </button>
-        <small id="source"></small>
-        <div aria-live="polite">
-          <h1 id="ja" lang="ja"></h1>
-          <p id="en"></p>
-        </div>
-      </article>
-      <div class="row">
-        <button id="back" aria-label="Previous card">←</button
-        ><button id="flip">Reveal answer</button
-        ><button id="next" aria-label="Next card">→</button>
+    <article>
+      <img id="scene" alt="" hidden />
+      <button id="play" aria-label="Play sentence">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3L21 12L6 21Z" fill="currentColor"/>
+        </svg>
+      </button>
+      <div id="answer" lang="ja" hidden>
+        <h1 id="ja"></h1>
+        <section>
+          <h2 id="target"></h2>
+          <div id="definition"></div>
+        </section>
       </div>
       <p role="status" id="status"></p>
-    </section>
-    <details>
-      <summary>Preview my Anki cards</summary>
-      <p>
-        Choose a Notes in Plain Text export. Files stay in this tab. Refresh to
-        reset.
-      </p>
-      <label
-        >Notes (.txt or .tsv)<input id="notes" type="file" accept=".txt,.tsv"
-      /></label>
-      <label
-        >Optional audio files<input
-          id="media"
-          type="file"
-          multiple
-          accept="audio/*"
-      /></label>
-      <form hidden>
-        <label>Japanese<select id="sentence"></select></label
-        ><label>Meaning<select id="meaning"></select></label>
-        <button>Load preview</button>
-      </form>
-      <p role="alert" id="error"></p>
-    </details>
+    </article>
+    <footer>
+      <button id="back" aria-label="Previous card">←</button>
+      <button id="flip" aria-controls="answer">Show answer</button>
+      <button id="next" aria-label="Next card">→</button>
+    </footer>
   </main>
+  <dialog aria-labelledby="title">
+    <button id="close" aria-label="Close">×</button>
+    <h2 id="title">Preview Anki notes</h2>
+    <p>Choose a tab-separated text export. Files stay in this tab until you refresh.</p>
+    <label>Notes<input id="notes" type="file" accept=".txt,.tsv" /></label>
+    <label>Images and audio<input id="media" type="file" multiple accept="audio/*,image/*" /></label>
+    <form hidden>
+      <label>Sentence<select id="sentence"></select></label>
+      <label>Target Word<select id="word"></select></label>
+      <label>Definitions<select id="definitions"></select></label>
+      <label>Screenshot<select id="image"></select></label>
+      <label>Sentence Audio<select id="audio"></select></label>
+      <button>Load preview</button>
+    </form>
+    <p role="alert" id="error"></p>
+  </dialog>
   <script type="module" src="/src/main.ts"></script>
 </html>

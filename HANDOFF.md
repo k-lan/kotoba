@@ -10,7 +10,7 @@ The Dune-inspired convention here is independent vertical features. The page sup
 
 ## Next steps
 
-1. Compare the preview with sanitized Anki front and back references, templates, styling and synthetic notes. Verify field order, reading visibility, playback, sentence versus word audio and layout before changing defaults. Never execute imported scripts.
+1. Keep sentences comprehensible without translation. Word glosses are optional. Verify pitch indicators, reading visibility and autoplay against templates before implementing them. Never execute imported scripts.
 2. Add Migaku vocabulary mapping separately. Preserve source identifiers and scheduling history. Keep listening and situation-to-Japanese production progress separate.
 3. Evaluate local IndexedDB storage, an append-only review log, FSRS scheduling and an installable PWA. Design stable IDs before sync.
 

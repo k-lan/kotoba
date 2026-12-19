@@ -10,9 +10,11 @@ pnpm check
 pnpm dev
 ```
 
-Open the local URL. Try the three samples or expand **Preview my Anki cards**. Export a small selection as Anki Notes in Plain Text, tab separated, one note type. Pick the file and choose the Japanese and meaning columns using the first note as a guide. Select the matching sound files separately. The first sound tag on each row wins. Without a match the player tries a local Japanese system voice.
+Try the sample cards or choose **Import**. Export Anki Notes in Plain Text with tabs, one note type and HTML/media references enabled. Select the matching local images and recordings together. Check the field mapping before loading. Only Sentence is required. Named columns for Target Word, Definitions, Screenshot and Sentence Audio are recognized automatically.
 
-This is a read-only preview. Markup is stripped, empty pairs are skipped, and refreshing clears the import. No package import, scheduling, persistent storage, remote API or sync yet. Large or mixed exports may require preprocessing. The sample styling is temporary.
+The front shows a scene when available and a replay button. Reveal the Japanese sentence and optional dictionary entry on the back. Sentence translations are ignored. Replay uses the selected recording or a local Japanese system voice when available. Common bracket annotations are stripped from spoken text. Full pitch rendering is pending.
+
+This preview keeps imported notes in memory until refresh. It does not import packages, update schedules or sync.
 
 ## Development
 

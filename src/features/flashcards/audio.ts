@@ -1,20 +1,31 @@
-export type Card = { ja: string; en: string; audio: string };
+export type Card = {
+  ja: string;
+  target: string;
+  definition: string;
+  image: string;
+  audio: string;
+};
+
+const empty = { audio: "", image: "" };
 
 export const samples: readonly [Card, ...Card[]] = [
   {
+    ...empty,
     ja: "細かいことはいいから、ざっくり説明してくれる？",
-    en: "Can you give me the gist and skip the details?",
-    audio: "",
+    target: "ざっくり",
+    definition: "細かい点を省いて、大まかに。",
   },
   {
+    ...empty,
     ja: "てっきりもう帰ったと思ってた。",
-    en: "I thought you’d already gone home.",
-    audio: "",
+    target: "てっきり",
+    definition: "疑わずにそうだと思い込む様子。",
   },
   {
+    ...empty,
     ja: "今それ言おうと思ってた！",
-    en: "I was just about to say that!",
-    audio: "",
+    target: "〜ようと思ってた",
+    definition: "",
   },
 ];
 
