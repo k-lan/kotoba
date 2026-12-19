@@ -4,6 +4,7 @@ import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from 
 interface Note {
   ja: string;
   detail?: string | null;
+  analysis?: string | null;
   target: string;
   definition: string;
   audio: string;
@@ -190,7 +191,7 @@ export function useStudy(reviewing: boolean) {
   async function edit(after: Fields) {
     if (!card?.note) throw new Error("カードが見つかりません。");
     void client.cancelQueries({ queryKey: queue.queryKey });
-    client.setQueryData(queue.queryKey, { ...card, note: { ...card.note, ...after } });
+    client.setQueryData(queue.queryKey, { ...card, note: { ...card.note, ...after, analysis: null } });
     await editing.mutateAsync({ card, after });
   }
   async function logout() {

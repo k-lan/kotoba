@@ -12,3 +12,4 @@ upload/
 dist-worker/
 imports/
 .cloudflare/
+__pycache__/

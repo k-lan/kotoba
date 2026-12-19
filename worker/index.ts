@@ -1,4 +1,4 @@
-import { progress, profile, sources, practice, forms } from "./explorer.ts";
+import { progress, profile } from "./explorer.ts";
 import { ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
@@ -34,10 +34,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
     if (path === "/api/events") return ingest(DB,request);
     if (path === "/api/word") return insight(DB,request);
     if (path === "/api/progress") return progress(DB);
-    if (path === "/api/forms") return forms(DB);
-    if (path === "/api/practice") return practice(DB,request);
     if (path === "/api/profile") return profile(DB,request);
-    if (path === "/api/sources") return sources(DB,request);
     if (path === "/api/home") return home(DB);
     if (path === "/api/stats") return stats(DB);
     if (path === "/api/today") return today(DB);

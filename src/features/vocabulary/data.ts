@@ -33,7 +33,7 @@ async function vocabulary() {
     fields: [normalize(word.word), normalize(word.reading)],
     status: label(word.status),
   }));
-  return { words, index };
+  return { index };
 }
 
 export const wordsQuery = queryOptions({

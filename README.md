@@ -68,10 +68,12 @@ Other records require id, session, kind and at (Unix milliseconds). Emit exposur
 
 ### Word explorer
 
-In 単語 → 一覧, tap a word for the reading or its chevron for examples, playback and review history. The list shows successes out of the latest five ratings. 苦手 flags at least two Again or two Hard ratings. 要確認 highlights three or more recent ratings without Again alongside repeated help or poor transfer to other clips. 安定 requires five consecutive Good or Easy ratings without that flag. These are screening rules. FSRS estimates apply to individual scheduled cards. They cannot establish conversational fluency.
-
-聞き取り offers up to twelve ungraded listening checks. It favors words that have gone longest without a check, then recent difficulty. It skips original target sentences and audio keys, favors unused examples, and records separate self-assessments. 傾向 compares recent outcomes with hints and replays. A slow review or a lookup alone never changes a due date.
-
-字幕 saves a UTF-8 SRT in the private database in batches. Reopening the same file retries missing cues using stable IDs. Raw cue blocks, speakers, timestamps, candidate patterns and token arrays are retained. The reader matches the personal vocabulary and observed inflections. Suggestions prioritize one likely unfamiliar or weak term, repeated in the source. Segmentation, speaker labels and grammar patterns are approximate. A transcript row at least 80% visible for 1.8 seconds counts once per open transcript. With 動画を開く, select a browser-playable file locally and tap timestamps to seek. Only visible, unmuted playback covering at least 70% of a cue counts as a listening exposure. Neither signal proves comprehension. Video bytes stay local.
+In 単語, tap a word for the reading or its chevron for examples, playback and review history. The list shows successes out of the latest five ratings. 苦手 flags at least two Again or two Hard ratings. 要確認 highlights three or more recent ratings without Again alongside repeated help. 安定 requires five consecutive Good or Easy ratings without that flag. These are screening rules. FSRS estimates apply to individual scheduled cards. They cannot establish conversational fluency.
 
 Migration 0008 normalizes derived readings where the vocabulary confirms the kana variant and adds single targets with explicit readings. Multi-target annotations use positions below -1. They link examples without assigning a combined grade to each word. The attempts table projects review timing and assistance data and follows undo. Keep migrations in sequence before deployment.
+
+### Sentence analysis
+
+Install `python -m pip install -r tools/linguistics.txt` in a local virtual environment. Run `python tools/analyze.py < private/sentences.jsonl > private/analysis.jsonl` with one JSON object containing `id` (context ID) and `sentence` per line. Review the readings and grammar candidates before loading the resulting objects as `language_analysis.analysis` keyed by `context_id` in migration 0009. Run `tools/index-analysis.sql` after loading reviewed targets. It saves the previous occurrence links and updates the derived index. The original sentences and scheduling data stay intact.
+
+Word lookups use the analysis for the matching context version. New subtitle imports and edited versions need a separate analysis pass. The Worker does not run Sudachi.
