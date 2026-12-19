@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -59,4 +61,39 @@ export function screenshot(file, track, time, signal) {
   return extract(file, track, time, [
     "-frames:v", "1", "-vf", "scale=min(960\\,iw):-2", "-q:v", "3", "-c:v", "mjpeg", "-f", "image2pipe",
   ], signal);
+}
+
+export async function trackResponse({ info, file, dir }, action, query, signal) {
+  const selected = track => String(track.index) === query.get("track");
+  const invalid = message => new Response(message, { status: 400 });
+  let error = "切り出せませんでした。時間を調整してください。";
+  try {
+    if (action === "subtitles") {
+      const track = info.subtitles.find(selected);
+      if (!track) return invalid("テキスト字幕を選択してください。");
+      error = "字幕を読み込めません。字幕ファイルを追加してください。";
+      return new Response(await subtitles(file, track, signal), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+    const audio = info.audio.find(selected);
+    if (!audio) return invalid("音声トラックを選択してください。");
+    if (action === "play") {
+      error = "再生の準備に失敗しました。互換モードをお試しください。";
+      const video = join(dir, randomUUID() + ".mp4");
+      await playback(file, video, info.video, audio, query.has("compatible"), signal);
+      return { video };
+    }
+    const start = Number(query.get("start") ?? NaN);
+    const end = Number(query.get("end") ?? NaN);
+    const frame = Number(query.get("frame") ?? NaN);
+    if (!(start >= 0 && end > start && end <= info.duration && end - start <= 60 &&
+      frame >= start && frame < end)) return invalid("動画内の60秒以内の範囲と画像を選択してください。");
+    if (action === "audio") return new Response(await audioClip(file, audio, start, end, signal),
+      { headers: { "Content-Type": "audio/mpeg" } });
+    if (action === "image") return new Response(await screenshot(file, info.video, frame, signal),
+      { headers: { "Content-Type": "image/jpeg" } });
+    return new Response("Unknown action.", { status: 404 });
+  } catch (e) {
+    if (e.code === "ENOENT") error = "FFmpegとffprobeをインストールし、再起動してください。";
+    return new Response(error, { status: 422 });
+  }
 }

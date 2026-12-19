@@ -96,24 +96,26 @@ export function Mining({ annotate, save, back }: Props) {
           MKVを開く
           <small>動画と字幕をここにドロップ</small>
         </button>
-        <p>YouTubeでは、動画の上にある「Kotoba」を押すと、そのまま例文を保存できます。Chrome拡張機能が必要です。</p>
-        <details>
-          <summary>動画全体を一時保存して開く</summary>
-          <form id="youtube" onSubmit={e => {
-            e.preventDefault();
-            const video = youtubeLink(link);
-            if (video) void load(video);
-            else report("YouTubeの動画リンクを入力してください。");
-          }}>
-            <label htmlFor="youtubeLink">YouTube</label>
-            <div className="mine-bar">
-              <input id="youtubeLink" type="text" inputMode="url" autoComplete="off" value={link}
-                onChange={e => setLink(e.target.value)} placeholder="動画のリンクを貼り付け" />
-              <button type="submit" disabled={!link.trim()}>開く</button>
-            </div>
-          </form>
-        </details>
-        <p>動画はこのパソコンに一時保存します。字幕は後から追加できます（SRT・VTT・ASS）。</p>
+        {window.kotoba ? <p>字幕ファイル（SRT・VTT・ASS）は後から追加できます。YouTubeの動画は上の検索欄から開けます。</p> : <>
+          <p>YouTubeでは、動画の上にある「Kotoba」を押すと、そのまま例文を保存できます。Chrome拡張機能が必要です。</p>
+          <details>
+            <summary>動画全体を一時保存して開く</summary>
+            <form id="youtube" onSubmit={e => {
+              e.preventDefault();
+              const video = youtubeLink(link);
+              if (video) void load(video);
+              else report("YouTubeの動画リンクを入力してください。");
+            }}>
+              <label htmlFor="youtubeLink">YouTube</label>
+              <div className="mine-bar">
+                <input id="youtubeLink" type="text" inputMode="url" autoComplete="off" value={link}
+                  onChange={e => setLink(e.target.value)} placeholder="動画のリンクを貼り付け" />
+                <button type="submit" disabled={!link.trim()}>開く</button>
+              </div>
+            </form>
+          </details>
+          <p>動画はこのパソコンに一時保存します。字幕は後から追加できます（SRT・VTT・ASS）。</p>
+        </>}
         {location.hostname === "fluffest.com" && <p>動画を開く前に、パソコンで <code>pnpm mine</code> を起動してください。</p>}
         <button id="writeCard" onClick={() => edit("manual")}>動画なしでカードを作成</button>
       </div>}

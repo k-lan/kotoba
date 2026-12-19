@@ -1,6 +1,6 @@
 import { youtubeCaptions } from "../features/mining/index.ts";
 import { createCard } from "../features/study/index.ts";
-import { decode, respond, type Request, type Reply } from "./bridge.ts";
+import { attachments, respond, type Request, type Reply } from "./bridge.ts";
 
 declare const KOTOBA: string;
 
@@ -12,7 +12,7 @@ async function handle(request: Request): Promise<Reply> {
     const words: { word: string; reading: string; status: string }[] = await response.json();
     return { words: words.map(({ word, reading, status }) => ({ word, reading, status })) };
   }
-  const added = await createCard({ ...request.card, audio: decode(request.audio), image: decode(request.image) });
+  const added = await createCard(attachments(request));
   if (added) window.dispatchEvent(new Event("kotoba-card-created"));
   return { added };
 }

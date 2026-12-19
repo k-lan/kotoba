@@ -1,3 +1,4 @@
+import { cardForm } from "./card.ts";
 import { useRef, useState } from "react";
 import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -228,20 +229,10 @@ export function useStudy(reviewing: boolean) {
   };
 }
 
-export async function createCard(draft: Fields & {
-  audio?: File;
-  image?: File;
-  origin?: { source: string; startMs: number; endMs: number; frameMs: number };
-}) {
-  const body = new FormData();
-  body.set("ja", draft.ja);
-  body.set("target", draft.target);
-  body.set("definition", draft.definition);
-  if (draft.origin) {
-    for (const [key, value] of Object.entries(draft.origin)) body.set(key, String(value));
-  }
-  if (draft.audio) body.set("audio", draft.audio, "audio");
-  if (draft.image) body.set("image", draft.image, "image");
+export { cardForm };
+
+export async function createCard(draft: Parameters<typeof cardForm>[0]) {
+  const body = cardForm(draft);
   const response = await post("create", body);
   const result: { added: boolean } = await response.json();
   return result.added;

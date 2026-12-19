@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -63,9 +63,23 @@ export async function youtube(id, dir, signal, maxBytes) {
     "--output", "video.%(ext)s", "--no-simulate",
     "--print", "video:[%(.{title,language})j,%(subtitles.ja.0.ext&true|false)s]",
     "--", "https://www.youtube.com/watch?v=" + id,
-  ], { cwd: dir, signal, timeout: maxBytes ? 1800000 : 30000 });
+  ], {
+    cwd: dir, signal, timeout: maxBytes ? 1800000 : 30000,
+    env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env,
+  });
   if (!stdout.trim() || (maxBytes && (await stat(join(dir, "video.mkv"))).size > maxBytes))
     throw new Error("Missing or oversized video");
   const [{ title, language }, hasManualJa] = JSON.parse(stdout);
   return { title, language, track: await japaneseTrack(dir, hasManualJa) };
+}
+
+export async function fetchCaptions(id, root, signal) {
+  await mkdir(root, { recursive: true });
+  const dir = await mkdtemp(join(root, "captions-"));
+  try {
+    const { track } = await youtube(id, dir, signal);
+    return track?.cues ?? [];
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }

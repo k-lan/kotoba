@@ -14,3 +14,4 @@ imports/
 .cloudflare/
 dist-extension/
 dist-extension-local/
+dist-desktop/

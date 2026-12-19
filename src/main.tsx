@@ -11,6 +11,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { ArrowRightIcon } from "@phosphor-icons/react";
+import { DesktopBar } from "./features/desktop/index.ts";
 import { Dialog, Lookup, Menu } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
 import { createCard, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
@@ -21,6 +22,10 @@ const client = new QueryClient({
     queries: { retry: false, refetchOnWindowFocus: false },
     mutations: { retry: false, networkMode: "always" },
   },
+});
+if (window.kotoba) window.addEventListener("kotoba-vocabulary", () => {
+  void client.invalidateQueries({ queryKey: wordsQuery.queryKey });
+  void client.invalidateQueries({ queryKey: progressQuery.queryKey });
 });
 const root = createRootRoute({ component: Shell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
@@ -95,7 +100,7 @@ function useShell() {
     },
     stats: () => open("statistics"),
     refresh: study.refresh,
-    logout: study.logout,
+    logout: window.kotoba ? undefined : study.logout,
     shake,
     pronounce: (name: string, report: (text: string) => void) =>
       pronounce(client.fetchQuery(mediaQuery(name)), report),
@@ -123,6 +128,7 @@ function Shell() {
   };
   return (
     <StudyContext.Provider value={page}>
+      {window.kotoba && <DesktopBar />}
       <main
         className="relative mx-auto flex h-dvh max-w-230 flex-col items-center"
         ref={() => {
@@ -230,7 +236,8 @@ function Home() {
         })
       : "";
   function start() {
-    if (card && !due && !busy) refresh();
+    if (window.kotoba && card && !due && !busy) void router.navigate({ to: "/mine" });
+    else if (card && !due && !busy) refresh();
     else void router.navigate({ to: "/review" });
   }
   return (
@@ -284,7 +291,7 @@ function Home() {
           className="flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-full bg-emerald-200 font-semibold text-emerald-950 active:scale-95"
           onClick={start}
         >
-          {card && !due ? "復習リストを更新" : reviewed ? "復習を続ける" : "復習を始める"}
+          {card && !due ? (window.kotoba ? "例文を追加" : "復習リストを更新") : reviewed ? "復習を続ける" : "復習を始める"}
           <ArrowRightIcon size={21} weight="bold" />
         </button>
         <button

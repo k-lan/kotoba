@@ -6,6 +6,7 @@ export function createChecker() {
     ["vite.config.mjs", ["@tailwindcss/vite", "@cloudflare/vite-plugin"]],
     ["src/extension/overlay.tsx", ["react", "@tanstack/react-query"]],
     ["src/extension/youtube.tsx", [ "react-dom/client", "@tanstack/react-query"]],
+    ["src/features/desktop/bar.tsx", ["react", "@phosphor-icons/react"]],
     ["src/main.tsx", ["react", "react-dom/client", "@phosphor-icons/react", "@tanstack/react-query", "@tanstack/react-router"]],
     ["src/features/controls/menu.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],

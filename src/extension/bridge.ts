@@ -31,3 +31,7 @@ export function respond(work: Promise<Reply>, reply: (value: Reply) => void) {
   work.then(reply, error => reply({ error: error instanceof Error ? error.message : "Kotobaに接続できません。" }));
   return true;
 }
+
+export function attachments({ card, audio, image }: Extract<Request, { kind: "save" }>) {
+  return { ...card, audio: decode(audio), image: decode(image) };
+}

@@ -3,8 +3,8 @@ import { createReadStream, createWriteStream, rmSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { audioClip, inspect, playback, screenshot, subtitles } from "./media.mjs";
-import { youtube } from "./youtube.mjs";
+import { inspect, trackResponse } from "./media.mjs";
+import { fetchCaptions, youtube } from "./youtube.mjs";
 
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const maxBytes = 8 * 1024 ** 3;
@@ -66,15 +66,9 @@ export function miningServer(server, site) {
       if (action === "captions") {
         if (!/^\/captions\/[\w-]{11}$/.test(pathname)) return fail(400, "動画IDを確認してください。");
         error = "字幕を取得できません。YouTubeの字幕をオンにするか、字幕ファイルを追加してください。";
-        await mkdir(root, { recursive: true });
-        const dir = await mkdtemp(join(root, "captions-"));
-        try {
-          const { track } = await youtube(id, dir, signal);
-          res.setHeader("Content-Type", "application/json");
-          return res.end(JSON.stringify(track?.cues ?? []));
-        } finally {
-          await rm(dir, { recursive: true, force: true });
-        }
+        const cues = await fetchCaptions(id, root, signal);
+        res.setHeader("Content-Type", "application/json");
+        return res.end(JSON.stringify(cues));
       }
       if (action === "open" || action === "youtube") {
         const online = action === "youtube";
@@ -117,45 +111,19 @@ export function miningServer(server, site) {
       const session = sessions.get(id);
       if (!session?.info) return fail(410, "動画をもう一度開いてください。");
       session.timer.refresh();
-      const { info, file, dir } = session;
-      const selected = track => String(track.index) === query.get("track");
-      if (action === "subtitles") {
-        const track = info.subtitles.find(selected);
-        if (!track) return fail(400, "テキスト字幕を選択してください。");
-        error = "字幕を読み込めません。字幕ファイルを追加してください。";
-        return res.end(await subtitles(file, track, signal));
-      }
-      const audio = info.audio.find(selected);
-      if (!audio) return fail(400, "音声トラックを選択してください。");
-      if (action === "play") {
-        error = "再生の準備に失敗しました。互換モードをお試しください。";
-        const output = join(dir, randomUUID() + ".mp4");
+      const result = await trackResponse(session, action, query, signal);
+      if (result.video) {
         try {
-          await playback(file, output, info.video, audio, query.has("compatible"), signal);
           res.setHeader("Content-Type", "video/mp4");
-          await pipeline(createReadStream(output), res, { signal });
+          await pipeline(createReadStream(result.video), res, { signal });
         } finally {
-          await rm(output, { force: true });
+          await rm(result.video, { force: true });
         }
-        return;
+      } else {
+        res.statusCode = result.status;
+        res.setHeader("Content-Type", result.headers.get("Content-Type"));
+        res.end(Buffer.from(await result.arrayBuffer()));
       }
-      const start = Number(query.get("start") ?? NaN);
-      const end = Number(query.get("end") ?? NaN);
-      const frame = Number(query.get("frame") ?? NaN);
-      if (!(start >= 0 && end > start && end <= info.duration && end - start <= 60 &&
-        frame >= start && frame < end)) return fail(400, "動画内の60秒以内の範囲と画像を選択してください。");
-      error = "切り出せませんでした。時間を調整してください。";
-      if (action === "audio") {
-        const bytes = await audioClip(file, audio, start, end, signal);
-        res.setHeader("Content-Type", "audio/mpeg");
-        return res.end(bytes);
-      }
-      if (action === "image") {
-        const bytes = await screenshot(file, info.video, frame, signal);
-        res.setHeader("Content-Type", "image/jpeg");
-        return res.end(bytes);
-      }
-      fail(404, "Unknown action.");
     } catch (e) {
       if (signal.aborted) return;
       if (e.code === "ENOENT" && e.path === "yt-dlp")

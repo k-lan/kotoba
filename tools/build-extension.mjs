@@ -1,13 +1,13 @@
+import { overlayCSS } from "./overlay-css.mjs";
 import { build } from "esbuild";
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, writeFileSync } from "node:fs";
 
 const local = process.argv.includes("--local");
 const origin = local ? "http://localhost:5173" : "https://fluffest.com";
 const outdir = local ? "dist-extension-local" : "dist-extension";
-const style = ["src/features/mining/mining.css", "src/extension/overlay.css"]
-  .map(path => readFileSync(path, "utf8")).join("\n");
+const style = overlayCSS();
 await build({
-  entryPoints: ["src/extension/background.ts", "src/extension/kotoba.ts", "src/extension/youtube.tsx"],
+  entryPoints: ["src/extension/background.ts", "src/extension/kotoba.ts", "src/extension/chrome.ts"],
   outdir, bundle: true, minify: true, target: "chrome120", format: "iife",
   define: { KOTOBA: JSON.stringify(origin), OVERLAY_CSS: JSON.stringify(style) },
 });
@@ -22,7 +22,7 @@ const manifest = {
   background: { service_worker: "background.js" },
   content_scripts: [
     { matches: [app], js: ["kotoba.js"] },
-    { matches: ["https://www.youtube.com/*"], js: ["youtube.js"], css: ["player.css"] },
+    { matches: ["https://www.youtube.com/*"], js: ["chrome.js"], css: ["player.css"] },
   ],
 };
 writeFileSync(outdir + "/manifest.json", JSON.stringify(manifest, null, 2) + "\n");

@@ -16,6 +16,16 @@ Development uses an in-memory SQLite collection with synthetic data. Restart the
 
 The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, tests and the production bundle.
 
+## Mac desktop app
+
+Run `pnpm desktop` for development. Run `pnpm desktop:build` on macOS to package and ad-hoc sign a build for the current CPU. On Apple Silicon, open `dist-desktop/Kotoba-darwin-arm64/Kotoba.app`. The bundle is for local use. It has no Developer ID signature, notarization or updater.
+
+The desktop app starts with an empty, persistent SQLite library. Cards, recordings, screenshots, imported vocabulary and reviews stay on this Mac. The hosted collection and development sample deck are separate. Use **ファイル → ライブラリをFinderで表示** to locate the database. Quit Kotoba before copying the file for a backup. **ファイル → Migakuの単語帳を読み込む…** imports Japanese vocabulary from a Migaku JSON export without replacing existing entries.
+
+- **⌘1** returns to study. Use **＋ 例文を追加** for cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
+- **⌘2** opens YouTube. Search or paste a video link in the top bar. Click **字幕とカード** or **Kotoba** in the player for the same commands as the Chrome extension. No extension, separate browser tab or helper server is needed. YouTube runs in an isolated browser profile restricted to www.youtube.com. External sign-in flows and protected content are unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
+- The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves app assets and APIs on a private protocol, with a separate sandboxed view for YouTube.
+
 ## Review
 
 Home (`/`) and review (`/review`) share an in-memory vocabulary index and review queue. Start a session from 今日の復習. Use the back arrow or Escape to leave without grading. Tap the middle to reveal. Tap the left or right side of the answer for Again or Good. Select a word for its reading and available pitch or audio. The pencil edits card text. Click outside to save or press Escape to cancel.

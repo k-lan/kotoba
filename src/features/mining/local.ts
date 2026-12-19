@@ -10,6 +10,12 @@ type Info = {
   duration: number;
 };
 
+declare global {
+  interface Desktop {
+    open: (file: File) => Promise<Info>;
+  }
+}
+
 function rank(track: Track) {
   const japanese = /^(ja|jpn)$/i.test(track.language) || /japanese|日本語/i.test(track.title);
   const unknown = !track.language || track.language === "und";
@@ -28,6 +34,7 @@ export function label(t: Track) {
 }
 
 function endpoint(route: string) {
+  if (window.kotoba) return "/__mining/" + route;
   if (location.origin === "https://fluffest.com") return "http://127.0.0.1:47183/" + route;
   if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return "/__mining/" + route;
   throw new Error("ローカルの動画ヘルパーに接続できません。");
@@ -55,10 +62,14 @@ export async function youtubeCaptions(id: string): Promise<Cue[]> {
 export type Video = File | { id: string; start: number };
 
 export async function openVideo(video: Video, signal: AbortSignal) {
-  const response = video instanceof File
-    ? await request("open", signal, video)
-    : await request("youtube/" + video.id, signal);
-  const info: Info = await response.json();
+  let info: Info;
+  if (video instanceof File && window.kotoba) info = await window.kotoba.open(video);
+  else {
+    const response = video instanceof File
+      ? await request("open", signal, video)
+      : await request("youtube/" + video.id, signal);
+    info = await response.json();
+  }
   const id = info.id;
   function close() {
     void fetch(endpoint("close/" + id), {
@@ -80,7 +91,12 @@ export async function openVideo(video: Video, signal: AbortSignal) {
     },
     async play(track: string, compatible: boolean, signal: AbortSignal) {
       const route = "play/" + id + "?track=" + track + (compatible ? "&compatible" : "");
-      return (await request(route, signal)).blob();
+      const response = await request(route, signal);
+      if (window.kotoba) {
+        const url: string = await response.json();
+        return url;
+      }
+      return response.blob();
     },
     source(track: string): Source {
       return {

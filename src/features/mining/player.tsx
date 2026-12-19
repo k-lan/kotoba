@@ -79,7 +79,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
   const bindVideo = useCallback((node: HTMLVideoElement) => {
     if (!playback.data) return;
     video.current = node;
-    const url = URL.createObjectURL(playback.data);
+    const url = typeof playback.data === "string" ? playback.data : URL.createObjectURL(playback.data);
     node.src = url;
     setTrack(node.addTextTrack("subtitles", "字幕", "ja"));
     node.currentTime = position.current;
@@ -87,7 +87,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
       position.current = node.currentTime;
       node.pause();
       video.current = null;
-      URL.revokeObjectURL(url);
+      if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     };
   }, [playback.data]);
   const bindText = useCallback(() => {
