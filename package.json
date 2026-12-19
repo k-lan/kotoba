@@ -5,6 +5,7 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "vite",
+    "mine": "node tools/mining/host.mjs",
     "invite": "node tools/invite.mjs",
     "typecheck": "tsc --noEmit && tsc -p worker && tsc -p worker/login.json",
     "rules": "node tools/rules.mjs",

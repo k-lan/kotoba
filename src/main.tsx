@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { lazy, Suspense, useMemo, createContext, useContext, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -13,8 +13,8 @@ import {
 import { ArrowRightIcon } from "@phosphor-icons/react";
 import { Dialog, Lookup, Menu } from "./features/controls/index.ts";
 import { Review, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
-import { interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
-import { Words, wordsQuery } from "./features/vocabulary/index.ts";
+import { createCard, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
+import { annotator, Words, wordsQuery } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
   defaultOptions: {
@@ -25,7 +25,9 @@ const client = new QueryClient({
 const root = createRootRoute({ component: Shell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
-const router = createRouter({ routeTree: root.addChildren([home, review]), defaultPendingMs: 0 });
+const Mining = lazy(() => import("./features/mining/index.ts"));
+const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
+const router = createRouter({ routeTree: root.addChildren([home, review, mining]), defaultPendingMs: 0 });
 const StudyContext = createContext<ReturnType<typeof useShell> | null>(null);
 
 function usePage() {
@@ -131,6 +133,21 @@ function Tools() {
   );
 }
 
+function Mine() {
+  const { study } = usePage();
+  const { data } = useQuery(wordsQuery);
+  const annotate = useMemo(() => data ? annotator(data.words) : undefined, [data]);
+  return (
+    <Suspense fallback={<p className="m-auto">読み込み中…</p>}>
+      <Mining annotate={annotate} back={() => void router.navigate({ to: "/" })} save={async draft => {
+        const added = await createCard(draft);
+        study.refresh();
+        return added;
+      }} />
+    </Suspense>
+  );
+}
+
 function Home() {
   const {
     study: { card, refresh, busy, error },
@@ -161,7 +178,10 @@ function Home() {
   return (
     <>
       <header className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium">
-        <span className="mr-auto" />
+        <button id="mine" className="mr-auto min-h-11 rounded-full bg-white/10 px-4 text-emerald-200"
+          disabled={busy} onClick={() => void router.navigate({ to: "/mine" })}>
+          ＋ 例文を追加
+        </button>
         <Tools />
       </header>
       <div

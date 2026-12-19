@@ -27,7 +27,7 @@ export interface Today {
   wake: number | null;
 }
 
-async function post(path: string, body?: string, priority: RequestPriority = "auto") {
+async function post(path: string, body?: string | FormData, priority: RequestPriority = "auto") {
   const response = await fetch("/api/" + path, {
     method: "POST",
     priority,
@@ -37,6 +37,8 @@ async function post(path: string, body?: string, priority: RequestPriority = "au
     throw new Error("通信できませんでした。もう一度お試しください。");
   });
   if (response.status === 401) location.replace("/");
+  if (path === "create" && response.status === 413) throw new Error("添付ファイルは合計8MB未満にしてください。");
+  if (path === "create" && response.status === 415) throw new Error("MP3、JPEG、PNG、WebPを選んでください。");
   if (path === "edit" && response.status === 409)
     throw new Error("別の画面で編集されました。変更内容をコピーしてから再読み込みしてください。");
   if (response.status === 409) throw new Error("別の画面で更新されました。復習リストを更新してください。");
@@ -219,4 +221,16 @@ export function useStudy(reviewing: boolean) {
     loading: !card || (!!card.due && !note) || audio.isLoading,
     error: error || today.error?.message || audio.error?.message || image.error?.message,
   };
+}
+
+export async function createCard(draft: Fields & { audio?: File; image?: File }) {
+  const body = new FormData();
+  body.set("ja", draft.ja);
+  body.set("target", draft.target);
+  body.set("definition", draft.definition);
+  if (draft.audio) body.set("audio", draft.audio, "audio");
+  if (draft.image) body.set("image", draft.image, "image");
+  const response = await post("create", body);
+  const result: { added: boolean } = await response.json();
+  return result.added;
 }

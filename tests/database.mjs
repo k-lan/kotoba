@@ -16,6 +16,16 @@ export function database() {
         run() { return statement.columns().length ? this.all() : {meta:statement.run(...args)}; },
       };
     },
-    batch(statements) { return statements.map(s => s.run()); },
+    batch(statements) {
+      sql.exec("BEGIN");
+      try {
+        const results = statements.map(s => s.run());
+        sql.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sql.exec("ROLLBACK");
+        throw error;
+      }
+    },
   };
 }
