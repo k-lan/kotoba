@@ -28,6 +28,7 @@ export function createChecker() {
     ["src/features/vocabulary/dictionary.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
     ["src/features/vocabulary/dictionary-entry.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
     ["src/features/vocabulary/activity.ts", ["react", "@tanstack/react-query"]],
+    ["src/features/vocabulary/queries.ts", ["react", "@tanstack/react-query"]],
     ["src/features/vocabulary/data.ts", ["@tanstack/react-query"]],
     ["src/features/vocabulary/words.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],
     ["src/features/vocabulary/explorer.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],

@@ -176,3 +176,32 @@ test("caption groups share marks across scripts and keep ambiguous readings sepa
   words[0].marked=2;
   assert.equal(coverage(words,undefined,keys).states.get("kanji"),"習得済み");
 });
+
+test("vocabulary search ranks exact spellings and counts each visible group once", async () => {
+  const { indexWords } = await import("../src/features/vocabulary/data.ts");
+  const { coverage, variantKeys } = await import("../src/features/vocabulary/coverage.ts");
+  const { searchWords } = await import("../src/features/vocabulary/search.ts");
+  const words = [
+    { id: "kana", word: "いたす", reading: "いたす", status: "UNKNOWN" },
+    { id: "kanji", word: "致す", reading: "いたす", status: "UNKNOWN" },
+    { id: "bridge", word: "橋", reading: "はし", status: "KNOWN" },
+    { id: "chopsticks", word: "箸", reading: "はし", status: "UNKNOWN" },
+    { id: "noise", word: "あーー", reading: "", status: "UNKNOWN" },
+  ];
+  const data = indexWords(words);
+  const counts = coverage(words, undefined, variantKeys(words, [["いたす", "いたす", "致す"]]));
+  const find = (query, statusFilter = "すべて", terms) => searchWords({
+    data, counts, expressions: new Map(), progress: undefined, query, terms,
+    group: "すべての習熟度", statusFilter, sort: "標準",
+  });
+  assert.equal(find("").count, 3);
+  assert.equal(find("").unknown, 2);
+  assert.deepEqual(find("致す").hits.map(w => w.id), ["kanji"]);
+  assert.deepEqual(find("はし", "未習得").hits.map(w => w.id), ["chopsticks"]);
+  assert.deepEqual(find("はし", "推定語彙").hits.map(w => w.id), ["bridge"]);
+  const hit = { surface: "致します", word: { written: "致す", reading: "いたす" }, path: [] };
+  const result = find("いたす", "すべて", [hit]);
+  assert.deepEqual(result.sentence, [hit]);
+  assert.deepEqual(result.hits, []);
+  assert.equal(result.count, 1);
+});

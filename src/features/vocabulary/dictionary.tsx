@@ -31,41 +31,7 @@ const muted = "py-4 text-center text-sm text-neutral-400";
 const retry = "my-2 text-sm text-red-200 underline";
 const tabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 
-export default function Dictionary({ card, initial, initialHit, session, source, clean }: Props) {
-  const { history, save, record } = useActivity(session, source, card);
-  const [text, type] = useState(initial);
-  const [query, setQuery] = useState(initial);
-  const [tab, select] = useState("検索履歴");
-  const [section, browse] = useState("頻出語");
-  const [limit, extend] = useState(40);
-  const [stack, navigate] = useState<Hit[]>(initialHit ? [initialHit] : []);
-  const current = stack.at(-1);
-  const [commonOnly, filter] = useState(false);
-  const [pending, wait] = useState(false);
-  const timer = useRef<number>(undefined);
-  const composing = useRef(false);
-  const request = useRef(0);
-  const input = useRef<HTMLInputElement>(null);
-  const scroll = useRef<HTMLDivElement | null>(null);
-  const positions = useRef<number[]>([]);
-  const restore = useRef(0);
-  const viewport = useCallback((node: HTMLDivElement) => {
-    scroll.current = node;
-    node.scrollTop = restore.current;
-    restore.current = 0;
-    return () => {
-      scroll.current = null;
-    };
-  }, []);
-  const [failed, fail] = useState(false);
-  const [revision, update] = useState(0);
-  const mount = useCallback(() => {
-    if (initial && !initialHit) record([{ kind: "dictionarySearch", source, query: initial }]);
-    return () => {
-      window.clearTimeout(timer.current);
-      request.current++;
-    };
-  }, [initial, initialHit, record, source]);
+function useDictionaryResults(query: string, tab: string, section: string, commonOnly: boolean, limit: number) {
   const terms = useQuery({
     queryKey: ["jmdictSearch", query],
     queryFn: () => search(query),
@@ -102,6 +68,46 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     );
   }, [query, common.data, heads.data, terms.data, browsing, byReading, section, commonOnly]);
   const visible = useMemo(() => hits.slice(0, limit), [hits, limit]);
+  return { terms, browsing, byReading, directory, heads, common, hits, visible };
+}
+
+export default function Dictionary({ card, initial, initialHit, session, source, clean }: Props) {
+  const { history, save, record } = useActivity(session, source, card);
+  const [text, type] = useState(initial);
+  const [query, setQuery] = useState(initial);
+  const [tab, select] = useState("検索履歴");
+  const [section, browse] = useState("頻出語");
+  const [limit, extend] = useState(40);
+  const [stack, navigate] = useState<Hit[]>(initialHit ? [initialHit] : []);
+  const current = stack.at(-1);
+  const [commonOnly, filter] = useState(false);
+  const [pending, wait] = useState(false);
+  const timer = useRef<number>(undefined);
+  const composing = useRef(false);
+  const request = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const scroll = useRef<HTMLDivElement | null>(null);
+  const positions = useRef<number[]>([]);
+  const restore = useRef(0);
+  const viewport = useCallback((node: HTMLDivElement) => {
+    scroll.current = node;
+    node.scrollTop = restore.current;
+    restore.current = 0;
+    return () => {
+      scroll.current = null;
+    };
+  }, []);
+  const [failed, fail] = useState(false);
+  const [revision, update] = useState(0);
+  const mount = useCallback(() => {
+    if (initial && !initialHit) record([{ kind: "dictionarySearch", source, query: initial }]);
+    return () => {
+      window.clearTimeout(timer.current);
+      request.current++;
+    };
+  }, [initial, initialHit, record, source]);
+  const { terms, browsing, byReading, directory, heads, common, hits, visible } =
+    useDictionaryResults(query, tab, section, commonOnly, limit);
   const words = history.data?.words ?? [];
   const past = tab === "回数順" ? words.toSorted((a, b) => clicks(b) - clicks(a)) : words;
   const searches = history.data?.queries ?? [];

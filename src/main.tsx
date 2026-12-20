@@ -1,7 +1,7 @@
 import { api } from "./contracts.ts";
-import { lazy, Suspense, useMemo, createContext, useContext, useState } from "react";
+import { lazy, Suspense, createContext, useContext, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
@@ -30,13 +30,10 @@ import {
   loadDictionary,
   LanguageTabs,
   type Hit,
-  annotator,
-  captionWords,
+  useCaptionAnnotator,
   progressQuery,
   Words,
   wordsQuery,
-  variantsQuery,
-  variantKeys,
 } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
@@ -314,20 +311,7 @@ async function refreshWords() {
 
 function Mine() {
   const { study } = usePage();
-  const { data } = useQuery(wordsQuery);
-  const { data: progress } = useQuery(progressQuery);
-  const { data: stems } = useQuery({
-    queryKey: ["verbs"], staleTime: Infinity,
-    queryFn: async () => {
-      const response = await fetch("/assets/dict/verbs.json");
-      if (!response.ok) throw new Error("辞書を読み込めませんでした");
-      const verbs: { stems: Record<string, string> } = await response.json();
-      return verbs.stems;
-    },
-  });
-  const variants = useQuery(variantsQuery);
-  const keys = useMemo(() => data && variants.data && variantKeys(data.words, variants.data), [data, variants.data]);
-  const annotate = useMemo(() => data && annotator(captionWords(data.words, progress, keys), stems), [data, progress, keys, stems]);
+  const annotate = useCaptionAnnotator();
   return (
     <Suspense fallback={<p className="m-auto">読み込み中…</p>}>
       <Mining

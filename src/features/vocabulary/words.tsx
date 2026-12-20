@@ -4,13 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input, Select, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { coverage, variantKeys } from "./coverage.ts";
-import { indexWords, variantsQuery, wordsQuery, hidden, noise, normalize, type Choice, type Word } from "./data.ts";
+import { coverage } from "./coverage.ts";
+import { indexWords, wordsQuery, hidden, normalize, type Choice, type Word } from "./data.ts";
 import { directory, expressionsQuery, key } from "./directory.ts";
 import type { Hit } from "./lexicon.ts";
 import { useRecorder } from "./activity.ts";
+import { useVocabulary } from "./queries.ts";
+import { searchWords } from "./search.ts";
 import { Entry } from "./explorer.tsx";
-import { detail, pill, post, progressQuery, seconds, type Access } from "./learning.ts";
+import { detail, pill, post, seconds, type Access } from "./learning.ts";
 
 const Results = lazy(async () => ({ default: (await import("./dictionary-entry.tsx")).Results }));
 
@@ -23,7 +25,7 @@ export function Words({
   const [text, setText] = useState("");
   const input = useDeferredValue(text).trim();
   const query = normalize(input);
-  const { data, error } = useQuery(wordsQuery);
+  const { data, error, stats, variants, keys } = useVocabulary();
   const history = useQuery(expressionsQuery);
   const expressions = useMemo(
     () => directory(data?.bySpelling ?? new Map(), history.data ?? []).terms,
@@ -43,10 +45,7 @@ export function Words({
   const searched = useCallback(() => {
     record([{ kind: "dictionarySearch", source: "vocabulary", query: input }]);
   }, [input, record]);
-  const stats = useQuery(progressQuery);
   const progress = stats.data;
-  const variants = useQuery(variantsQuery);
-  const keys = useMemo(() => data && variants.data && variantKeys(data.words, variants.data), [data, variants.data]);
   const counts = useMemo(() => coverage(data?.words ?? [], progress, keys), [data, progress, keys]);
   const ready = !!(data && progress && keys);
   const [restore, setRestore] = useState("");
@@ -81,64 +80,14 @@ export function Words({
       onClick={() => update.mutate({ id: word.id, choice: "exclude" })}>{siblings && siblings.length > 1 ? "この表記を非表示にする" : "非表示にする"}</button>
     {update.isError && <span role="alert">保存できませんでした</span>}
   </Entry>;
-  function matches(w?: Word) {
-    if (group !== "すべての習熟度" && (!w || progress?.category(w.id) !== group)) return false;
-    if (!w) return statusFilter === "すべて" || statusFilter === "未習得";
-    const state = counts.states.get(w.id);
-    if (!state) return false;
-    if (statusFilter === "推定語彙") return state === "習得済み";
-    if (statusFilter === "聞き取り") return counts.listening.has(w.id);
-    return statusFilter === "すべて" || state === statusFilter;
-  }
   function showStatus(value: string) {
     if (!value) return;
     setStatus(value);
     extend(50);
   }
-  let statusMatch = false;
-  const unknown = new Set<string>();
-  const groups: [Word[], Word[], Word[]] = [[], [], []];
-  for (const { word: w, fields } of data?.index ?? []) {
-    const status = counts.states.get(w.id) ?? "";
-    if (query && status.includes(query)) statusMatch = true;
-    if (status === "未習得") unknown.add(counts.keys.get(w.id) ?? w.id);
-    if (!matches(w)) continue;
-    if (!query || fields.includes(query)) groups[0].push(w);
-    else if (fields.some((f) => f.startsWith(query))) groups[1].push(w);
-    else if (fields.some((f) => f.includes(query)) || status.includes(query) ||
-      (expressions.size && normalize(expressions.get(key(w))?.meaning ?? "").includes(query))) groups[2].push(w);
-  }
-  const parts = !statusMatch && terms.data?.some((hit) => hit.surface) ? terms.data : undefined;
-  const profile = ({ word }: Hit) =>
-    data?.bySpelling.get(normalize(word.written) + "\n" + normalize(word.reading));
-  const sentence = parts?.filter(hit => {
-    const w = profile(hit);
-    return w ? matches(w) : !noise(hit.word.written) && !data?.suppressed.has(normalize(hit.word.written)) && matches();
+  const { hits, sentence, profile, extra, unknown, count } = searchWords({
+    data, counts, expressions, progress, query, terms: terms.data, group, statusFilter, sort,
   });
-  const linked = sentence && new Set(sentence.map(profile));
-  const seen = new Set<string>();
-  for (const item of linked ?? []) if (item) seen.add(counts.keys.get(item.id) ?? item.id);
-  const hits = groups.flat().filter(w => {
-    if (linked?.has(w)) return false;
-    const key = counts.keys.get(w.id) ?? w.id;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  const extra = query && statusFilter === "すべて" && group === "すべての習熟度"
-    ? [...expressions.values()].filter(term => !data?.bySpelling.has(key(term)) &&
-        [term.word,term.reading,term.meaning].some(value => normalize(value).includes(query)))
-    : [];
-  const count = hits.length + (sentence?.length ?? 0) + extra.length;
-  if (progress && sort !== "標準") {
-    const score = (w?: Word) => {
-      const r = w && progress.map.get(w.id);
-      if (!r) return -1;
-      return sort === "最近" ? r.last : sort === "時間が長い順" ? (r.latency ?? -1) : r.lapses;
-    };
-    hits.sort((a, b) => score(b) - score(a));
-    sentence?.sort((a, b) => score(profile(b)) - score(profile(a)));
-  }
   function status(w?: Word) {
     if (!w) return null;
     const s = progress?.map.get(w.id);
@@ -240,7 +189,7 @@ export function Words({
               {status}
               {status === "未習得" && data && (
                 <span className="text-xs tabular-nums max-[360px]:hidden">
-                  {unknown.size.toLocaleString("ja-JP", { notation: "compact" })}
+                  {unknown.toLocaleString("ja-JP", { notation: "compact" })}
                 </span>
               )}
             </ToggleGroupItem>

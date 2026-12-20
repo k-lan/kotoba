@@ -16,5 +16,5 @@ __pycache__/
 dist-desktop/
 .build/
 .pnpm-store/
-dist-extension/
-dist-extension-local/
+/dist-extension
+/dist-extension-local

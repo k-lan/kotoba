@@ -20,7 +20,7 @@ pnpm check
 
 Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required.
 
-The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, tests and the production bundle.
+The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, Node tests and the production bundle. GitHub Actions also runs the Python sentence analysis tests in parallel.
 
 ## 言いたかったけど、言えなかったリスト
 
@@ -167,7 +167,7 @@ The production trigger uses the build image's default Node 24. Keep the Node 24 
 
 Vite caches the generated dictionary JSON in `.build/dictionary/pages`. A matching lockfile, installed dictionary versions, generation scripts and checksum are required for a hit. Missing or damaged caches regenerate automatically. GitHub Actions restores this file on all checks and saves it only on successful pushes to `main`. Workers Builds sets `KOTOBA_DICTIONARY_CACHE` to a dedicated subdirectory of the cached pnpm store. The build log reports whether the dictionary was reused.
 
-The Worker uses the `AI`, `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply pending migrations through `migrations/0012_vocabulary.sql` before publishing this version. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
+The Worker uses the `AI`, `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply all pending files in `migrations/` before publishing. Vocabulary marks require `0013_word_marks.sql`. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
 
 For initial enrollment only, run `pnpm invite` in a private terminal with `CLOUDFLARE_ACCOUNT_ID`, `KOTOBA_D1_ID` and `CLOUDFLARE_API_TOKEN` set. The single-use link expires after 24 hours. Once enrolled, only the owner's passkey can sign in.
 
@@ -222,7 +222,7 @@ Migration 0008 normalizes derived readings where the vocabulary confirms the kan
 
 ### Sentence analysis
 
-Install `python -m pip install -r tools/linguistics.txt` in a local virtual environment. Run `python tools/analyze.py < private/sentences.jsonl > private/analysis.jsonl` with one JSON object containing `id` (context ID) and `sentence` per line. Review the readings and grammar candidates before loading the resulting objects as `language_analysis.analysis` keyed by `context_id` in migration 0009. Run `tools/index-analysis.sql` after loading reviewed targets. It saves the previous occurrence links and updates the derived index. The original sentences and scheduling data stay intact.
+In a Python 3.12 virtual environment, run `python -m pip install -r tools/linguistics.txt` and then `python -m unittest discover -s tests -p 'test_*.py'`. Run `python tools/analyze.py < private/sentences.jsonl > private/analysis.jsonl` with one JSON object containing `id` (context ID) and `sentence` per line. Review the readings and grammar candidates before loading the resulting objects as `language_analysis.analysis` keyed by `context_id` in migration 0009. Run `tools/index-analysis.sql` after loading reviewed targets. It saves the previous occurrence links and updates the derived index. The original sentences and scheduling data stay intact.
 
 Word lookups use the analysis for the matching context version. New subtitle imports and edited versions need a separate analysis pass. The Worker does not run Sudachi.
 
