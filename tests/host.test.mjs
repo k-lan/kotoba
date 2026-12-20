@@ -19,7 +19,7 @@ test("private API and app bundles require a session", async () => {
   const DB = database();
   DB.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
   DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash("expired"),"a",Date.now()-1);
-  for (const path of ["/logout","/api/create","/api/create/undo","/api/progress","/api/profile","/api/word","/api/events","/api/home","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js"]) {
+  for (const path of ["/logout","/api/dictionary","/api/create","/api/create/undo","/api/progress","/api/profile","/api/word","/api/events","/api/home","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js"]) {
     const response = await worker.fetch(new Request(origin+path, {method:"POST",headers:{origin}}),{DB});
     assert.equal(response.status,401);
     assert.match(response.headers.get("Cache-Control"), /no-store/);
@@ -171,4 +171,19 @@ test("rank due cards by risk while excluding future and suspended reviews", asyn
   add("learning",10,0,0,1);
   assert.equal((await (await today(db)).json()).id,"learning");
   db.sql.close();
+});
+
+test("Worker serves dictionary data through the authenticated asset binding only", async t => {
+  const DB = database();
+  t.after(() => DB.sql.close());
+  DB.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
+  DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash("valid"),"a",Date.now()+60000);
+  const ASSETS = { fetch: () => Response.json({entries:[]}) };
+  for (const path of ["/assets/heads/1.json","/assets/e001.data-example.js"]) {
+    const url = origin + path;
+    assert.equal((await worker.fetch(new Request(url),{DB,ASSETS})).status, 401);
+    const response = await worker.fetch(new Request(url, {headers:{cookie:"__Host-kotoba=valid"}}), {DB,ASSETS});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get("cache-control"), /private/);
+  }
 });

@@ -25,6 +25,7 @@ interface Insight {
   history: { skill: string; total: number; passed: number }[];
 }
 interface Actions {
+  dictionary: (term: string) => void;
   track: (kind: string, detail: readonly string[]) => void;
   examples: (term: string, reading: string) => Promise<Insight>;
   stats: () => void;
@@ -212,34 +213,39 @@ export function Lookup({
                 <SpeakerHighIcon size={21} />
               </Button>
             )}
-            {term && (
-              <a
-                onClick={() => actions.track("dictionary", detail)}
-                href={useShirabe ? "shirabelookup://search?w=" + query : web}
-                target={useShirabe ? undefined : "_blank"}
-                rel="noopener noreferrer"
-                title={dictionary + "で調べる"}
-                aria-label={term + "を" + dictionary + "で調べる"}
-                className="grid size-11 place-items-center rounded-full bg-white/10 hover:bg-white/15 active:scale-95"
-              >
-                <BookOpenIcon size={21} />
-              </a>
-            )}
+            {term && <Button size="icon" aria-label={term + "を辞書で調べる"} onClick={() => actions.dictionary(term)}>
+              <BookOpenIcon size={21} />
+            </Button>}
           </div>
         </div>
-        <Button
-          className="min-h-9 w-fit px-3 text-sm text-emerald-200"
-          aria-expanded={!!info}
-          disabled={info === "loading"}
-          onClick={() => {
-            if (info) return setInfo(undefined);
-            setInfo("loading");
-            actions.track("examples", detail);
-            void actions.examples(term, reading).then(setInfo, () => setInfo("error"));
-          }}
-        >
-          {info ? "閉じる" : "用例・履歴"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {term && (
+            <a
+              onClick={() => actions.track("dictionary", detail)}
+              href={useShirabe ? "shirabelookup://search?w=" + query : web}
+              target={useShirabe ? undefined : "_blank"}
+              rel="noopener noreferrer"
+              title={dictionary + "で調べる"}
+              aria-label={term + "を" + dictionary + "で調べる"}
+              className="order-last text-xs text-neutral-400 underline underline-offset-4"
+            >
+              {dictionary} ↗
+            </a>
+          )}
+          <Button
+            className="min-h-9 w-fit px-3 text-sm text-emerald-200"
+            aria-expanded={!!info}
+            disabled={info === "loading"}
+            onClick={() => {
+              if (info) return setInfo(undefined);
+              setInfo("loading");
+              actions.track("examples", detail);
+              void actions.examples(term, reading).then(setInfo, () => setInfo("error"));
+            }}
+          >
+            {info ? "閉じる" : "用例・履歴"}
+          </Button>
+        </div>
         {info && (
           <div className="grid gap-2 text-sm" role="status">
             {info === "loading" ? (
@@ -277,7 +283,7 @@ export function Dialog({
   children,
   close,
 }: {
-  id: "statistics" | "words";
+  id: "statistics" | "words" | "dictionary";
   title: string;
   children: ReactNode;
   close: () => void;
@@ -298,10 +304,10 @@ export function Dialog({
           onEscapeKeyDown={(e) => {
             if (document.querySelector('[data-slot="word-popover"]')) e.preventDefault();
           }}
-          className="fixed top-1/2 left-1/2 z-40 max-h-[85dvh] w-[min(94%,450px)] -translate-1/2 overflow-auto overscroll-contain rounded-3xl bg-neutral-900 p-5 text-neutral-100 outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+          className="fixed top-1/2 left-1/2 z-40 [&#dictionary]:w-[min(96%,600px)] [&#dictionary]:max-h-[94dvh] [&#dictionary]:p-4 max-h-[85dvh] w-[min(94%,450px)] -translate-1/2 overflow-auto overscroll-contain rounded-3xl bg-neutral-900 p-5 text-neutral-100 outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
         >
           <Panel.Close
-            id={id === "words" ? "exitWords" : "closeStats"}
+            id={id === "words" ? "exitWords" : id === "dictionary" ? "closeDictionary" : "closeStats"}
             aria-label="閉じる"
             className="float-right grid size-11 place-items-center rounded-full hover:bg-white/10"
           >

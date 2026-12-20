@@ -5,9 +5,10 @@ import tailwindcss from "@tailwindcss/vite";
 import { localStudy } from "./tools/local-study.mjs";
 import { miningServer } from "./tools/mining/server.mjs";
 
-export default ({mode}) => mode === "release" ? {plugins:[cloudflare()],publicDir:false} : {
+export default ({mode}) => mode === "release" ? {plugins:[cloudflare()],publicDir:"dist"} : {
   root: "src",
-  build: { outDir:"../dist",emptyOutDir:true },
+  optimizeDeps: { exclude: ["@johnmorrisdotca/jisho"] },
+  build: { reportCompressedSize:false, outDir:"../dist",emptyOutDir:true },
   plugins: [tailwindcss(), dictionary(), {name:"local-study",apply:"serve",configureServer:localStudy},
     {name:"local-mining",apply:"serve",configureServer:server => {
       server.middlewares.use("/__mining", miningServer(server.httpServer));

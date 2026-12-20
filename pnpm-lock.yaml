@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@johnmorrisdotca/jisho':
+        specifier: 2.12.0
+        version: 2.12.0
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -831,6 +834,10 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.1.9':
     resolution: {integrity: sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA==}
+
+  '@johnmorrisdotca/jisho@2.12.0':
+    resolution: {integrity: sha512-hxHNcCM/Is04r2FmBUtEyD7P85wHqJEplIKgX/tGeVibSnB0mm7vKDtQ4jQnLBMwRvjFdNA8Ugw/lpm2Jlpn4w==}
+    engines: {node: '>=22'}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -3903,6 +3910,8 @@ snapshots:
     optional: true
 
   '@isaacs/nonrecursive-glob-match@1.1.9': {}
+
+  '@johnmorrisdotca/jisho@2.12.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

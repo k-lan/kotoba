@@ -5,15 +5,15 @@ import { wordsQuery, label, normalize, type Word } from "./data.ts";
 import { Entry } from "./explorer.tsx";
 import { detail, pill, progressQuery, seconds, type Access } from "./learning.ts";
 
-export function Words({ Select, ...access }: Access & {
-  Select: ComponentType<{
-    label: string;
-    value: string;
-    disabled: boolean;
-    options: readonly string[];
-    onValueChange: (value: string) => void;
-  }>;
-}) {
+export type SelectControl = ComponentType<{
+  label: string;
+  value: string;
+  disabled: boolean;
+  options: readonly string[];
+  onValueChange: (value: string) => void;
+}>;
+
+export function Words({ Select, ...access }: Access & { Select: SelectControl }) {
   const [text, setText] = useState("");
   const query = normalize(useDeferredValue(text).trim());
   const { data, error } = useQuery(wordsQuery);

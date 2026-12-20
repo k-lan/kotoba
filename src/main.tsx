@@ -10,12 +10,12 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { ArrowRightIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, BookOpenIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
 import { DesktopBar } from "./features/desktop/index.ts";
 import { Button, Dialog, Lookup, Menu, Select } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
 import { createCard, undoCreation, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
-import { annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
+import { loadDictionary, annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
   defaultOptions: {
@@ -30,6 +30,7 @@ if (window.kotoba) window.addEventListener("kotoba-vocabulary", () => {
 const root = createRootRoute({ component: Shell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
+const Dictionary = lazy(loadDictionary);
 const Mining = lazy(() => import("./features/mining/index.ts"));
 const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
 const router = createRouter({ routeTree: root.addChildren([home, review, mining]), defaultPendingMs: 0 });
@@ -46,9 +47,10 @@ function useShell() {
   const reviewing = useRouterState({ select: (s) => s.location.pathname === "/review" });
   const study = useStudy(reviewing);
   const [dialog, open] = useState<"words" | "statistics">();
+  const [dictionary, showDictionary] = useState<string>();
   const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
   function observe(kind: string, data: object) {
-    const card = reviewing && !dialog ? study.card : undefined;
+    const card = reviewing && !dialog && dictionary === undefined ? study.card : undefined;
     const event = {
       ...data,
       id: crypto.randomUUID(),
@@ -98,6 +100,10 @@ function useShell() {
         },
       });
     },
+    dictionary: (term: string) => {
+      dismiss();
+      showDictionary(term);
+    },
     stats: () => open("statistics"),
     refresh: study.refresh,
     logout: window.kotoba ? undefined : study.logout,
@@ -107,7 +113,7 @@ function useShell() {
     enabled,
     toggle,
   };
-  return { observe, study, dialog, open, word, lookup, dismiss, actions, reviewing };
+  return { dictionary, showDictionary, observe, study, dialog, open, word, lookup, dismiss, actions, reviewing };
 }
 
 const shake = enableShake(() => {
@@ -168,6 +174,14 @@ function Shell() {
           )}
         </Dialog>
       )}
+      {page.dictionary !== undefined && (
+        <Dialog id="dictionary" title="辞書" close={() => page.showDictionary(undefined)}>
+          <Suspense fallback={<p>読み込み中…</p>}>
+            <Dictionary card={reviewing && !dialog ? study.card?.id : undefined} Select={Select} initial={page.dictionary} session={session} clean={cleanText}
+              source={dialog ? "vocabulary" : reviewing ? "review" : "home"} />
+          </Suspense>
+        </Dialog>
+      )}
       {word && (
         <Lookup
           key={JSON.stringify(word.detail)}
@@ -191,7 +205,11 @@ function Tools() {
           <YoutubeLogoIcon size={20} weight="fill" />YouTube
         </Button>
       )}
-      <Button id="vocab" onClick={() => open("words")}>単語</Button>
+      <Button id="openDictionary" aria-label="辞書" className="gap-1.5 px-3 max-[420px]:size-11 max-[420px]:p-0"
+        onClick={() => actions.dictionary("")}>
+        <BookOpenIcon size={19} /><span className="max-[420px]:hidden">辞書</span>
+      </Button>
+      <Button className="px-3 max-[360px]:px-2" id="vocab" onClick={() => open("words")}>単語</Button>
       <Menu actions={actions} />
     </>
   );

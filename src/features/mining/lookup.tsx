@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Lookup } from "./dictionary.ts";
 
-type Picked<T> = { cue: T; text: string; anchor: HTMLElement };
+type Picked<T> = { click: string; cue: T; text: string; anchor: HTMLElement };
 const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 
 export function splitWords(text: string) {
@@ -19,11 +19,11 @@ function selected(anchor: HTMLElement) {
   return row?.contains(range.anchorNode) && row.contains(range.focusNode) ? range.toString().trim() : "";
 }
 
-function Meaning({ text, anchor, lookup, close }: {
-  text: string; anchor: HTMLElement; lookup: Lookup; close: () => void;
+function Meaning({ click, text, anchor, lookup, close }: {
+  click: string; text: string; anchor: HTMLElement; lookup: Lookup; close: () => void;
 }) {
   const { data, error, isPending } = useQuery({
-    queryKey: ["dictionary", text], queryFn: () => lookup(text), staleTime: Infinity, retry: false,
+    queryKey: ["dictionary", text, click], queryFn: () => lookup(text), staleTime: Infinity, gcTime: 0, retry: false,
   });
   function mount(node: HTMLDivElement) {
     node.showPopover();
@@ -59,8 +59,8 @@ export function useMeaning<T>(lookup: Lookup) {
     const text = selected(anchor) || anchor.closest("[data-term]")?.textContent?.trim();
     if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
     video?.pause();
-    set({ cue, text, anchor });
+    set({ click: crypto.randomUUID(), cue, text, anchor });
   }
-  const popup = picked && <Meaning text={picked.text} anchor={picked.anchor} lookup={lookup} close={clear} />;
+  const popup = picked && <Meaning click={picked.click} text={picked.text} anchor={picked.anchor} lookup={lookup} close={clear} />;
   return { picked, clear, inspect, popup };
 }

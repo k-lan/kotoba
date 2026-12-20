@@ -97,3 +97,23 @@ export async function insight(db: D1Database, request: Request) {
   ]);
   return Response.json({ examples: examples?.results, history: history?.results });
 }
+
+export async function dictionaryHistory(db: D1Database) {
+  const [queries, words] = await db.batch([
+    db.prepare(`SELECT payload->>'$.query' query,count(*) total,max(at_ms) last
+      FROM observations WHERE kind='dictionarySearch' AND json_type(payload,'$.query')='text'
+      GROUP BY query ORDER BY last DESC`),
+    db.prepare(`WITH activity AS (
+        SELECT kind,at_ms,json_extract(payload,'$.lemma') lemma,coalesce(payload->>'$.reading','') reading,
+          payload->>'$.durationMs' duration
+        FROM observations WHERE kind IN ('dictionaryOpen','dictionaryTime','dictionaryView','lookup','dictionary')
+          AND json_type(payload,'$.lemma')='text'
+      )
+      SELECT lemma,reading,sum(kind='dictionaryOpen') opens,sum(kind='dictionaryView') views,
+        sum(kind='lookup') lookups,sum(kind='dictionary') external,
+        sum(CASE WHEN kind='dictionaryTime' THEN duration ELSE 0 END) duration,
+        max(CASE WHEN kind IN ('lookup','dictionaryOpen','dictionary') THEN at_ms END) last
+      FROM activity WHERE length(lemma)>0 GROUP BY lemma,reading HAVING last IS NOT NULL ORDER BY last DESC`),
+  ]);
+  return Response.json({ queries: queries?.results, words: words?.results });
+}

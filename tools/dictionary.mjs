@@ -1,3 +1,4 @@
+import { headwords, notices } from "./headwords.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 
 function data(folder) {
@@ -25,9 +26,24 @@ export function shards() {
 
 export function dictionary() {
   let files;
+  let index;
   return {
     name: "mining-dictionary",
     configureServer(server) {
+      server.middlewares.use("/assets/heads", async (req,res,next) => {
+        if (req.url === "/credits.txt") {
+          res.setHeader("Content-Type","text/plain; charset=utf-8");
+          return res.end(notices());
+        }
+        const match = /^\/(initials|\d{1,3})\.json$/.exec(req.url);
+        if (!match || Number(match[1]) >= 256) return next();
+        try {
+          index ??= headwords();
+          const data = await index;
+          res.setHeader("Content-Type","application/json");
+          res.end(data.get(match[1] === "initials" ? "initials" : Number(match[1])) ?? '{"entries":[]}');
+        } catch (error) { next(error); }
+      });
       server.middlewares.use("/assets/dict", (req,res,next) => {
         const match = /^\/(\d+)\.json$/.exec(req.url);
         if (!match || Number(match[1]) >= 128) return next();
@@ -36,7 +52,11 @@ export function dictionary() {
         res.end(files[Number(match[1])]);
       });
     },
-    generateBundle() {
+    async generateBundle() {
+      const data = await headwords();
+      for (const [key, source] of data)
+        this.emitFile({ type:"asset", fileName:"assets/heads/" + key + ".json", source });
+      this.emitFile({ type:"asset", fileName:"assets/heads/credits.txt", source:notices() });
       shards().forEach((source, n) => this.emitFile({ type:"asset", fileName:"assets/dict/" + n + ".json", source }));
     },
   };

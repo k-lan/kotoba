@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
 import { database } from "./sqlite.mjs";
 import { edit, home, media, rate, stats, today, undo } from "../worker/study.ts";
-import { ingest, insight } from "../worker/intelligence.ts";
+import { dictionaryHistory, ingest, insight } from "../worker/intelligence.ts";
 import { create, undoCreation } from "../worker/create.ts";
 
 const migrations = ["0001_study", "0003_fsrs", "0004_host", "0005_lookup", "0006_review_time", "0007_intelligence", "0008_evidence", "0009_language"];
@@ -60,6 +60,7 @@ export function library(path, directory, sample = false) {
   };
   const routes = new Map([
     ["/api/home",home],["/api/today",today],["/api/rate",rate],["/api/stats",stats],["/api/undo",undo],["/api/edit",edit],
+    ["/api/dictionary",dictionaryHistory],
     ["/api/events",ingest],["/api/word",insight],
     ["/api/progress",progress],
     ["/api/profile",profile],

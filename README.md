@@ -30,6 +30,35 @@ The desktop app starts with an empty, persistent SQLite library. Cards, recordin
 
 After saving a card, click **取り消す** in the ten-second notification. In the same mining screen or YouTube video, **⌘Z** or **Ctrl+Z** also undoes recent saves, newest first, for up to five minutes per card. The shortcut leaves text editing alone. Duplicates add no undo entry. Undo removes the new card, its schedule, context and captured media. Editing or reviewing a card protects it from removal. Review undo remains separate.
 
+## Dictionary
+
+Use **辞書** (the book icon on small screens) on Home or during review. The book in a word popup opens a search for its dictionary form. The external link remains available. Search by Japanese spelling or reading, romaji, or English. Exact hits and recognized inflections appear together with Japanese prefix matches. English search returns up to 20 indexed suggestions. Select **頻出語のみ** to filter. **単語一覧** opens the common list, with a selector to browse the full dictionary by initial reading.
+
+Tap a result for its senses, other spellings, readings, related words and example sentences where available. Open **英訳** under an example to reveal the translation. Your own matching examples and grades are separate. Conjugations, shortened forms and example furigana are generated and can be inaccurate, especially for irregular verbs. Words sharing kanji may have different meanings.
+
+### History and vocabulary evidence
+
+**検索履歴** repeats past queries, even those with no results. **最近見た単語** and **回数順** show recent and frequent words, including words outside the collection. Counts separate dictionary entry opens, quick lookups from study or mining, and clicks on external dictionary links. Only activity inside Kotoba can be recorded. Searches made directly in Shirabe are unavailable.
+
+The authenticated `/api/dictionary` endpoint summarizes `observations` in the same library as study. The hosted app uses D1, the desktop build uses its local SQLite library, and development resets on restart. No schema change is needed. Spelling and reading identify a word across features. Each observation has its own ID for retries, a session and a timestamp. Dictionary events also include the originating screen and the review card when available.
+
+| Event | What it records |
+| --- | --- |
+| `dictionarySearch` | The query after submission or 500 ms of settled input, excluding ongoing IME composition |
+| `dictionaryView` | A result row at least half visible, once per displayed list position. Includes source, rank, spelling, reading, JMdict ID and common flag |
+| `dictionaryOpen` | Explicit selection with the query, source, result position, inflection path and parent entry ID where applicable |
+| `dictionaryTime` | Milliseconds with the entry visible, flushed on hide or exit. This can include idle time |
+| `dictionaryExample` | Translation reveal with the Tatoeba sentence number |
+| `lookup` and `dictionary` | Quick lookups and external link clicks, respectively |
+
+These are best-effort activity records. They never assign grades, mark a word known, add a card or change scheduling. A displayed result alone stays out of the recent and frequent word lists.
+
+### Dictionary data and updates
+
+Words and example links come from [JMdict and JMdict_e_examp](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), property of the Electronic Dictionary Research and Development Group, under the [EDRDG licence](https://www.edrdg.org/edrdg/licence.html) and [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The adapted prefix index is distributed under that licence. **Common** uses JMdict priority tags `news1`, `ichi1`, `spec1`, `spec2` or `gai1`. This is a priority classification, independent of a top-20,000 frequency cutoff. [Tatoeba](https://tatoeba.org/) examples carry individual credits under [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/).
+
+The pinned [@johnmorrisdotca/jisho](https://www.npmjs.com/package/@johnmorrisdotca/jisho) package supplies the unfiltered Japanese–English data and the deinflection engine. Check monthly for updates with `pnpm outdated @johnmorrisdotca/jisho`, update with `pnpm add --save-exact @johnmorrisdotca/jisho@latest`, then run `pnpm check`. The build reads the package's two reading manifests, verifies the row count and groups headwords by initial character. The application loads the needed files locally or through the authenticated Worker assets binding. No search text goes to a dictionary provider. Package notices ship in `/assets/heads/credits.txt`.
+
 ## Review
 
 Home (`/`) and review (`/review`) share an in-memory vocabulary index and review queue. Start a session from 今日の復習. Use the back arrow or Escape to leave without grading. Tap the middle to reveal. Tap the left or right side of the answer for Again or Good. Select a word for its reading and available pitch or audio. The pencil edits card text. Click outside to save or press Escape to cancel.
@@ -89,7 +118,7 @@ The mining model uses seconds for cues, clip bounds and frame times. A source su
 
 Cloudflare Workers Builds watches `main`. It runs `pnpm check` and deploys the checked bundle with `pnpm exec cf deploy --prebuilt`. Cloudflare holds the deployment token. GitHub Actions runs the same checks on pushes and pull requests.
 
-The Worker uses the `DB` and `MEDIA` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history.
+The Worker uses the `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history.
 
 For initial enrollment only, run `pnpm invite` in a private terminal with `CLOUDFLARE_ACCOUNT_ID`, `KOTOBA_D1_ID` and `CLOUDFLARE_API_TOKEN` set. The single-use link expires after 24 hours. Once enrolled, only the owner's passkey can sign in.
 

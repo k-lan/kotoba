@@ -88,7 +88,7 @@ export function Entry({
             <p className="text-xs text-neutral-400">
               用例 {data.contexts.length}
               {data.contexts.length === 100 ? "+" : ""}　参照{" "}
-              {data.actions.find((a) => a.kind === "lookup")?.total ?? 0}回　遭遇{" "}
+              {data.actions.find((a) => a.kind === "lookup")?.total ?? 0}回　辞書 {data.actions.find((a) => a.kind === "dictionaryOpen")?.total ?? 0}回　遭遇{" "}
               {data.contexts.reduce((n, c) => n + c.exposures, 0)}回
             </p>
           </div>

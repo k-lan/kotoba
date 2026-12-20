@@ -1,0 +1,165 @@
+import {
+  allWords,
+  foldKana,
+  findByMeaning,
+  findInflected,
+  loadCommonWords,
+  wordsWithKanji,
+  type Word as JishoWord,
+} from "@johnmorrisdotca/jisho/words";
+import { loadEntry, referenceOf } from "@johnmorrisdotca/jisho/entries";
+import { loadExamples } from "@johnmorrisdotca/jisho/examples";
+
+export type Word = Pick<JishoWord, "id" | "written" | "reading" | "forms" | "kinds" | "common" | "meaning">;
+export { referenceOf };
+export type Hit = { word: Word; path: readonly string[] };
+const options = { mode: "unfiltered", limit: 20 } satisfies Parameters<typeof findByMeaning>[1];
+
+export function unique(hits: Hit[]) {
+  const seen = new Set<string>();
+  return hits.filter(({ word }) => {
+    const key = word.id + "/" + word.reading;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export async function search(text: string): Promise<Hit[]> {
+  const query = text.normalize("NFKC").trim();
+  if (!query || query.length > 100) return [];
+  const obligation = query.replace(/(なきゃ|なくちゃ)$/, "ない");
+  const [matches, english, contracted] = await Promise.all([
+    findInflected(query, { ...options, romaji: true }),
+    /[a-z]/i.test(query) ? findByMeaning(query, options) : [],
+    obligation !== query ? findInflected(obligation, options) : [],
+  ]);
+  const short = contracted
+    .filter((hit) => hit.path.includes("negative"))
+    .map((hit) => ({
+      word: hit.word,
+      path: [...hit.path, "contracted conditional"],
+    }));
+  const meanings = english.map((word) => ({ word, path: [] }));
+  const direct = (word: JishoWord) =>
+    word.senses[0]?.glosses[0]?.toLowerCase().replace(/^to /, "") === query.toLowerCase();
+  return unique([...meanings.filter((h) => direct(h.word)), ...matches, ...short, ...meanings]);
+}
+
+type Headword = [number, string, string, string[], string, boolean, string, number];
+export function pageFor(text: string) {
+  return text ? foldKana(text.normalize("NFKC")).charCodeAt(0) % 256 : -1;
+}
+
+export async function loadPage(n: number): Promise<Headword[]> {
+  const response = await fetch("/assets/heads/" + n + ".json");
+  if (!response.ok) throw new Error();
+  return (await response.json()).entries;
+}
+
+export async function initials(): Promise<string[]> {
+  const response = await fetch("/assets/heads/initials.json");
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+
+export function prefixes(rows: Headword[], text: string, byReading = false): Hit[] {
+  const key = foldKana(text.normalize("NFKC"));
+  const matches: Hit[] = [];
+  for (const [id, written, reading, forms, kinds, common, meaning] of rows) {
+    const spelling = byReading
+      ? undefined
+      : forms.find((form) => foldKana(form.normalize("NFKC")).startsWith(key));
+    if (spelling || foldKana(reading.normalize("NFKC")).startsWith(key)) {
+      matches.push({
+        word: { id, written: spelling ?? written, reading, forms, kinds, common, meaning },
+        path: [],
+      });
+    }
+  }
+  return byReading ? matches.sort((a, b) => a.word.reading.localeCompare(b.word.reading, "ja")) : matches;
+}
+
+export async function commonWords() {
+  return allWords(await loadCommonWords(options));
+}
+
+export async function related(word: Word) {
+  const kanji = [...new Set(word.written.match(/\p{Script=Han}/gu))].slice(0, 3);
+  const groups = await Promise.all(kanji.map((k) => wordsWithKanji(k, { ...options, limit: 7 })));
+  return unique(
+    groups
+      .flat()
+      .filter((w) => w.id !== word.id)
+      .map((w) => ({ word: w, path: [] })),
+  );
+}
+
+export async function definition(id: number) {
+  const [entry, examples] = await Promise.all([loadEntry(id, options), loadExamples(id, options)]);
+  return { entry, examples };
+}
+
+export { exampleCredit } from "@johnmorrisdotca/jisho/examples";
+
+const godan = new Map([
+  ["う", ["い", "わ", "って"]],
+  ["つ", ["ち", "た", "って"]],
+  ["る", ["り", "ら", "って"]],
+  ["ぶ", ["び", "ば", "んで"]],
+  ["む", ["み", "ま", "んで"]],
+  ["ぬ", ["に", "な", "んで"]],
+  ["く", ["き", "か", "いて"]],
+  ["ぐ", ["ぎ", "が", "いで"]],
+  ["す", ["し", "さ", "して"]],
+]);
+
+function stems({ written: term, kinds, reading }: Word) {
+  const base = term.slice(0, -1);
+  if (kinds.includes("s")) {
+    const stem = term.replace(/する$/, "") + "し";
+    return { stem, negative: stem, te: stem + "て" };
+  }
+  if (kinds.includes("k")) {
+    const stem = term === "くる" ? "き" : base;
+    return { stem, negative: term === "くる" ? "こ" : base, te: stem + "て" };
+  }
+  if (kinds.includes("i") && term.endsWith("る")) return { stem: base, negative: base, te: base + "て" };
+  const endings = godan.get(term.slice(-1));
+  if (!kinds.includes("g") || !endings) return;
+  const te = /行く$/.test(term) || term === "いく" ? "って" : endings[2];
+  return { stem: base + endings[0], negative: reading === "ある" ? "" : base + endings[1], te: base + te };
+}
+
+export function forms(word: Word): [string, string][] {
+  const parts = stems(word);
+  if (!parts) {
+    if (word.kinds.includes("a") && word.written.endsWith("い")) {
+      const stem = word.written === "いい" ? "よ" : word.written.slice(0, -1);
+      return [
+        ["過去", stem + "かった"],
+        ["否定", stem + "くない"],
+        ["て形", stem + "くて"],
+      ];
+    }
+    if (word.kinds.includes("n"))
+      return [
+        ["過去", word.written + "だった"],
+        [word.written + "ではない", word.written + "じゃない"],
+      ];
+    return [];
+  }
+  const { stem, negative, te } = parts;
+  const base = te.slice(0, -1);
+  const voiced = te.endsWith("で");
+  return [
+    ["丁寧", stem + "ます"],
+    ["否定", negative + "ない"],
+    ["て形", te],
+    ["過去", base + (voiced ? "だ" : "た")],
+    [te + "いる", te + "る"],
+    [te + "しまう", base + (voiced ? "じゃう" : "ちゃう")],
+    [te + "おく", base + (voiced ? "どく" : "とく")],
+    [negative + "なければ", negative + "なきゃ"],
+  ];
+}

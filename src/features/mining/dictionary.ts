@@ -33,7 +33,7 @@ export async function findEntry(text: string, load: (n: number) => Promise<Page>
 }
 
 const pages = new Map<number, Promise<Page>>();
-export const lookupWord: Lookup = text => findEntry(text, n => {
+function load(n: number) {
   const cached = pages.get(n);
   if (cached) return cached;
   const page = fetch("/assets/dict/" + n + ".json").then(async response => {
@@ -46,4 +46,22 @@ export const lookupWord: Lookup = text => findEntry(text, n => {
   });
   pages.set(n, page);
   return page;
-});
+}
+
+const session = crypto.randomUUID();
+export function miningLookup(text: string, entry: Entry | null, source: string) {
+  return {
+    id: crypto.randomUUID(), session, kind: "lookup", at: Date.now(), source, surface: text,
+    lemma: entry?.spelling ?? text, reading: entry?.reading ?? "", matched: !!entry,
+  };
+}
+
+export async function lookupWord(text: string, source = "mine") {
+  const entry = await findEntry(text, load);
+  if (text.length <= 100) {
+    void fetch("/api/events", {
+      method: "POST", keepalive: true, body: JSON.stringify([miningLookup(text, entry, source)]),
+    }).catch(() => undefined);
+  }
+  return entry;
+}

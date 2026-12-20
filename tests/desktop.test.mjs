@@ -120,3 +120,20 @@ test("only the original YouTube video can undo a new card and the removal surviv
   assert.equal((await (await reopened.post("home")).json()).due, 0);
   assert.equal((await reopened.fromYoutube(page, message)).added, true);
 });
+
+test("dictionary history and repeated opens persist without creating desktop cards", async t => {
+  const launch = fixture(t);
+  const app = await launch();
+  const search = { id: "search", session: "session", kind: "dictionarySearch", at: 1, query: "雨" };
+  assert.ok((await app.post("events", JSON.stringify([search]))).ok);
+  for (let i = 0; i < 2; i++) {
+    const row = { id: "word" + i, session: "session", at: 2 + i, kind: "dictionaryOpen", lemma: "雨", reading: "あめ" };
+    assert.ok((await app.post("events", JSON.stringify([row]))).ok);
+  }
+  const reloaded = await launch();
+  const history = await (await reloaded.post("dictionary")).json();
+  assert.equal(history.queries[0].query, "雨");
+  assert.equal(history.words[0].opens, 2);
+  assert.equal((await (await reloaded.post("home")).json()).due, 0);
+  assert.deepEqual(await (await reloaded.post("words")).json(), []);
+});

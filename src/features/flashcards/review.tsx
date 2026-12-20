@@ -289,7 +289,7 @@ export function Review({
   return (
     <div className="contents" ref={bind}>
       <header
-        className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium"
+        className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium max-[420px]:gap-1 max-[420px]:px-2 max-[360px]:gap-0.5 max-[360px]:px-1"
         inert={!!draft || saving}
       >
         <button
@@ -312,9 +312,9 @@ export function Review({
         </button>
         <span
           id="count"
-          className="mr-auto rounded-full px-2 py-1 text-neutral-300 backdrop-blur-md tabular-nums"
+          className="mr-auto rounded-full px-2 py-1 whitespace-nowrap text-neutral-300 backdrop-blur-md tabular-nums max-[420px]:px-1 max-[420px]:text-xs"
         >
-          残り{due}枚
+          <span className="max-[420px]:sr-only">残り</span>{due}枚
         </span>
         {shown && (
           <button id="edit" className={icon} onClick={begin} disabled={!canEdit} aria-label="カードを編集">

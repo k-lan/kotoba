@@ -38,6 +38,7 @@
     "vite": "^7.3.8"
   },
   "dependencies": {
+    "@johnmorrisdotca/jisho": "2.12.0",
     "@phosphor-icons/react": "^2.1.10",
     "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",

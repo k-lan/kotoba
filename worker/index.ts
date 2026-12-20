@@ -1,10 +1,10 @@
 import { progress, profile } from "./explorer.ts";
 import { create, undoCreation } from "./create.ts";
-import { ingest, insight } from "./intelligence.ts";
+import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
 
-interface Env { DB:D1Database; MEDIA:R2Bucket }
+interface Env { ASSETS:Fetcher; DB:D1Database; MEDIA:R2Bucket }
 declare const FILES: Record<string,string>;
 
 function asset(path: string) {
@@ -14,7 +14,7 @@ function asset(path: string) {
   return new Response(content,{headers:{"Content-Type":type+"; charset=utf-8"}});
 }
 
-async function route(request: Request, {DB,MEDIA}: Env) {
+async function route(request: Request, {DB,MEDIA,ASSETS}: Env) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (url.origin !== origin) return new Response(null,{status:404});
@@ -32,6 +32,7 @@ async function route(request: Request, {DB,MEDIA}: Env) {
   }
   if (request.method === "POST") {
     if (path === "/logout") return logout(request, DB);
+    if (path === "/api/dictionary") return dictionaryHistory(DB);
     if (path === "/api/events") return ingest(DB,request);
     if (path === "/api/word") return insight(DB,request);
     if (path === "/api/progress") return progress(DB);
@@ -49,6 +50,10 @@ async function route(request: Request, {DB,MEDIA}: Env) {
       const { results } = await DB.prepare("SELECT id,term word,reading,source_status status,detail FROM vocabulary LEFT JOIN lookup_details USING(id) ORDER BY term").all();
       return Response.json(results);
     }
+  }
+  if (path.startsWith("/assets/") && request.method !== "POST") {
+    const response = await ASSETS.fetch(request);
+    return new Response(response.body, response);
   }
   return asset(page ? "/index.html" : path);
 }
