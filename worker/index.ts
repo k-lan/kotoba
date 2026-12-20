@@ -1,4 +1,5 @@
 import { api, pagePaths } from "../src/contracts.ts";
+import { translationModel, type ModelConfig } from "./translate.ts";
 import { expressions } from "./expressions.ts";
 import { examples, progress, profile } from "./explorer.ts";
 import { create, savedCards, undoCreation } from "./create.ts";
@@ -6,7 +7,7 @@ import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
 
-interface Env { ASSETS:Fetcher; DB:D1Database; MEDIA:R2Bucket }
+interface Env extends ModelConfig { ASSETS:Fetcher; DB:D1Database; MEDIA:R2Bucket }
 declare const FILES: Record<string,string>;
 
 function asset(path: string) {
@@ -16,7 +17,8 @@ function asset(path: string) {
   return new Response(content,{headers:{"Content-Type":type+"; charset=utf-8"}});
 }
 
-async function route(request: Request, {DB,MEDIA,ASSETS}: Env) {
+async function route(request: Request, env: Env) {
+  const {DB,MEDIA,ASSETS} = env;
   const url = new URL(request.url);
   const path = url.pathname;
   if (url.origin !== origin) return new Response(null,{status:404});
@@ -35,7 +37,7 @@ async function route(request: Request, {DB,MEDIA,ASSETS}: Env) {
   }
   if (request.method === "POST") {
     if (path === api.logout) return logout(request, DB);
-    if (path === api.expressions) return expressions(DB, request);
+    if (path === api.expressions) return expressions(DB, request, translationModel(env));
     if (path === api.dictionary) return dictionaryHistory(DB);
     if (path === api.events) return ingest(DB,request);
     if (path === api.examples) return examples(DB, request);

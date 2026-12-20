@@ -6,7 +6,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 
 - **復習** shows today's progress, the review queue and statistics. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
 - **例文採集** opens YouTube or an MKV on desktop. On a phone, add a card manually or open a recent card to see its sentence, image and audio. New video cards store the clip time and source type. MKV names and file paths stay on the device.
-- **ことば** groups the dictionary, vocabulary and missed expressions. **未習得** filters vocabulary by source status. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. It also displays any saved Japanese alternatives. Translation generation is separate.
+- **ことば** groups the dictionary, vocabulary and missed expressions. **未習得** filters vocabulary by source status. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
 
 ## Development
 
@@ -21,6 +21,24 @@ pnpm check
 Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required.
 
 The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, tests and the production bundle.
+
+## 言いたかったけど、言えなかったリスト
+
+Open **ことば → 言えなかった表現**. Enter what you wanted to say in English, optionally adding who you were talking to and any Japanese you already have. **保存のみ** saves the note privately. **保存して提案を見る** saves first, then asks Claude for a casual phrasing (タメ口), a polite one (丁寧語) and another suited to your situation (別の言い方). Each comes with an English usage note. The entry also includes reusable words and patterns. You can request suggestions on a saved note later, including after a failed request. Only the selected entry’s English, context and Japanese notes go to Anthropic.
+
+Tap a term you couldn't recall to bookmark it. **練習候補** ranks terms by the number of entries you marked, then by the number of distinct entries containing the term. Selecting a term shows its source notes. The directory matches spelling and reading, normalizes kana and excludes known or ignored terms from practice unless you mark them. **単語帳** also searches these terms, readings and English glosses. No imported vocabulary status or review schedule changes.
+
+**JSON を読み込む** accepts a UTF-8 JSON array of up to 50 entries (under 128 KiB). Use a stable unique ID per note. Existing IDs are skipped. Each entry needs four string fields. Separate Japanese alternatives with newlines in `notes`.
+
+```json
+[{"id":"rain-1","english":"It might rain.","context":"Texting a friend","notes":"雨かな。"}]
+```
+
+### Translation setup
+
+- Apply `migrations/0011_expressions.sql` to the existing D1 database before deploying. In Cloudflare Workers & Pages, open **kotoba → Settings → Variables and Secrets** and add `ANTHROPIC_API_KEY` as a **Secret**.
+- For local translation, put `ANTHROPIC_API_KEY=…` in the ignored `.env.local` at the repository root and restart `pnpm dev`. Use a private localhost server. Development data resets on restart. Without a key, saving, browsing and importing work and the tests simulate the provider.
+- The Vercel AI SDK calls Anthropic directly. The model defaults to `claude-opus-5-5`. Set `ANTHROPIC_MODEL` in `.env.local` for development or add an `ANTHROPIC_MODEL` text binding in `cloudflare.config.ts` for production. To switch providers, change `translationModel` in `worker/translate.ts` to return another SDK language model and update its secret and the in-app disclosure.
 
 ## Mac desktop app
 

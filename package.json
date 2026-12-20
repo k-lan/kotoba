@@ -36,18 +36,21 @@
     "vite": "^7.3.8"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.125",
     "@johnmorrisdotca/jisho": "2.12.0",
     "@phosphor-icons/react": "^2.1.10",
     "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",
     "@tanstack/react-query": "^5.108.8",
     "@tanstack/react-router": "^1.171.0",
+    "ai": "7.1.15",
     "clsx": "^2.1.1",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.7.3",
-    "ts-fsrs": "5.4.2"
+    "ts-fsrs": "5.4.2",
+    "zod": "4.6.7"
   },
   "engines": {
     "node": "24.x"

@@ -1,3 +1,4 @@
+import { loadEnv } from "vite";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
@@ -15,7 +16,7 @@ function examples(db) {
   }
 }
 
-export function studyFixture({ sample = false } = {}) {
+export function studyFixture({ sample = false, modelConfig = {} } = {}) {
   const DB = memoryD1();
   const packs = new Map();
   const MEDIA = {
@@ -48,18 +49,24 @@ export function studyFixture({ sample = false } = {}) {
     },
     handle(request) {
       request.headers.set("Cookie", "__Host-kotoba=" + token);
-      return worker.fetch(request, { DB, MEDIA });
+      return worker.fetch(request, { DB, MEDIA, ...modelConfig });
     },
   };
 }
 
 export function devStudy(server) {
-  const fixture = studyFixture({ sample: true });
+  const modelConfig = loadEnv(server.config.mode, process.cwd(), "ANTHROPIC_");
+  const fixture = studyFixture({ sample: true, modelConfig });
   server.httpServer?.once("close", fixture.close);
   server.middlewares.use(async (req, res, next) => {
     if (req.method !== "POST") return next();
     if (req.url === "/logout") return res.writeHead(204).end();
     if (!req.url.startsWith("/api/")) return next();
+    if (req.url.startsWith("/api/expressions") && modelConfig.ANTHROPIC_API_KEY &&
+        (req.headers.origin !== "http://" + req.headers.host ||
+          !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
+      return res.writeHead(403).end();
+    }
     try {
       const response = await fixture.handle(new Request(origin + req.url, {
         method: "POST", headers: { ...req.headers, origin }, body: req, duplex: "half",

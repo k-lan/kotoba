@@ -1,9 +1,10 @@
 import { api } from "../../contracts.ts";
-import { type ReactNode, lazy, Suspense, useCallback, useDeferredValue, useState } from "react";
+import { type ReactNode, lazy, Suspense, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Input, Select, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 import { CaretRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { wordsQuery, label, normalize, type Word } from "./data.ts";
+import { directory, expressionsQuery, key } from "./directory.ts";
 import type { Hit } from "./lexicon.ts";
 import { useRecorder } from "./activity.ts";
 import { Entry } from "./explorer.tsx";
@@ -21,6 +22,11 @@ export function Words({
   const input = useDeferredValue(text).trim();
   const query = normalize(input);
   const { data, error } = useQuery(wordsQuery);
+  const history = useQuery(expressionsQuery);
+  const expressions = useMemo(
+    () => directory(data?.bySpelling ?? new Map(), history.data ?? []).terms,
+    [data, history.data],
+  );
   const { record, save } = useRecorder(access.session, "vocabulary");
   const terms = useQuery({
     queryKey: ["jmdictSearch", input],
@@ -55,7 +61,8 @@ export function Words({
     if (!matches(w)) continue;
     if (!query || fields.includes(query)) groups[0].push(w);
     else if (fields.some((f) => f.startsWith(query))) groups[1].push(w);
-    else if (fields.some((f) => f.includes(query)) || status.includes(query)) groups[2].push(w);
+    else if (fields.some((f) => f.includes(query)) || status.includes(query) ||
+      (expressions.size && normalize(expressions.get(key(w))?.meaning ?? "").includes(query))) groups[2].push(w);
   }
   const parts = !statusMatch && terms.data?.some((hit) => hit.surface) ? terms.data : undefined;
   const profile = ({ word }: Hit) =>
@@ -63,7 +70,11 @@ export function Words({
   const sentence = parts?.filter((hit) => matches(profile(hit)));
   const linked = sentence && new Set(sentence.map(profile));
   const hits = linked ? groups.flat().filter((w) => !linked.has(w)) : groups.flat();
-  const count = hits.length + (sentence?.length ?? 0);
+  const extra = query && statusFilter === "すべて" && group === "すべての習熟度"
+    ? [...expressions.values()].filter(term => !data?.bySpelling.has(key(term)) &&
+        [term.word,term.reading,term.meaning].some(value => normalize(value).includes(query)))
+    : [];
+  const count = hits.length + (sentence?.length ?? 0) + extra.length;
   if (progress && sort !== "標準") {
     const score = (w?: Word) => {
       const r = w && progress.map.get(w.id);
@@ -76,6 +87,7 @@ export function Words({
   function status(w?: Word) {
     if (!w) return null;
     const s = progress?.map.get(w.id);
+    const term = expressions.get(key(w));
     return (
       <button
         aria-label={w.word + "の詳細"}
@@ -84,6 +96,7 @@ export function Words({
       >
         <span>
           {s ? progress?.category(w.id) : label(w.status)}
+          {term && <span className="block text-mint">表現 {term.count}件</span>}
           {s && (
             <span className="block text-emerald-200">
               {sort === "時間が長い順"
@@ -186,6 +199,23 @@ export function Words({
         key={input + statusFilter}
         className="min-h-40 flex-1 [#words_&]:h-[min(44dvh,380px)] [#words_&]:flex-none overflow-auto overscroll-contain"
       >
+        {extra.length > 0 && (
+          <ul aria-label="言えなかった表現の単語" className="divide-y divide-white/10">
+            {extra.slice(0,limit).map(term => (
+              <li key={key(term)}>
+                <button className="flex min-h-16 w-full items-center gap-2 py-2 text-left wrap-anywhere"
+                  onClick={event => access.lookup([term.word,term.reading],event.currentTarget)}>
+                  <span className="flex-1">
+                    <strong>{term.word}</strong>
+                    {term.word !== term.reading && <span className="ml-2 text-sm text-subtle">{term.reading}</span>}
+                    <span className="block text-sm text-subtle" lang="en">{term.meaning}</span>
+                  </span>
+                  <span className="text-xs text-mint">表現 {term.count}件</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {sentence && (
           <div ref={searched}>
             <Suspense fallback={<p>読み込み中…</p>}>
@@ -226,7 +256,7 @@ export function Words({
           {Array.from({ length: Math.ceil(Math.min(hits.length, limit) / 50) }, (_, i) => (
             <WordRows key={i} words={hits.slice(i * 50, (i + 1) * 50)} access={access} status={status} />
           ))}
-          {hits.length > limit && (
+          {(hits.length > limit || extra.length > limit) && (
             <li>
               <button className={pill} onClick={() => extend((n) => n + 50)}>
                 もっと見る
