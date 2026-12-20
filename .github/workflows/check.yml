@@ -9,7 +9,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .node-version
+          node-version: 24
       - run: npm install --global pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@v5
+        id: dictionary
+        with:
+          path: .build/dictionary/pages
+          key: dictionary-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'tools/headwords.mjs', 'tools/dictionary*.mjs') }}
       - run: pnpm check
+      - uses: actions/cache/save@v5
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.dictionary.outputs.cache-hit != 'true'
+        with:
+          path: .build/dictionary/pages
+          key: ${{ steps.dictionary.outputs.cache-primary-key }}

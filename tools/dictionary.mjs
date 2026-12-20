@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { headwords, notices } from "./headwords.mjs";
+import { cachedPages, dictionaryKey } from "./dictionary-cache.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 
 function data(folder) {
@@ -69,11 +70,18 @@ export function dictionary() {
       });
     },
     async generateBundle() {
-      const data = await headwords();
-      for (const [key, source] of data)
-        this.emitFile({ type:"asset", fileName:"assets/heads/" + key + ".json", source });
+      const start = performance.now();
+      const directory = process.env.KOTOBA_DICTIONARY_CACHE || ".build/dictionary";
+      const { pages, hit } = await cachedPages(directory, dictionaryKey(), async () => {
+        const results = new Map();
+        for (const [key, json] of await headwords()) results.set("heads/" + key + ".json", json);
+        for (const [key, json] of Object.entries(shards())) results.set("dict/" + key + ".json", json);
+        return results;
+      });
+      console.log("Dictionary cache", hit ? "hit" : "miss", pages.size, "pages", Math.round(performance.now()-start) + "ms");
+      for (const [name, source] of pages)
+        this.emitFile({ type:"asset", fileName:"assets/" + name, source });
       this.emitFile({ type:"asset", fileName:"assets/heads/credits.txt", source:notices() });
-      Object.entries(shards()).forEach(([n, source]) => this.emitFile({ type:"asset", fileName:"assets/dict/" + n + ".json", source }));
     },
   };
 }

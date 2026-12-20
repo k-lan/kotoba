@@ -46,7 +46,7 @@ Open **~/Applications/復習.app**. A packaged launch requests a compatible inte
 
 Run `pnpm desktop` for local interface development. For changes to Electron, its bridge, the YouTube overlay or packaged dictionary, quit the app and run `pnpm desktop:build` on macOS. It packages and ad-hoc signs the native shell for the current CPU, verifies it, installs it in ~/Applications and sends the previous copy to Trash. This personal build has no Developer ID or notarization.
 
-Run `pnpm clean` between builds to remove generated web, desktop and Worker outputs under `.build/` and generated Cloudflare output and types. This leaves dependencies, local extensions, private data and the installed app in place. Run `pnpm check` again before a prebuilt deployment.
+Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker outputs, the local dictionary cache under `.build/`, and generated Cloudflare output and types. This leaves dependencies, local extensions, private data and the installed app in place. Run `pnpm check` again before a prebuilt deployment.
 
 Both the development and packaged desktop apps use the live library at `https://fluffest.com`. Use `pnpm dev` in a browser for the synthetic deck. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.
 
@@ -162,6 +162,10 @@ The mining model uses seconds for cues, clip bounds and frame times. A source su
 ## Hosting
 
 Cloudflare Workers Builds watches `main`. It runs `node tools/check.mjs --web` and deploys with `./node_modules/.bin/cf deploy --prebuilt`. Rules, tests and all three TypeScript checks run concurrently with bundling and must all pass before deployment. Local `pnpm check` and GitHub Actions also stage the desktop app and verify a deployment dry run.
+
+The production trigger uses the build image's default Node 24. Keep the Node 24 requirement in `package.json` and GitHub Actions. Documentation, tests, workflow files, the YouTube overlay and native-only Electron files are excluded from Workers Builds. Mixed pushes still deploy. Keep `tools/desktop/interface.mjs` and `src/features/desktop` in scope because the web bundle uses them.
+
+Vite caches the generated dictionary JSON in `.build/dictionary/pages`. A matching lockfile, installed dictionary versions, generation scripts and checksum are required for a hit. Missing or damaged caches regenerate automatically. GitHub Actions restores this file on all checks and saves it only on successful pushes to `main`. Workers Builds sets `KOTOBA_DICTIONARY_CACHE` to a dedicated subdirectory of the cached pnpm store. The build log reports whether the dictionary was reused.
 
 The Worker uses the `AI`, `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply pending migrations through `migrations/0012_vocabulary.sql` before publishing this version. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
 

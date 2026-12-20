@@ -1,6 +1,6 @@
 import { lstat, rm, rmdir } from "node:fs/promises";
 
-for (const [root, outputs] of [[".build", ["web", "worker", "desktop"]], [".cloudflare", ["output", "types"]]]) {
+for (const [root, outputs] of [[".build", ["web", "worker", "desktop", "dictionary"]], [".cloudflare", ["output", "types"]]]) {
   const base = new URL("../" + root + "/", import.meta.url);
   const dir = await lstat(new URL("../" + root, import.meta.url)).catch(error => {
     if (error.code !== "ENOENT") throw error;
