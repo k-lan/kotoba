@@ -5,11 +5,10 @@ import { commonWords, initials, loadPage, pageFor, prefixes, search, unique, typ
 import { DictionaryEntry, Results } from "./dictionary-entry.tsx";
 import { useActivity, type Totals } from "./activity.ts";
 import { pill } from "./learning.ts";
-import type { SelectControl } from "./words.tsx";
+import { Select } from "../../ui.tsx";
 
 type Props = {
   card: string | undefined;
-  Select: SelectControl;
   initial: string;
   initialHit: Hit | undefined;
   session: string;
@@ -29,7 +28,7 @@ const muted = "py-4 text-center text-sm text-neutral-400";
 const retry = "my-2 text-sm text-red-200 underline";
 const tabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 
-export default function Dictionary({ card, Select, initial, initialHit, session, source, clean }: Props) {
+export default function Dictionary({ card, initial, initialHit, session, source, clean }: Props) {
   const { history, save, record } = useActivity(session, source, card);
   const [text, type] = useState(initial);
   const [query, setQuery] = useState(initial);
@@ -171,10 +170,10 @@ export default function Dictionary({ card, Select, initial, initialHit, session,
     }
   }
   return (
-    <div ref={mount}>
+    <div ref={mount} className="flex h-full flex-col">
       <form
         role="search"
-        className="flex items-center gap-1 rounded-2xl bg-white/8 px-1.5 focus-within:ring-1 focus-within:ring-emerald-200/60"
+        className="flex items-center gap-1 rounded-2xl bg-surface px-1.5 [#dictionary_&]:bg-white/8 focus-within:ring-1 focus-within:ring-emerald-200/60"
         onSubmit={(event) => {
           event.preventDefault();
           if (composing.current) return;
@@ -192,7 +191,7 @@ export default function Dictionary({ card, Select, initial, initialHit, session,
         </button>
         <input
           ref={input}
-          autoFocus={!initial}
+          autoFocus={!initial && matchMedia("(pointer: fine)").matches}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -242,7 +241,7 @@ export default function Dictionary({ card, Select, initial, initialHit, session,
         </p>
       )}
       <div
-        className="mt-2 h-[min(60dvh,580px)] overflow-y-auto overscroll-contain pr-1"
+        className="mt-2 min-h-40 flex-1 [#dictionary_&]:h-[min(60dvh,580px)] [#dictionary_&]:flex-none overflow-y-auto overscroll-contain pr-1"
         ref={viewport}
         key={revision + "/" + tab + "/" + section + "/" + stack.length + "/" + commonOnly}
       >
@@ -261,7 +260,7 @@ export default function Dictionary({ card, Select, initial, initialHit, session,
           />
         ) : (
           <>
-            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 bg-neutral-900 py-2">
+            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 bg-canvas py-2 [#dictionary_&]:bg-neutral-900">
               {query ? (
                 <>
                   <button

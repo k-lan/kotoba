@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button } from "./primitives.tsx";
+import { Button } from "../../ui.tsx";
 
 export function Login({ desktop }: { desktop: Pick<Desktop, "login" | "onLogin"> }) {
   const [message, status] = useState("");

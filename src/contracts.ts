@@ -1,3 +1,5 @@
+export const pagePaths = ["/", "/review", "/mine", "/words"];
+
 export const api = Object.freeze({
   home: "/api/home",
   today: "/api/today",
@@ -7,10 +9,13 @@ export const api = Object.freeze({
   edit: "/api/edit",
   words: "/api/words",
   word: "/api/word",
+  examples: "/api/examples",
+  expressions: "/api/expressions",
   dictionary: "/api/dictionary",
   profile: "/api/profile",
   progress: "/api/progress",
   events: "/api/events",
+  cards: "/api/cards",
   create: "/api/create",
   undoCreation: "/api/create/undo",
   media: "/api/media",
@@ -28,3 +33,14 @@ export type CardMedia = { audio: File; image: File };
 export type CardDraft = CardFields & Partial<CardMedia> & { origin?: CardOrigin };
 export type Creation = { receipt: string; source?: string };
 export type SaveResult = { added: false } | ({ added: true } & Creation);
+
+export type SavedCard = CardFields & {
+  id: string;
+  audio: string | null;
+  image: string | null;
+  source: string;
+  startMs: number | null;
+  created: number;
+};
+
+export type CardPage = { items: SavedCard[]; next: number | null };

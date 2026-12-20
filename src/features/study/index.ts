@@ -5,6 +5,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { post, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
 
 export { mediaQuery, statsQuery, type Today };
+export const loadRecentCards = () => import("./recent.tsx");
 export const loadStats = () => import("./stats.tsx");
 
 export function interval(ms: number) {
@@ -62,6 +63,7 @@ export function useStudy(reviewing: boolean) {
       await post(api.edit, JSON.stringify({ id: card.id, before: { ja, target, definition }, after }));
     },
     onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["cards"] });
       void client.invalidateQueries({ queryKey: ["learning"] });
     },
     onError: (_, vars) => {
@@ -141,6 +143,7 @@ export function useStudy(reviewing: boolean) {
     } else report("ログアウトできませんでした。");
   }
   function refresh() {
+    void client.invalidateQueries({ queryKey: ["cards"] });
     if (busy) return;
     report("");
     void client.invalidateQueries({ queryKey: queue.queryKey });

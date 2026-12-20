@@ -61,3 +61,17 @@ export async function profile(db: D1Database, request: Request) {
     actions: actions?.results,
   });
 }
+
+export async function examples(db: D1Database, request: Request) {
+  if (Number(request.headers.get("Content-Length")) > 32768) return new Response(null, { status: 413 });
+  const ids: unknown = await request.json().catch(() => null);
+  if (!Array.isArray(ids) || ids.length > 50 || ids.some(id => typeof id !== "string" || id.length > 512))
+    return new Response(null, { status: 400 });
+  const { results } = await db.prepare(`SELECT ids.value id,substr(c.sentence,1,200) sentence,
+      coalesce(c.raw->>'$.title',c.source) source
+    FROM json_each(?) ids JOIN contexts c ON c.id=(
+      SELECT x.id FROM word_contexts w JOIN live_contexts x ON x.id=w.context_id
+      WHERE w.word_id=ids.value ORDER BY w.position<0 DESC,x.recorded_ms DESC LIMIT 1
+    )`).bind(JSON.stringify(ids)).all();
+  return Response.json(results);
+}

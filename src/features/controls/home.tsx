@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
-import { ArrowRightIcon } from "@phosphor-icons/react";
-import { Button } from "./primitives.tsx";
+import { ArrowRightIcon, ChartBarIcon } from "@phosphor-icons/react";
+import { Button } from "../../ui.tsx";
 
 interface Props {
   card: { due: number; reviewed: number; wake: number | null } | undefined;
@@ -9,10 +8,9 @@ interface Props {
   start: () => void;
   stats: () => void;
   emptyAction: string;
-  children: ReactNode;
 }
 
-export function HomePanel({ card, busy, error, start, stats, emptyAction, children }: Props) {
+export function HomePanel({ card, busy, error, start, stats, emptyAction }: Props) {
   const { due = 0, reviewed = 0, wake } = card ?? {};
   const date = new Date().toLocaleDateString("ja-JP", {
     month: "long",
@@ -32,55 +30,66 @@ export function HomePanel({ card, busy, error, start, stats, emptyAction, childr
         })
       : "";
   return (
-    <>
-      <header className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium">
-        {children}
-      </header>
-      <div
-        id="home"
-        className="my-auto flex max-h-full w-full max-w-sm flex-col overflow-y-auto px-6 py-20 text-center"
-      >
-        <p className="text-sm font-medium tracking-wide text-neutral-400">{date}</p>
-        <h1 className="mt-3 text-xl font-semibold">今日の復習</h1>
-        <div className="relative mx-auto my-[min(5dvh,36px)] grid size-[min(51vw,30dvh,210px)] place-items-center">
-          <svg
-            viewBox="0 0 100 100"
-            className="absolute inset-0 -rotate-90"
-            fill="none"
-            strokeWidth="3.5"
-            aria-hidden="true"
+    <div
+      id="home"
+      className="my-auto flex w-full max-w-[294px] flex-col items-center px-6 py-6 text-center compact:grid compact:max-w-[524px] compact:grid-cols-[1fr_246px] compact:gap-x-6 compact:py-2"
+    >
+      <p className="text-sm font-medium tracking-wide text-subtle">{date}</p>
+      <h1 className="mt-2 text-2xl font-semibold">今日の復習</h1>
+      <div className="relative mx-auto mt-[clamp(16px,4dvh,32px)] mb-3 grid size-[clamp(128px,min(59vw,34dvh),240px)] place-items-center compact:col-start-1 compact:row-span-5 compact:row-start-1 compact:my-0 compact:size-[min(40dvh,190px)]">
+        <svg
+          viewBox="0 0 100 100"
+          className="absolute inset-0 -rotate-90"
+          fill="none"
+          strokeWidth="3.8"
+          aria-hidden="true"
+        >
+          <circle cx="50" cy="50" r="47" stroke="currentColor" className="text-[#242b27]" />
+          <circle
+            cx="50"
+            cy="50"
+            r="47"
+            pathLength="100"
+            stroke="currentColor"
+            strokeLinecap="round"
+            opacity={reviewed ? 1 : 0}
+            strokeDasharray="100"
+            strokeDashoffset={100 - progress}
+            className="text-mint motion-safe:transition-[stroke-dashoffset]"
+          />
+        </svg>
+        <div className="grid gap-1">
+          <span className="text-sm text-subtle">残り</span>
+          <strong
+            id="remaining"
+            className={
+              "leading-[1.1] font-medium tracking-[-0.065em] tabular-nums " +
+              (due >= 1000 ? "text-4xl" : "text-[clamp(2.6rem,9dvh,4.5rem)]")
+            }
           >
-            <circle cx="50" cy="50" r="47" stroke="currentColor" className="text-neutral-800" />
-            <circle
-              cx="50"
-              cy="50"
-              r="47"
-              pathLength="100"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeDasharray="100"
-              strokeDashoffset={100 - progress}
-              className="text-emerald-200 motion-safe:transition-[stroke-dashoffset]"
-            />
-          </svg>
-          <div className="grid gap-1">
-            <span className="text-sm text-neutral-400">残り</span>
-            <strong id="remaining" className="text-5xl font-medium tracking-tight tabular-nums">
-              {card ? due.toLocaleString("ja-JP") : "—"}
-            </strong>
-          </div>
+            {card ? due.toLocaleString("ja-JP") : "—"}
+          </strong>
+          <span className="text-sm text-subtle">枚</span>
         </div>
-        <div className="mb-7 text-sm text-neutral-400" aria-live="polite">
-          {card ? "復習済み " + reviewed + "回" + next : error ? "" : "読み込み中…"}
-        </div>
-        <Button id="start" variant="default" size="lg" onClick={start} disabled={busy}>
-          {card && !due ? emptyAction : reviewed ? "復習を続ける" : "復習を始める"}
-          <ArrowRightIcon size={21} weight="bold" />
-        </Button>
-        <Button id="history" variant="ghost" className="mt-2 min-h-12 text-sm" onClick={stats}>
-          統計を見る
-        </Button>
       </div>
-    </>
+      <div
+        className="mb-[clamp(16px,4dvh,32px)] text-sm text-subtle compact:mt-2 compact:mb-4"
+        aria-live="polite"
+      >
+        {card
+          ? "復習済み " + reviewed.toLocaleString() + " / " + (reviewed + due).toLocaleString() + next
+          : error
+            ? ""
+            : "読み込み中…"}
+      </div>
+      <Button id="start" className="w-full" variant="default" size="lg" onClick={start} disabled={busy}>
+        {card && !due ? emptyAction : reviewed ? "復習を続ける" : "復習を始める"}
+        <ArrowRightIcon size={21} weight="bold" />
+      </Button>
+      <Button id="history" variant="ghost" className="mt-2 min-h-11 text-sm text-subtle" onClick={stats}>
+        <ChartBarIcon size={17} />
+        統計を見る
+      </Button>
+    </div>
   );
 }

@@ -1,28 +1,20 @@
-import { type ComponentType, lazy, Suspense, useCallback, useDeferredValue, useState } from "react";
+import { api } from "../../contracts.ts";
+import { type ReactNode, lazy, Suspense, useCallback, useDeferredValue, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CaretRightIcon } from "@phosphor-icons/react";
+import { Input, Select, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
+import { CaretRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { wordsQuery, label, normalize, type Word } from "./data.ts";
 import type { Hit } from "./lexicon.ts";
 import { useRecorder } from "./activity.ts";
 import { Entry } from "./explorer.tsx";
-import { detail, pill, progressQuery, seconds, type Access } from "./learning.ts";
+import { detail, pill, post, progressQuery, seconds, type Access } from "./learning.ts";
 
 const Results = lazy(async () => ({ default: (await import("./dictionary-entry.tsx")).Results }));
 
-export type SelectControl = ComponentType<{
-  label: string;
-  value: string;
-  disabled: boolean;
-  options: readonly string[];
-  onValueChange: (value: string) => void;
-}>;
-
 export function Words({
-  Select,
   openEntry,
   ...access
 }: Access & {
-  Select: SelectControl;
   openEntry: (text: string, hit: Hit) => void;
 }) {
   const [text, setText] = useState("");
@@ -46,15 +38,21 @@ export function Words({
   const stats = useQuery(progressQuery);
   const progress = stats.data;
   const [word, select] = useState<Word>();
-  const [group, filter] = useState("すべて");
+  const [statusFilter, setStatus] = useState("すべて");
+  const [group, filter] = useState("すべての習熟度");
   const [limit, extend] = useState(50);
   const [sort, order] = useState("標準");
   if (word) return <Entry word={word} access={access} progress={progress} back={() => select(undefined)} />;
+  const matches = (word?: Word) =>
+    (statusFilter === "すべて" || (word ? label(word.status) === statusFilter : statusFilter === "未習得")) &&
+    (group === "すべての習熟度" || (word && progress?.category(word.id) === group));
   let statusMatch = false;
+  let unknown = 0;
   const groups: [Word[], Word[], Word[]] = [[], [], []];
   for (const { word: w, fields, status } of data?.index ?? []) {
     if (query && status.includes(query)) statusMatch = true;
-    if (group !== "すべて" && progress?.category(w.id) !== group) continue;
+    if (status === "未習得") unknown++;
+    if (!matches(w)) continue;
     if (!query || fields.includes(query)) groups[0].push(w);
     else if (fields.some((f) => f.startsWith(query))) groups[1].push(w);
     else if (fields.some((f) => f.includes(query)) || status.includes(query)) groups[2].push(w);
@@ -62,10 +60,7 @@ export function Words({
   const parts = !statusMatch && terms.data?.some((hit) => hit.surface) ? terms.data : undefined;
   const profile = ({ word }: Hit) =>
     data?.bySpelling.get(normalize(word.written) + "\n" + normalize(word.reading));
-  const sentence = parts?.filter((hit) => {
-    const saved = profile(hit);
-    return group === "すべて" || (saved && progress?.category(saved.id) === group);
-  });
+  const sentence = parts?.filter((hit) => matches(profile(hit)));
   const linked = sentence && new Set(sentence.map(profile));
   const hits = linked ? groups.flat().filter((w) => !linked.has(w)) : groups.flat();
   const count = hits.length + (sentence?.length ?? 0);
@@ -84,7 +79,7 @@ export function Words({
     return (
       <button
         aria-label={w.word + "の詳細"}
-        className="flex min-h-12 shrink-0 items-center gap-1 px-1 text-right text-xs text-neutral-400"
+        className="flex min-h-12 shrink-0 items-center gap-3 rounded-xl px-2 hover:bg-white/5 text-right text-xs text-neutral-400"
         onClick={() => select(w)}
       >
         <span>
@@ -104,31 +99,60 @@ export function Words({
     );
   }
   return (
-    <>
+    <div className="flex h-full flex-col gap-3">
       {stats.error && (
         <button className="mt-3 text-sm text-red-200" onClick={() => void stats.refetch()}>
           学習記録を再取得
         </button>
       )}
-      <input
-        autoFocus
-        type="search"
-        id="search"
-        className="my-3 w-full rounded-xl bg-white/10 p-3 text-lg"
-        aria-label="単語を検索"
-        placeholder="単語・文・読み・状態で検索"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          extend(50);
-        }}
-      />
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+        <div className="relative flex-1">
+          <MagnifyingGlassIcon
+            aria-hidden
+            className="pointer-events-none absolute top-4 left-4 text-subtle"
+          />
+          <Input
+            type="search"
+            id="search"
+            className="pl-11 [#words_&]:bg-white/10"
+            aria-label="単語を検索"
+            placeholder="単語・文・読み・状態で検索"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              extend(50);
+            }}
+          />
+        </div>
+        <ToggleGroup
+          type="single"
+          aria-label="単語の状態"
+          value={statusFilter}
+          onValueChange={(value) => {
+            if (value) {
+              setStatus(value);
+              extend(50);
+            }
+          }}
+        >
+          {["すべて", "未習得", "カード", "習得済み"].map((status) => (
+            <ToggleGroupItem key={status} value={status} className="max-[360px]:text-xs">
+              {status}
+              {status === "未習得" && data && (
+                <span className="text-xs tabular-nums max-[360px]:hidden">
+                  {unknown.toLocaleString("ja-JP", { notation: "compact" })}
+                </span>
+              )}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Select
           label="習熟度"
           value={group}
           disabled={!progress}
-          options={["すべて", "苦手", "要確認", "安定", "学習中", "未評価"]}
+          options={["すべての習熟度", "苦手", "要確認", "安定", "学習中", "未評価"]}
           onValueChange={(value) => {
             filter(value);
             extend(50);
@@ -157,7 +181,11 @@ export function Words({
           辞書を再検索
         </button>
       )}
-      <div id="results" key={input} className="mt-2 h-[min(44dvh,380px)] overflow-auto overscroll-contain">
+      <div
+        id="results"
+        key={input + statusFilter}
+        className="min-h-40 flex-1 [#words_&]:h-[min(44dvh,380px)] [#words_&]:flex-none overflow-auto overscroll-contain"
+      >
         {sentence && (
           <div ref={searched}>
             <Suspense fallback={<p>読み込み中…</p>}>
@@ -191,18 +219,12 @@ export function Words({
             </a>
           </div>
         )}
+        {data && !count && !terms.isFetching && (
+          <p className="py-12 text-center text-sm text-subtle">該当する単語はありません。</p>
+        )}
         <ul key={group + sort} className="divide-y divide-white/10">
-          {hits.slice(0, limit).map((w) => (
-            <li key={w.id} className="flex items-center gap-1">
-              <button
-                className="flex min-h-14 min-w-0 flex-1 flex-wrap items-center gap-x-2 rounded-xl px-1 py-2 text-left hover:bg-white/5"
-                onClick={(e) => access.lookup(detail(w), e.currentTarget)}
-              >
-                <span className="wrap-anywhere">{w.word}</span>
-                <span className="text-sm text-neutral-400">{w.word !== w.reading && w.reading}</span>
-              </button>
-              {status(w)}
-            </li>
+          {Array.from({ length: Math.ceil(Math.min(hits.length, limit) / 50) }, (_, i) => (
+            <WordRows key={i} words={hits.slice(i * 50, (i + 1) * 50)} access={access} status={status} />
           ))}
           {hits.length > limit && (
             <li>
@@ -213,6 +235,60 @@ export function Words({
           )}
         </ul>
       </div>
-    </>
+    </div>
   );
+}
+
+type Example = { id: string; sentence: string; source: string };
+
+function WordRows({
+  words,
+  access,
+  status,
+}: {
+  words: Word[];
+  access: Access;
+  status: (word: Word) => ReactNode;
+}) {
+  const ids = words.map((w) => w.id);
+  const examples = useQuery({
+    queryKey: ["learning", "examples", ids],
+    queryFn: async () => {
+      const rows = await post<Example[]>(api.examples, ids);
+      return new Map(rows.map((row) => [row.id, row]));
+    },
+    staleTime: 300000,
+  });
+  return words.map((word) => {
+    const example = examples.data?.get(word.id);
+    return (
+      <li key={word.id} className="flex items-center gap-1">
+        <button
+          className="flex min-h-16 min-w-0 flex-1 flex-col justify-center gap-1 rounded-xl px-1 py-3 text-left hover:bg-white/5 sm:min-h-[76px] sm:flex-row sm:items-center sm:gap-5"
+          onClick={(event) => access.lookup(detail(word), event.currentTarget)}
+        >
+          <span className="flex min-w-0 items-baseline gap-2 sm:w-1/4 sm:flex-col sm:gap-0">
+            <span className="text-lg font-semibold wrap-anywhere sm:text-xl">{word.word}</span>
+            {word.word !== word.reading && (
+              <span className="text-sm text-subtle wrap-anywhere">{word.reading}</span>
+            )}
+          </span>
+          <span className="min-w-0 truncate text-sm text-subtle sm:flex-1 sm:text-base sm:text-neutral-200">
+            {example && access.clean(example.sentence)}
+          </span>
+          <span className="hidden w-28 truncate text-sm text-subtle md:block">
+            {example && sourceName(example.source)}
+          </span>
+        </button>
+        {status(word)}
+      </li>
+    );
+  });
+}
+
+function sourceName(source: string) {
+  if (source.startsWith("youtube:")) return "YouTube";
+  if (source === "mkv") return "動画ファイル";
+  if (source === "deck" || source === "edit" || source === "card") return "カード";
+  return source;
 }

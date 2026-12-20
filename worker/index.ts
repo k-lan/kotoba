@@ -1,6 +1,7 @@
-import { api } from "../src/contracts.ts";
-import { progress, profile } from "./explorer.ts";
-import { create, undoCreation } from "./create.ts";
+import { api, pagePaths } from "../src/contracts.ts";
+import { expressions } from "./expressions.ts";
+import { examples, progress, profile } from "./explorer.ts";
+import { create, savedCards, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
@@ -28,14 +29,16 @@ async function route(request: Request, {DB,MEDIA,ASSETS}: Env) {
   } else if (request.method !== "GET" && request.method !== "HEAD") return new Response(null,{status:405});
   if (path === "/desktop" && request.method === "GET") return asset("/login.html");
   if (path === "/login.js") return asset(path);
-  const page = path === "/" || path === "/review" || path === "/mine";
+  const page = pagePaths.includes(path);
   if (!await session(request, DB)) {
     return page ? asset("/login.html") : new Response(null,{status:401});
   }
   if (request.method === "POST") {
     if (path === api.logout) return logout(request, DB);
+    if (path === api.expressions) return expressions(DB, request);
     if (path === api.dictionary) return dictionaryHistory(DB);
     if (path === api.events) return ingest(DB,request);
+    if (path === api.examples) return examples(DB, request);
     if (path === api.word) return insight(DB,request);
     if (path === api.progress) return progress(DB);
     if (path === api.profile) return profile(DB,request);
@@ -43,6 +46,7 @@ async function route(request: Request, {DB,MEDIA,ASSETS}: Env) {
     if (path === api.stats) return stats(DB);
     if (path === api.today) return today(DB);
     if (path === api.undoCreation) return undoCreation(DB,MEDIA,request);
+    if (path === api.cards) return savedCards(DB,url);
     if (path === api.create) return create(DB,MEDIA,request);
     if (path === api.edit) return edit(DB,request);
     if (path === api.undo) return undo(DB,request);

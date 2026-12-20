@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BookOpenIcon, SpeakerHighIcon } from "@phosphor-icons/react";
-import { Button, WordPopover } from "./primitives.tsx";
+import { Button, WordPopover } from "../../ui.tsx";
 
 interface Insight {
   examples: { sentence: string }[];

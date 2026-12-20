@@ -5,6 +5,21 @@
 @source "./index.html";
 @source "./features";
 @source "./main.tsx";
+@source "./ui.tsx";
+
+@theme {
+  --color-canvas: #0b0d0c;
+  --color-surface: #171a18;
+  --color-subtle: #a3aca6;
+  --color-mint: #a2e4c2;
+  --color-selected: #293b32;
+}
+
+@custom-variant compact {
+  @media (min-width: 540px) and (max-height: 500px) {
+    @slot;
+  }
+}
 
 @layer base {
   button {
@@ -18,7 +33,10 @@
 #desktop, #desktop + main header, #desktop + main::before { -webkit-app-region: drag; }
 #desktop :is(button, form), #desktop + main :is(button, input, a, select, textarea) { -webkit-app-region: no-drag; }
 #desktop + main::before { content: ""; position: fixed; inset: 0 0 auto; height: 56px; pointer-events: none; }
-#desktop + main header { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); }
-#desktop + main:has(#mining) { padding-top: 40px; }
-#desktop + main #mining { max-height: calc(96dvh - 40px); }
+#desktop + main header:not(#navigation) { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); }
+#desktop + main #navigation { padding-left: 92px; }
+@media (min-width: 640px) {
+  #desktop + main #navigation { padding-right: 92px; }
+}
+#desktop + main:has(#workspace) { padding-top: 44px; }
 #desktop:not([hidden]) + main { display: none; }

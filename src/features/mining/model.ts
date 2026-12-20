@@ -3,9 +3,13 @@ export type Cue = { start: number; end: number; text: string };
 export type Clip = { start: number; end: number; frame: number };
 export type { CardMedia as Media } from "../../contracts.ts";
 
-export function youtubeOrigin(id: string, { start, end, frame }: Clip): CardOrigin {
+export function youtubeOrigin(id: string, clip: Clip) {
+  return clipOrigin("youtube:" + id, clip);
+}
+
+export function clipOrigin(source: string, { start, end, frame }: Clip): CardOrigin {
   return {
-    source: "youtube:" + id,
+    source,
     startMs: Math.round(start * 1000), endMs: Math.round(end * 1000), frameMs: Math.round(frame * 1000),
   };
 }

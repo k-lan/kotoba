@@ -1,4 +1,4 @@
-import { api, maxCardBytes } from "../../src/contracts.ts";
+import { api, maxCardBytes, pagePaths } from "../../src/contracts.ts";
 import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { cardForm } from "../../src/features/study/index.ts";
 import { libraryOrigin, trusted, youtubePage } from "./policy.mjs";
 
 async function asset(root, path) {
-  const file = ["/", "/review", "/mine"].includes(path) ? "/index.html" : path;
+  const file = pagePaths.includes(path) ? "/index.html" : path;
   if (file !== "/index.html" && file !== "/assets/heads/credits.txt" && file !== "/assets/heads/initials.json" &&
     !/^\/assets\/(dict|heads)\/\d{1,3}\.json$/.test(file) &&
     !/^\/assets\/[\w-]+(?:\.data-[\w-]+)?\.(css|js)$/.test(file))

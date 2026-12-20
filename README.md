@@ -2,6 +2,12 @@
 
 A single-owner Japanese review app. A Cloudflare Worker serves the passkey-protected UI and schedules reviews with FSRS. D1 holds the collection and review history. R2 stores private recordings and images.
 
+## Navigation
+
+- **復習** shows today's progress, the review queue and statistics. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
+- **例文採集** opens YouTube or an MKV on desktop. On a phone, add a card manually or open a recent card to see its sentence, image and audio. New video cards store the clip time and source type. MKV names and file paths stay on the device.
+- **ことば** groups the dictionary, vocabulary and missed expressions. **未習得** filters vocabulary by source status. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. It also displays any saved Japanese alternatives. Translation generation is separate.
+
 ## Development
 
 Use Node 24 and pnpm 11.25.0.
@@ -24,7 +30,7 @@ Both the development and packaged desktop apps use the live library at `https://
 
 Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 
-- **⌘1** returns to study. Use **＋ 例文を追加** for cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
+- **⌘1** returns to study. Use **例文採集** for cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
 - **⌘2** opens YouTube. Search or paste a video link in the top bar. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the toolbar for mining controls. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザでYouTubeを開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
 - The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves bundled assets and local video on a private protocol. It forwards only approved study requests. YouTube runs in a separate sandboxed view.
 
@@ -34,7 +40,7 @@ After saving a card, click **取り消す** in the ten-second notification. In t
 
 ## Dictionary
 
-Use **辞書** (the book icon on small screens) on Home or during review. The book in a word popup opens a search for its dictionary form. The external link remains available. Search by Japanese spelling or reading, romaji, or English. Exact hits and recognized inflections appear together with Japanese prefix matches. English search returns up to 20 indexed suggestions. Select **頻出語のみ** to filter. **単語一覧** opens the common list, with a selector to browse the full dictionary by initial reading.
+Choose **ことば → 辞書**, or tap the book icon during review. The book in a word popup opens a search for its dictionary form. The external link remains available. Search by Japanese spelling or reading, romaji, or English. Exact hits and recognized inflections appear together with Japanese prefix matches. English search returns up to 20 indexed suggestions. Select **頻出語のみ** to filter. **単語一覧** opens the common list, with a selector to browse the full dictionary by initial reading.
 
 Tap a result for its senses, other spellings, readings, related words and example sentences where available. Open **英訳** under an example to reveal the translation. Your own matching examples and grades are separate. Conjugations, shortened forms and example furigana are generated and can be inaccurate, especially for irregular verbs. Words sharing kanji may have different meanings.
 
@@ -99,7 +105,7 @@ The player records only selected clips and skips ads and protected video. Naviga
 
 ### Local files, web imports and manual cards
 
-Open **＋ 例文を追加** on Home or visit `/mine`. Drop an MKV (up to 8 GiB) with an optional subtitle file, or write a card with optional MP3 and image attachments. Local video files require FFmpeg and ffprobe.
+Open **例文採集** on Home or visit `/mine`. Drop an MKV (up to 8 GiB) with an optional subtitle file, or write a card with optional MP3 and image attachments. Local video files require FFmpeg and ffprobe.
 
 - **Development** starts the local helper with `pnpm dev`. The sample vocabulary contains only two entries. New cards and media disappear when the dev server restarts.
 - **Hosted app** uses `pnpm mine` (or `node tools/mining/host.mjs`) in the checkout on the same computer. Keep it running during playback and allow the browser's local connection prompt. The helper listens on 127.0.0.1:47183 and accepts the hosted app's origin. Close it with Ctrl+C.
@@ -121,7 +127,7 @@ The mining model uses seconds for cues, clip bounds and frame times. A source su
 
 Cloudflare Workers Builds watches `main`. It runs `pnpm check` and deploys the checked bundle with `pnpm exec cf deploy --prebuilt`. Cloudflare holds the deployment token. GitHub Actions runs the same checks on pushes and pull requests.
 
-The Worker uses the `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply `migrations/0010_media_cleanup.sql` before publishing this version. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
+The Worker uses the `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply `migrations/0010_media_cleanup.sql` and `migrations/0011_expressions.sql` before publishing this version. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
 
 For initial enrollment only, run `pnpm invite` in a private terminal with `CLOUDFLARE_ACCOUNT_ID`, `KOTOBA_D1_ID` and `CLOUDFLARE_API_TOKEN` set. The single-use link expires after 24 hours. Once enrolled, only the owner's passkey can sign in.
 

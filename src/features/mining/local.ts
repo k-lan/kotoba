@@ -1,4 +1,4 @@
-import { youtubeOrigin, type Clip, type Cue, type Source } from "./model.ts";
+import { clipOrigin, youtubeOrigin, type Clip, type Cue, type Source } from "./model.ts";
 import { parseSubtitles } from "./subtitles.ts";
 
 type Track = { index: number; codec: string; language: string; title: string };
@@ -106,7 +106,7 @@ export async function openVideo(video: Video, signal: AbortSignal) {
             return new File([blob], "sentence" + extension, { type: blob.type });
           }
           const [audio, image] = await Promise.all([extract("audio", ".mp3"), extract("image", ".jpg")]);
-          if (video instanceof File) return { audio, image };
+          if (video instanceof File) return { audio, image, origin: clipOrigin("mkv", { start, end, frame }) };
           return { audio, image, origin: youtubeOrigin(video.id, { start, end, frame }) };
         },
       };

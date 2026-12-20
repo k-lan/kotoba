@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from "react";
-import { FilmSlateIcon, CaretLeftIcon } from "@phosphor-icons/react";
-import { youtubeLink } from "./youtube.ts";
+import { type ReactNode, useCallback, useRef, useState } from "react";
+import { CaretLeftIcon } from "@phosphor-icons/react";
+import { Sources } from "./sources.tsx";
+import { Button } from "../../ui.tsx";
 import { useCards } from "./cards.tsx";
 import { Player } from "./player.tsx";
 import { openVideo, type LocalVideo, type Video } from "./local.ts";
@@ -10,12 +11,11 @@ interface Props {
   annotate: Annotate | undefined;
   save: Save;
   undo: UndoCreation;
-  back: () => void;
+  children: ReactNode;
 }
 
-export function Mining({ annotate, save, undo, back }: Props) {
+export function Mining({ annotate, save, undo, children }: Props) {
   const [movie, setMovie] = useState<LocalVideo>();
-  const [link, setLink] = useState("");
   const [external, setExternal] = useState<{ id: string; file: File }>();
   function attach(file?: File) {
     setExternal(file && { file, id: crypto.randomUUID() });
@@ -42,8 +42,8 @@ export function Mining({ annotate, save, undo, back }: Props) {
     report("");
   }
   function open(files: File[]) {
-    const videos = files.filter(f => /\.mkv$/i.test(f.name));
-    const subs = files.filter(f => /\.(srt|vtt|ass|ssa)$/i.test(f.name));
+    const videos = files.filter((f) => /\.mkv$/i.test(f.name));
+    const subs = files.filter((f) => /\.(srt|vtt|ass|ssa)$/i.test(f.name));
     const video = videos[0];
     report("");
     if (videos.length > 1 || subs.length > 1) return report("動画と字幕は1つずつ選択してください。");
@@ -64,7 +64,6 @@ export function Mining({ annotate, save, undo, back }: Props) {
       if (signal.aborted) return;
       attach(subtitles);
       setMovie(file);
-      setLink("");
     } catch (e) {
       if (!signal.aborted) report(e instanceof Error ? e.message : String(e));
     } finally {
@@ -75,52 +74,79 @@ export function Mining({ annotate, save, undo, back }: Props) {
     open(Array.from(input.files ?? []));
     input.value = "";
   }
-  return <div id="mining" ref={mount} onDragOver={e => e.preventDefault()}
-    onDrop={e => { e.preventDefault(); if (!busy && !editing && !opening) open(Array.from(e.dataTransfer.files)); }}>
-    <div className="mine-bar">
-      <button id="exitMining" aria-label="ホームへ戻る" onClick={back}><CaretLeftIcon size={18} /></button>
-      <h2>{movie?.name ?? "例文を追加"}</h2>
-      {movie && <button disabled={busy} onClick={reset}>動画を変更</button>}
+  return (
+    <div
+      id="mining"
+      aria-busy={busy}
+      ref={mount}
+      className="w-full min-h-0 flex-1 overflow-auto px-4 pb-6 sm:px-6"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (!busy && !editing && !opening) open(Array.from(e.dataTransfer.files));
+      }}
+    >
+      <input
+        hidden
+        id="movieFile"
+        ref={movieFile}
+        type="file"
+        multiple
+        accept=".mkv,.srt,.vtt,.ass,.ssa"
+        onChange={(e) => choose(e.currentTarget)}
+      />
+      <input
+        hidden
+        id="subtitleFile"
+        ref={subtitleFile}
+        type="file"
+        accept=".srt,.vtt,.ass,.ssa"
+        onChange={(e) => choose(e.currentTarget)}
+      />
+      {movie ? (
+        <div id="playback">
+          <div className="mine-bar">
+            <Button id="exitMining" aria-label="動画を変更" disabled={busy} onClick={reset} size="icon">
+              <CaretLeftIcon size={18} />
+            </Button>
+            <h2>{movie.name}</h2>
+          </div>
+          <Player
+            key={movie.info.id}
+            file={movie}
+            external={external}
+            annotate={annotate}
+            choose={() => subtitleFile.current?.click()}
+            mine={mine}
+          />
+        </div>
+      ) : opening ? (
+        <div className="mx-auto mt-16 flex max-w-xl items-center justify-between gap-3">
+          <span className="text-sm" role="status">
+            動画と字幕を読み込み中…
+          </span>
+          <Button onClick={reset}>キャンセル</Button>
+        </div>
+      ) : (
+        <div id="startMining" className="mx-auto max-w-[792px] pt-6 sm:pt-14">
+          <Sources
+            choose={() => movieFile.current?.click()}
+            write={() => edit("manual")}
+            open={(video) => void load(video)}
+          />
+          {children}
+        </div>
+      )}
+      <span hidden ref={shortcuts} />
+      <p
+        ref={cards}
+        role="status"
+        id="mineStatus"
+        className="mx-auto mt-4 max-w-[792px] text-sm text-subtle empty:hidden"
+      >
+        {notice}
+      </p>
+      {editor}
     </div>
-    <input hidden id="movieFile" ref={movieFile} type="file" multiple accept=".mkv,.srt,.vtt,.ass,.ssa"
-      onChange={e => choose(e.currentTarget)} />
-    <input hidden id="subtitleFile" ref={subtitleFile} type="file" accept=".srt,.vtt,.ass,.ssa"
-      onChange={e => choose(e.currentTarget)} />
-    {movie ? <Player key={movie.info.id} file={movie} external={external}
-      annotate={annotate} choose={() => subtitleFile.current?.click()} mine={mine} /> :
-      opening ? <div className="mine-bar mt-5">
-        <span className="flex-1 text-sm" role="status">動画と字幕を読み込み中…</span>
-        <button onClick={reset}>キャンセル</button>
-      </div> : <div id="startMining">
-        <button id="chooseMovie" onClick={() => movieFile.current?.click()}>
-          <FilmSlateIcon size={42} />
-          MKVを開く
-          <small>動画と字幕をここにドロップ</small>
-        </button>
-        {window.kotoba ? <p>字幕ファイル（SRT・VTT・ASS）は後から追加できます。YouTubeは⌘2で開けます。</p> : <>
-          <details>
-            <summary>YouTubeの動画を一時保存して開く</summary>
-            <form id="youtube" onSubmit={e => {
-              e.preventDefault();
-              const video = youtubeLink(link);
-              if (video) void load(video);
-              else report("YouTubeの動画リンクを入力してください。");
-            }}>
-              <label htmlFor="youtubeLink">YouTube</label>
-              <div className="mine-bar">
-                <input id="youtubeLink" type="text" inputMode="url" autoComplete="off" value={link}
-                  onChange={e => setLink(e.target.value)} placeholder="動画のリンクを貼り付け" />
-                <button type="submit" disabled={!link.trim()}>開く</button>
-              </div>
-            </form>
-          </details>
-          <p>動画はこのパソコンに一時保存します。字幕は後から追加できます（SRT・VTT・ASS）。</p>
-        </>}
-        {location.hostname === "fluffest.com" && <p>動画を開く前に、パソコンで <code>pnpm mine</code> を起動してください。</p>}
-        <button id="writeCard" onClick={() => edit("manual")}>動画なしでカードを作成</button>
-      </div>}
-    <span hidden ref={shortcuts} />
-    <p ref={cards} role="status" id="mineStatus">{notice}</p>
-    {editor}
-  </div>;
+  );
 }

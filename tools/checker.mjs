@@ -8,7 +8,10 @@ export function createChecker() {
     ["src/youtube/youtube.tsx", [ "react-dom/client", "@tanstack/react-query"]],
     ["src/features/desktop/bar.tsx", ["react", "@phosphor-icons/react"]],
     ["src/main.tsx", ["react", "react-dom/client", "@phosphor-icons/react", "@tanstack/react-query", "@tanstack/react-router"]],
-    ["src/features/controls/home.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/controls/home.tsx", ["@phosphor-icons/react"]],
+    ["src/features/controls/navigation.tsx", ["react", "@phosphor-icons/react", "@tanstack/react-router", "radix-ui"]],
+    ["src/features/study/recent.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
+    ["src/features/mining/sources.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/controls/login.tsx", ["react"]],
     ["src/features/study/stats.tsx", ["@tanstack/react-query"]],
     ["src/features/study/queries.ts", ["@tanstack/react-query"]],
@@ -19,6 +22,8 @@ export function createChecker() {
     ["src/features/flashcards/media.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/vocabulary/lexicon.ts", ["@johnmorrisdotca/jisho/words", "@johnmorrisdotca/jisho/entries", "@johnmorrisdotca/jisho/examples"]],
+    ["src/features/vocabulary/language.tsx", ["react"]],
+    ["src/features/vocabulary/expressions.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
     ["src/features/vocabulary/dictionary.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
     ["src/features/vocabulary/dictionary-entry.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
     ["src/features/vocabulary/activity.ts", ["react", "@tanstack/react-query"]],
@@ -27,14 +32,14 @@ export function createChecker() {
     ["src/features/vocabulary/explorer.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],
     ["src/features/vocabulary/learning.ts", ["@tanstack/react-query"]],
     ["src/features/study/index.ts", ["react","@tanstack/react-query"]],
-    ["src/features/controls/primitives.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
+    ["src/ui.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
     ["src/features/mining/mining.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/mining/cards.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/mining/editor.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/mining/player.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/mining/lookup.tsx", ["react", "@tanstack/react-query"]],
     ["worker/create.ts", ["ts-fsrs", "../src/contracts.ts"]],
-    ["worker/index.ts", ["../src/contracts.ts", "./auth.ts", "./study.ts", "./create.ts", "./intelligence.ts", "./explorer.ts"]],
+    ["worker/index.ts", ["../src/contracts.ts", "./auth.ts", "./study.ts", "./create.ts", "./intelligence.ts", "./explorer.ts", "./expressions.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],
     ["worker/study.ts", ["ts-fsrs"]],
     ["worker/explorer.ts", ["./study.ts"]],
@@ -93,7 +98,7 @@ export function createChecker() {
             const owner = file.split("/")[2];
             const entry = file === "src/main.tsx" || file.startsWith("src/youtube/");
             const local = file.startsWith("src/youtube/") && target.startsWith("youtube/");
-            if (target !== "contracts.ts" && (
+            if (target !== "contracts.ts" && target !== "ui.tsx" && (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
                 : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))

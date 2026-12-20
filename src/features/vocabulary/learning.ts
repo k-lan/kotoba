@@ -77,7 +77,8 @@ export function record(session: string, kind: string, data: object) {
   ]);
 }
 export function detail(word: Word): string[] {
-  return word.detail ? JSON.parse(word.detail) : [word.word, word.reading];
+  const parts: unknown = word.detail && JSON.parse(word.detail);
+  return Array.isArray(parts) && typeof parts[0] === "string" ? parts : [word.word, word.reading];
 }
 export function seconds(ms: number | null) {
   return ms === null ? "—" : (ms / 1000).toFixed(1) + "秒";

@@ -1,4 +1,4 @@
-import { maxCardBytes, maxClipMs, undoWindowMs, type Creation, type SaveResult } from "../src/contracts.ts";
+import { maxCardBytes, maxClipMs, undoWindowMs, type Creation, type SaveResult, type SavedCard, type CardPage } from "../src/contracts.ts";
 import { createEmptyCard } from "ts-fsrs";
 
 const types = new Map([
@@ -22,6 +22,21 @@ async function cleanupMedia(db: D1Database, bucket: R2Bucket) {
   }
 }
 
+const validSource = (source: string) => source === "mkv" || /^youtube:[\w-]{11}$/.test(source);
+
+export async function savedCards(db: D1Database, url: URL) {
+  const cursor = Number(url.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER);
+  if (!Number.isSafeInteger(cursor) || cursor < 1) return new Response(null, { status: 400 });
+  const { results } = await db.prepare(`SELECT c.rowid position,c.id,c.sentence ja,c.target,c.definition,
+      c.audio_key audio,c.image_key image,c.created_ms created,x.source,x.raw->>'$.startMs' startMs
+    FROM cards c JOIN contexts x ON x.id=c.id AND x.card_id=c.id
+    WHERE c.rowid<? AND c.id GLOB 'mine-*'
+    ORDER BY c.rowid DESC LIMIT 21`).bind(cursor).all<SavedCard & { position: number }>();
+  const items = results.slice(0, 20).map(({ position, ...card }) => card);
+  const next = results.length > items.length ? results[19]?.position ?? null : null;
+  return Response.json({ items, next } satisfies CardPage);
+}
+
 export async function create(db: D1Database, bucket: R2Bucket, request: Request) {
   const length = Number(request.headers.get("Content-Length"));
   if (!(length > 0 && length <= maxCardBytes)) return new Response(null, { status: 413 });
@@ -40,7 +55,7 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
   const start = Number(form.get("startMs") ?? NaN);
   const end = Number(form.get("endMs") ?? NaN);
   const frame = Number(form.get("frameMs") ?? NaN);
-  if (source && (!/^youtube:[\w-]{11}$/.test(source) || ![start, end, frame].every(Number.isSafeInteger) ||
+  if (source && (!validSource(source) || ![start, end, frame].every(Number.isSafeInteger) ||
     !(0 <= start && start <= frame && frame < end && end - start <= maxClipMs)))
     return new Response(null, { status: 400 });
 
@@ -103,7 +118,7 @@ export async function undoCreation(db: D1Database, bucket: R2Bucket, request: Re
   if (Number(request.headers.get("Content-Length")) > 512) return new Response(null, { status: 413 });
   const body = await request.json<Partial<Creation>>().catch(() => null);
   if (typeof body?.receipt !== "string" || !/^mine-[a-f0-9]{64}\/[a-f0-9-]{36}$/.test(body.receipt) ||
-    (body.source !== undefined && (typeof body.source !== "string" || !/^youtube:[\w-]{11}$/.test(body.source))))
+    (body.source !== undefined && (typeof body.source !== "string" || !validSource(body.source))))
     return new Response(null, { status: 400 });
   const [id, token] = body.receipt.split("/");
   if (!id || !token) return new Response(null, { status: 400 });

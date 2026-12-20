@@ -12,7 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-} from "./primitives.tsx";
+} from "../../ui.tsx";
 
 interface Actions {
   stats: () => void;

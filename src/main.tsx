@@ -11,12 +11,30 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { BookOpenIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
+import { BookOpenIcon } from "@phosphor-icons/react";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { Button, Dialog, HomePanel, Login, Lookup, Menu, Select } from "./features/controls/index.ts";
+import { Button } from "./ui.tsx";
+import { Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
-import { createCard, undoCreation, interval, mediaQuery, loadStats, statsQuery, useStudy } from "./features/study/index.ts";
-import { loadDictionary, type Hit, annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
+import {
+  createCard,
+  undoCreation,
+  interval,
+  mediaQuery,
+  loadRecentCards,
+  loadStats,
+  statsQuery,
+  useStudy,
+} from "./features/study/index.ts";
+import {
+  loadDictionary,
+  LanguageTabs,
+  type Hit,
+  annotator,
+  progressQuery,
+  Words,
+  wordsQuery,
+} from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
   defaultOptions: {
@@ -29,9 +47,21 @@ const home = createRoute({ getParentRoute: () => root, path: "/", component: Hom
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
 const Stats = lazy(loadStats);
 const Dictionary = lazy(loadDictionary);
+const RecentCards = lazy(loadRecentCards);
 const Mining = lazy(() => import("./features/mining/index.ts"));
 const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
-const router = createRouter({ routeTree: root.addChildren([home, review, mining]), defaultPendingMs: 0 });
+const words = createRoute({
+  getParentRoute: () => root,
+  path: "/words",
+  validateSearch: ({ tab }) => ({
+    tab: tab === "vocabulary" || tab === "expressions" ? tab : "dictionary",
+  }),
+  component: Language,
+});
+const router = createRouter({
+  routeTree: root.addChildren([home, review, mining, words]),
+  defaultPendingMs: 0,
+});
 const StudyContext = createContext<ReturnType<typeof useShell> | null>(null);
 
 function usePage() {
@@ -111,7 +141,19 @@ function useShell() {
     enabled,
     toggle,
   };
-  return { dictionary, showDictionary, observe, study, dialog, open, word, lookup, dismiss, actions, reviewing };
+  return {
+    dictionary,
+    showDictionary,
+    observe,
+    study,
+    dialog,
+    open,
+    word,
+    lookup,
+    dismiss,
+    actions,
+    reviewing,
+  };
 }
 
 const shake = enableShake(() => {
@@ -121,9 +163,10 @@ const shake = enableShake(() => {
 
 function Shell() {
   const page = useShell();
-  const { dialog, open, word, lookup, dismiss, actions, study, reviewing } = page;
+  const { dialog, open, word, dismiss, actions, study, reviewing } = page;
   useBlocker({
-    shouldBlockFn: () => !!document.querySelector("article.editing") || study.saving,
+    shouldBlockFn: () =>
+      !!document.querySelector("article.editing, #editor[open], #mining[aria-busy=true]") || study.saving,
     enableBeforeUnload: study.busy,
   });
   const close = () => {
@@ -134,7 +177,12 @@ function Shell() {
     <StudyContext.Provider value={page}>
       {window.kotoba && <DesktopBar />}
       <main
-        className="relative mx-auto flex h-dvh max-w-230 flex-col items-center"
+        className={
+          "relative mx-auto flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] " +
+          (reviewing
+            ? "max-w-230"
+            : "pb-[env(safe-area-inset-bottom)] has-[#workspace]:[&>#navigation]:hidden")
+        }
         ref={() => {
           const onShake = () => {
             if (reviewing && study.last && performance.now() - study.last.at < 15000) study.undo();
@@ -154,6 +202,11 @@ function Shell() {
         >
           {study.error}
         </p>
+        {!reviewing && (
+          <Navigation>
+            <Menu actions={actions} />
+          </Navigation>
+        )}
         <Outlet />
       </main>
       {dialog && (
@@ -163,23 +216,21 @@ function Shell() {
               <Stats card={study.card} busy={study.busy} />
             </Suspense>
           ) : (
-            <Words
-              openEntry={(term, hit) => page.showDictionary({ term, hit })}
-              Select={Select}
-              lookup={lookup}
-              play={actions.pronounce}
-              stop={silence}
-              session={session}
-              clean={cleanText}
-            />
+            <Vocabulary />
           )}
         </Dialog>
       )}
       {page.dictionary !== undefined && (
         <Dialog id="dictionary" title="辞書" close={() => page.showDictionary(undefined)}>
           <Suspense fallback={<p>読み込み中…</p>}>
-            <Dictionary card={reviewing && !dialog ? study.card?.id : undefined} Select={Select} initial={page.dictionary.term} initialHit={page.dictionary.hit} session={session} clean={cleanText}
-              source={dialog ? "vocabulary" : reviewing ? "review" : "home"} />
+            <Dictionary
+              card={reviewing && !dialog ? study.card?.id : undefined}
+              initial={page.dictionary.term}
+              initialHit={page.dictionary.hit}
+              session={session}
+              clean={cleanText}
+              source={reviewing && !dialog ? "review" : "vocabulary"}
+            />
           </Suspense>
         </Dialog>
       )}
@@ -197,20 +248,50 @@ function Shell() {
   );
 }
 
+function Vocabulary() {
+  const { showDictionary, lookup, actions } = usePage();
+  return (
+    <Words
+      openEntry={(term, hit) => showDictionary({ term, hit })}
+      lookup={lookup}
+      play={actions.pronounce}
+      stop={silence}
+      session={session}
+      clean={cleanText}
+    />
+  );
+}
+
+function Language() {
+  const { dismiss } = usePage();
+  const { tab } = words.useSearch();
+  function change(next: string) {
+    dismiss();
+    void router.navigate({ to: "/words", search: { tab: next } });
+  }
+  return (
+    <LanguageTabs tab={tab} change={change} session={session} clean={cleanText}>
+      <Vocabulary />
+    </LanguageTabs>
+  );
+}
+
 function Tools() {
   const { actions, open } = usePage();
   return (
     <>
-      {window.kotoba && (
-        <Button id="watch" title="⌘2" onClick={() => window.kotoba?.navigate("youtube")}>
-          <YoutubeLogoIcon size={20} weight="fill" />YouTube
-        </Button>
-      )}
-      <Button id="openDictionary" aria-label="辞書" className="gap-1.5 px-3 max-[420px]:size-11 max-[420px]:p-0"
-        onClick={() => actions.dictionary("")}>
-        <BookOpenIcon size={19} /><span className="max-[420px]:hidden">辞書</span>
+      <Button
+        id="openDictionary"
+        aria-label="辞書"
+        className="gap-1.5 px-3 max-[420px]:size-11 max-[420px]:p-0"
+        onClick={() => actions.dictionary("")}
+      >
+        <BookOpenIcon size={19} />
+        <span className="max-[420px]:hidden">辞書</span>
       </Button>
-      <Button className="px-3 max-[360px]:px-2" id="vocab" onClick={() => open("words")}>単語</Button>
+      <Button className="px-3 max-[360px]:px-2" id="vocab" onClick={() => open("words")}>
+        単語
+      </Button>
       <Menu actions={actions} />
     </>
   );
@@ -219,18 +300,26 @@ function Tools() {
 function Mine() {
   const { study } = usePage();
   const { data } = useQuery(wordsQuery);
-  const annotate = useMemo(() => data ? annotator(data.words) : undefined, [data]);
+  const annotate = useMemo(() => (data ? annotator(data.words) : undefined), [data]);
   return (
     <Suspense fallback={<p className="m-auto">読み込み中…</p>}>
-      <Mining annotate={annotate} back={() => void router.navigate({ to: "/" })} save={async draft => {
-        const result = await createCard(draft);
-        if (result.added) study.refresh();
-        return result;
-      }} undo={async (receipt, source) => {
-        const removed = await undoCreation(receipt, source);
-        study.refresh();
-        return removed;
-      }} />
+      <Mining
+        annotate={annotate}
+        save={async (draft) => {
+          const result = await createCard(draft);
+          if (result.added) study.refresh();
+          return result;
+        }}
+        undo={async (receipt, source) => {
+          const removed = await undoCreation(receipt, source);
+          study.refresh();
+          return removed;
+        }}
+      >
+        <Suspense fallback={null}>
+          <RecentCards />
+        </Suspense>
+      </Mining>
     </Suspense>
   );
 }
@@ -247,14 +336,14 @@ function Home() {
     } else void router.navigate({ to: "/review" });
   }
   return (
-    <HomePanel card={card} busy={busy} error={error} start={start} stats={actions.stats}
-      emptyAction={window.kotoba ? "例文を追加" : "復習リストを更新"}>
-      <Button id="mine" className="mr-auto text-emerald-200"
-        disabled={busy} onClick={() => void router.navigate({ to: "/mine" })}>
-        ＋ 例文を追加
-      </Button>
-      <Tools />
-    </HomePanel>
+    <HomePanel
+      card={card}
+      busy={busy}
+      error={error}
+      start={start}
+      stats={actions.stats}
+      emptyAction={window.kotoba ? "例文を追加" : "復習リストを更新"}
+    />
   );
 }
 

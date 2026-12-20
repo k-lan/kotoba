@@ -1,7 +1,7 @@
-main:has(#mining) { max-width: none; }
-#mining, #editor {
+#playback { margin: auto; width: min(100%, 1180px); }
+#editor {
   margin: auto;
-  width: min(94vw, 460px);
+  width: min(94%, 540px);
   max-height: 96dvh;
   overflow: auto;
   flex: none;
@@ -12,23 +12,22 @@ main:has(#mining) { max-width: none; }
   color: #f7f6f4;
 }
 #editor::backdrop { background: #000c; }
-:where(#mining, #editor) :is(button, input, select) {
+:where(#workspace, #editor) :is(button, input, select) {
   border: 1px solid #393939;
   background: #292929;
   padding: 9px 12px;
   border-radius: 12px;
   font-size: 14px;
 }
-#mining :is(input, select):not([hidden]), #editor input { display: block; width: 100%; }
+#playback :is(input, select):not([hidden]), #editor input { display: block; width: 100%; }
 #editor label { display: block; margin-top: 10px; }
-#mining p, #editor p { color: #bbb; margin-top: 12px; font-size: 14px; }
-#mining [role="alert"] { color: #ffb49e; }
+#playback p, #editor p { color: #bbb; margin-top: 12px; font-size: 14px; }
+#playback [role="alert"] { color: #ffb49e; }
 #lines u { text-decoration-color: #a2e4c2; text-underline-offset: 4px; }
 #lines u:hover { color: #a2e4c2; }
-#mining .mine-options input[type="checkbox"] { width: auto; }
-#mining #mineLine, #editor #saveCard { background: #a2e4c2; color: #11291f; border-color: transparent; }
+#playback .mine-options input[type="checkbox"] { width: auto; }
+#playback #mineLine, #editor #saveCard { background: #a2e4c2; color: #11291f; border-color: transparent; }
 #clipPreview { min-height: 108px; }
-#mining:has(#workspace) { width: min(96vw, 1180px); }
 
 .mine-bar, .mine-options, .mine-options label {
   display: flex;
@@ -42,25 +41,8 @@ main:has(#mining) { max-width: none; }
   text-overflow: ellipsis;
   overflow: hidden;
 }
-#exitMining, #exitEditor { font-size: 22px; line-height: 1; padding: 8px 12px; }
-#chooseMovie {
-  width: 100%;
-  padding: 36px 12px;
-  margin-top: 18px;
-  border: 1px dashed #56856f;
-  background: #162d24;
-  color: #b7eed3;
-  font-size: 19px;
-}
-#chooseMovie svg { display: block; width: 42px; margin: 0 auto 10px; }
-#chooseMovie small { display: block; font-size: 14px; font-weight: 400; }
-#startMining details { margin-top: 12px; color: #b7eed3; font-size: 14px; }
-#startMining summary { cursor: pointer; }
-#youtube { margin-top: 18px; font-size: 14px; }
-#youtube .mine-bar { margin-top: 6px; }
-#youtubeLink { min-width: 0; }
-#youtube button { flex: none; color: #b7eed3; }
-#writeCard, #saveCard { width: 100%; margin-top: 16px; }
+#exitEditor { font-size: 22px; line-height: 1; padding: 8px 12px; }
+#saveCard { width: 100%; margin-top: 16px; }
 #workspace {
   margin-top: 18px;
   display: grid;
@@ -110,9 +92,8 @@ main:has(#mining) { max-width: none; }
 #lines time { color: #aaa; font-size: 12px; padding-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #lines button:last-child { font-size: 20px; color: #a2e4c2; }
 #lines > div:hover { background: #29352f; }
-#mining #mineStatus { color: #a2e4c2; overflow-wrap: anywhere; }
+#mineStatus { overflow-wrap: anywhere; }
 :is(#mineStatus, #lineHint):empty { display: none; }
-#editor { width: min(94%, 540px); }
 #editor :is(input, textarea) { font-size: 16px; color: white; cursor: text; }
 #editor textarea {
   display: block;
@@ -134,7 +115,7 @@ main:has(#mining) { max-width: none; }
 #framePreview:not([src]) { visibility: hidden; }
 #audioPreview { flex: 1; min-width: 0; }
 @media (max-width: 800px) {
-  #mining, #editor { padding: 14px; }
+  #editor { padding: 14px; }
   #workspace { grid-template-columns: minmax(0, 1fr); }
   #transcript { height: 45dvh; min-height: 0; }
   .mine-settings { grid-template-columns: 1fr 1fr; }
@@ -146,12 +127,12 @@ main:has(#mining) { max-width: none; }
   #clipPreview { flex-direction: column; }
   #framePreview { width: 55%; }
   #audioPreview { width: 100%; flex: auto; }
-  #mining #transport button { font-size: 12px; padding: 8px; }
+  #playback #transport button { font-size: 12px; padding: 8px; }
 }
 
 #mineStatus:has(#undoCreation) {
   position: fixed;
-  bottom: 24px;
+  bottom: max(24px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
