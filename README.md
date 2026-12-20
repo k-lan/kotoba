@@ -42,7 +42,11 @@ Tap a term you couldn't recall to bookmark it. **練習候補** ranks terms by t
 
 ## Mac desktop app
 
-Run `pnpm desktop` for development. Run `pnpm desktop:build` on macOS to package and ad-hoc sign a build for the current CPU. On Apple Silicon, open `dist-desktop/復習-darwin-arm64/復習.app`. The bundle is for local use. It has no Developer ID signature, notarization or updater.
+Open **~/Applications/復習.app**. A packaged launch requests a compatible interface from the authenticated fluffest.com deployment. About 復習 shows the interface build and whether it came from fluffest.com or the bundled fallback. The session keeps that interface until relaunch. The fallback also handles initial passkey sign-in, network failure, and dictionary version mismatches. The hosted library still requires a connection.
+
+Run `pnpm desktop` for local interface development. For changes to Electron, its bridge, the YouTube overlay or packaged dictionary, quit the app and run `pnpm desktop:build` on macOS. It packages and ad-hoc signs the native shell for the current CPU, verifies it, installs it in ~/Applications and sends the previous copy to Trash. This personal build has no Developer ID or notarization.
+
+Run `pnpm clean` between builds to remove generated web, desktop and Worker outputs under `.build/` and generated Cloudflare output and types. This leaves dependencies, local extensions, private data and the installed app in place. Run `pnpm check` again before a prebuilt deployment.
 
 Both the development and packaged desktop apps use the live library at `https://fluffest.com`. Use `pnpm dev` in a browser for the synthetic deck. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.
 

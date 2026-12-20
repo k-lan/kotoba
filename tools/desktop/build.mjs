@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
-const dir = "dist-desktop/stage";
+const dir = ".build/desktop/stage";
 const shared = { bundle: true, platform: "node", format: "cjs", target: "node24", external: ["electron"] };
 await rm(dir, { force: true, recursive: true });
 await mkdir(dir, { recursive: true });
@@ -16,7 +16,7 @@ await build({
 });
 await cp("tools/desktop/local.cjs", dir + "/local.cjs");
 await cp("src/youtube/player.css", dir + "/player.css");
-await cp("dist", dir + "/ui", { recursive: true });
+await cp(".build/web", dir + "/ui", { recursive: true, filter: path => !path.endsWith("/desktop-v1.json") });
 await writeFile(dir + "/package.json", JSON.stringify({
-  name: "kotoba", productName: "復習", version: "0.2.0", main: "main.cjs",
+  name: "kotoba", productName: "復習", version: "0.3.0", main: "main.cjs",
 }));

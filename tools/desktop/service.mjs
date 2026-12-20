@@ -5,28 +5,30 @@ import { readFile } from "node:fs/promises";
 import { fetchCaptions } from "../mining/youtube.mjs";
 import { attachments } from "../../src/youtube/bridge.ts";
 import { cardForm } from "../../src/features/study/index.ts";
+import { interfaceFile } from "./interface.mjs";
 import { libraryOrigin, trusted, youtubePage } from "./policy.mjs";
 
-async function asset(root, path) {
+async function asset(root, path, ui) {
   const file = pagePaths.includes(path) ? "/index.html" : path;
   if (file !== "/index.html" && file !== "/assets/heads/credits.txt" && file !== "/assets/heads/initials.json" &&
     !/^\/assets\/(dict|heads)\/\d{1,3}\.json$/.test(file) &&
-    !/^\/assets\/[\w-]+(?:\.data-[\w-]+)?\.(css|js)$/.test(file))
+    !/^\/assets\/[\w-]+\.data-[\w-]+\.js$/.test(file) &&
+    !(file.startsWith("/assets/") && interfaceFile(file.slice(8))))
     return new Response(null, { status: 404 });
   const type = file.endsWith(".txt") ? "text/plain" : file.endsWith(".json") ? "application/json" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html";
-  return new Response(await readFile(join(root, "ui", file)), { headers: {
+  return new Response(ui?.get(file) ?? await readFile(join(root, "ui", file)), { headers: {
     "Content-Type": type + "; charset=utf-8",
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
     "Cache-Control": "no-store",
   } });
 }
 
-export function desktopService({ root, api: forward, temp, media, notify }) {
+export function desktopService({ root, ui, api: forward, temp, media, notify }) {
   async function handle(request) {
     if (!trusted(request.url)) return new Response(null, { status: 403 });
     const path = new URL(request.url).pathname;
     if (path.startsWith("/__mining/")) return media.handle(request);
-    if (request.method === "GET") return asset(root, path);
+    if (request.method === "GET") return asset(root, path, ui);
     return forward(request);
   }
 

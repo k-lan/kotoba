@@ -14,3 +14,7 @@ imports/
 .cloudflare/
 __pycache__/
 dist-desktop/
+.build/
+.pnpm-store/
+dist-extension/
+dist-extension-local/

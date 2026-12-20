@@ -305,3 +305,40 @@ test("desktop subtitle vocabulary carries web exclusions and restoration", async
     assert.equal(words.find(w => w.word === "雨").choice ?? null,choice);
   }
 });
+
+test("installed UI refreshes from the authenticated host as one compatible release", async () => {
+  const { dictionaryVersion, fetchInterface } = await import("../tools/desktop/interface.mjs");
+  const names = ["index-new.js", "r01.data-static.js", "index-manifest.data-new.js", "app-new.css"];
+  const dictionary = dictionaryVersion(names);
+  assert.equal(dictionary, dictionaryVersion(["r01.data-static.js", "index-manifest.data-old.js"]));
+  const files = {
+    "/index.html": '<script src="/assets/index-new.js"></script><link href="/assets/app-new.css">',
+    "/assets/index-new.js": "new",
+    "/assets/Logo.es-new.js": "icon",
+    "/assets/index-manifest.data-new.js": "new dictionary manifest",
+    "/assets/app-new.css": "body{}",
+  };
+  let options;
+  const session = { fetch(url, config) {
+    options = { url, ...config };
+    return Response.json({ dictionary, files });
+  } };
+  const ui = await fetchInterface(session, dictionary);
+  assert.equal(options.url, "https://fluffest.com/assets/desktop-v1.json");
+  assert.equal(options.redirect, "error");
+  assert.equal(options.credentials, "include");
+  const app = desktopService({ ui });
+  for (const path of ["/words", "/assets/index-new.js", "/assets/index-manifest.data-new.js", "/assets/Logo.es-new.js"]) {
+    const result = await app.handle(new Request(libraryOrigin + path));
+    assert.equal(await result.text(), files[path] ?? files["/index.html"]);
+    assert.match(result.headers.get("Content-Security-Policy"), /script-src 'self'/);
+  }
+  assert.equal(await fetchInterface(session,"different"),undefined);
+  assert.equal(await fetchInterface({fetch: () => new Response(null,{status:401})},dictionary),undefined);
+  assert.equal(await fetchInterface({fetch: () => { throw new Error("offline"); }},dictionary),undefined);
+  files["/assets/../main.cjs"] = "invalid";
+  assert.equal(await fetchInterface(session,dictionary),undefined);
+  delete files["/assets/../main.cjs"];
+  delete files["/assets/app-new.css"];
+  assert.equal(await fetchInterface(session,dictionary),undefined);
+});

@@ -5,8 +5,9 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "vite",
+    "clean": "node tools/clean.mjs",
     "desktop:bundle": "vite build && node tools/desktop/build.mjs",
-    "desktop": "pnpm desktop:bundle && electron dist-desktop/stage",
+    "desktop": "pnpm desktop:bundle && electron .build/desktop/stage",
     "desktop:build": "pnpm desktop:bundle && node tools/desktop/package.mjs",
     "mine": "node tools/mining/host.mjs",
     "invite": "node tools/invite.mjs",

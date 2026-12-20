@@ -1,10 +1,11 @@
 import { app, BrowserWindow, Menu, WebContentsView, net, protocol, session, ipcMain, shell } from "electron";
 import { join, delimiter } from "node:path";
 import { pathToFileURL } from "node:url";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { desktopMedia } from "./media.mjs";
 import { browserLogin, hostedLibrary } from "./hosted.mjs";
+import { dictionaryVersion, fetchInterface } from "./interface.mjs";
 import { desktopService } from "./service.mjs";
 import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubeOrigin, youtubePage } from "./policy.mjs";
 
@@ -32,7 +33,7 @@ function restrict(contents, allowed) {
   contents.on("will-attach-webview", event => event.preventDefault());
 }
 
-function start() {
+async function start() {
   mkdirSync(app.getPath("userData"), { recursive: true });
   const temp = mkdtempSync(join(app.getPath("temp"), "kotoba-"));
   const media = desktopMedia(temp, (path, request) =>
@@ -58,7 +59,20 @@ function start() {
     browser?.webContents.close();
     browser = undefined;
   }
+  const ui = new Map();
+  const dictionary = dictionaryVersion(readdirSync(join(__dirname, "ui/assets")));
+  async function loadInterface() {
+    if (!app.isPackaged) return false;
+    const files = await fetchInterface(study, dictionary);
+    const index = files?.get("/index.html") ?? readFileSync(join(__dirname, "ui/index.html"), "utf8");
+    const version = index.match(/src="\/assets\/index-([\w-]+)\.js"/)?.[1] ?? "";
+    app.setAboutPanelOptions({ version: (files ? "fluffest.com" : "同梱版") + " " + version });
+    if (!files) return false;
+    for (const [path, value] of files) ui.set(path, value);
+    return true;
+  }
   const service = desktopService({
+    ui,
     root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: () => local.send("created"),
   });
   app.once("will-quit", () => {
@@ -146,8 +160,10 @@ function start() {
       await browserLogin(study, url => shell.openExternal(url), AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]));
       if (attempt !== controller || controller.signal.aborted) return false;
       attempt = undefined;
+      const refresh = !ui.size && await loadInterface();
       login.resolve();
       login = undefined;
+      if (refresh) local.reload();
       win.show();
       win.focus();
       return true;
@@ -192,7 +208,8 @@ function start() {
   });
   app.on("second-instance", () => { win.show(); win.focus(); });
   local.on("did-finish-load", () => { if (login) local.send("sign-in"); });
-  void win.loadURL(libraryOrigin + "/");
+  await loadInterface();
+  if (!win.isDestroyed()) void win.loadURL(libraryOrigin + "/");
 }
 
 if (app.requestSingleInstanceLock()) app.whenReady().then(start);

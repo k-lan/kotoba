@@ -1,5 +1,5 @@
 import { bindings, defineConfig } from "cf/config";
-import * as entrypoint from "./dist-worker/index.mjs" with { type: "cf-worker" };
+import * as entrypoint from "./.build/worker/index.mjs" with { type: "cf-worker" };
 
 export default defineConfig({
   worker: {

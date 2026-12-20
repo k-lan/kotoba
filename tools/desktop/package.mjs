@@ -1,11 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { packager } from "@electron/packager";
 import { Resvg } from "@resvg/resvg-js";
 
 if (process.platform !== "darwin") throw new Error("Run the macOS packager on a Mac.");
-const output = "dist-desktop";
+const output = ".build/desktop";
 const { productName } = JSON.parse(await readFile(join(output, "stage/package.json"), "utf8"));
 const iconset = join(output, "app.iconset");
 const icon = join(output, "app.icns");
@@ -26,4 +27,24 @@ const [folder] = await packager({
 const bundle = join(folder, productName + ".app");
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", bundle]);
 execFileSync("codesign", ["--verify", "--deep", "--strict", bundle]);
-console.log(bundle);
+const applications = join(homedir(), "Applications");
+await mkdir(applications, { recursive: true });
+const installed = join(applications, productName + ".app");
+const previous = join(folder, "previous.bundle");
+const existing = await lstat(installed).catch(error => {
+  if (error.code !== "ENOENT") throw error;
+});
+if (existing) {
+  const identifier = execFileSync("plutil", ["-extract", "CFBundleIdentifier", "raw", "-o", "-", join(installed, "Contents/Info.plist")], { encoding: "utf8" });
+  if (!existing.isDirectory() || identifier.trim() !== "com.fluffest.kotoba") throw new Error("Unexpected app at " + installed);
+  if (spawnSync("pgrep", ["-x", productName]).status !== 1) throw new Error("Quit " + productName + " before rebuilding.");
+  await rename(installed, previous);
+}
+try {
+  await rename(bundle, installed);
+} catch (error) {
+  if (existing) await rename(previous, installed);
+  throw error;
+}
+if (existing) execFileSync("/usr/bin/trash", [previous]);
+console.log(installed);
