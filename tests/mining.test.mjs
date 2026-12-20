@@ -111,3 +111,27 @@ test("caption noise and explicit exclusions stay quiet without hiding real vocab
   assert.equal(parts.map(p => p.text).join(""),text);
   assert.deepEqual(parts.filter(p => p.unknown).map(p => p.text),["雨","犬","ドキドキ"]);
 });
+
+test("polite forms use a dictionary verb for selection and knowledge without consuming the next word", async () => {
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const { politeStem } = await import("../tools/dictionary.mjs");
+  const verbs = [
+    ["致す","v5s"], ["いたす","v5s"], ["書く","v5k"], ["食べる","v1"],
+    ["来る","vk"], ["する","vs-i"], ["おっしゃる","v5aru"], ["泳ぐ","v5g"],
+  ];
+  const stems = Object.fromEntries(verbs.map(([word, tag]) => [politeStem(word,[tag]),word]));
+  const known = { word:"致す", reading:"いたす", status:"KNOWN" };
+  const segment = annotator([known, {word:"致",reading:"",status:"UNKNOWN"}], stems);
+  const parts = segment("致します本日は");
+  assert.deepEqual(parts[0],{ text:"致します", lemma:"致す", unknown:false });
+  assert.equal(parts.slice(1).map(part => part.text).join(""),"本日は");
+  assert.equal(segment("いたしました")[0].unknown,false);
+  assert.equal(annotator([{ ...known, status:"UNKNOWN" }], stems)("致します")[0].unknown,true);
+  assert.equal(annotator([{ ...known, choice:"exclude" }], stems)("致します")[0].unknown,false);
+  for (const [text,lemma] of [["書きませんでした","書く"],["食べました","食べる"],["来ます","来る"],
+    ["しましょう","する"],["おっしゃいます","おっしゃる"],["泳ぎません","泳ぐ"]]) {
+    assert.deepEqual(segment(text+"。")[0],{text,lemma,unknown:true});
+  }
+  assert.equal(segment("致、します")[0].lemma,undefined);
+  assert.equal(segment("致し ます")[0].lemma,undefined);
+});

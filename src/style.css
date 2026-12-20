@@ -41,3 +41,43 @@
 }
 #desktop + main:has(#workspace) { padding-top: 44px; }
 #desktop:not([hidden]) + main { display: none; }
+
+.audio-seek {
+  appearance: none;
+  width: min(12rem, 64vw);
+  height: 36px;
+  background: linear-gradient(#ffffff40 0 0) center / 100% 2px no-repeat;
+  cursor: pointer;
+  touch-action: none;
+  accent-color: var(--color-mint);
+}
+.audio-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-mint);
+}
+.audio-seek:active::-webkit-slider-thumb { transform: scale(1.45); }
+
+.review-toolbar {
+  margin-top: env(safe-area-inset-top);
+  isolation: isolate;
+}
+.review-toolbar button { backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+  .review-toolbar { padding-top: 24px; }
+}
+.grade-feedback {
+  position: fixed;
+  pointer-events: none;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  left: 12%;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  animation: grade-fade 600ms forwards;
+}
+@keyframes grade-fade { from, 28% { opacity: .65; } to { opacity: 0; } }
+
+.grade-feedback.correct { left: 88%; }

@@ -1,4 +1,4 @@
-import { dictionary } from "./tools/dictionary.mjs";
+import { dictionary, dictionaryPieces } from "./tools/dictionary.mjs";
 import tailwindcss from "@tailwindcss/vite";
 import { miningServer } from "./tools/mining/server.mjs";
 
@@ -11,7 +11,7 @@ export default async ({mode}) => {
     root: "src",
     optimizeDeps: { exclude: ["@johnmorrisdotca/jisho"] },
     build: { reportCompressedSize:false, outDir:"../.build/web",emptyOutDir:true },
-    plugins: [tailwindcss(), dictionary(), {name:"dev-study",apply:"serve",async configureServer(server) {
+    plugins: [tailwindcss(), dictionary(), dictionaryPieces(), {name:"dev-study",apply:"serve",async configureServer(server) {
       const { devStudy } = await import("./tools/dev/study.mjs");
       devStudy(server);
     }},

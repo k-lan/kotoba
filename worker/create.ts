@@ -37,7 +37,38 @@ export async function savedCards(db: D1Database, url: URL) {
   return Response.json({ items, next } satisfies CardPage);
 }
 
-export async function create(db: D1Database, bucket: R2Bucket, request: Request) {
+export async function dictionaryTarget(target: string, assets: Fetcher, url: string) {
+  const key = target.normalize("NFKC").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+  type Headword = [number, string, string, string[]];
+  async function load(page: number) {
+    const response = await assets.fetch(new URL("/assets/heads/" + page + ".json", url));
+    if (!response.ok) throw new Error("Dictionary unavailable");
+    return (await response.json<{ entries: Headword[] }>()).entries;
+  }
+  const page = key.charCodeAt(0) % 256;
+  const entries = await load(page);
+  const matches = entries.filter(([,written,reading,forms]) => written === target || reading === key || forms.includes(target));
+  const hit = matches[0];
+  if (matches.length !== 1 || !hit) return;
+  return { hit, entries, load, page };
+}
+
+async function existingTarget(db: D1Database, target: string, assets: Fetcher, url: string) {
+  const match = await dictionaryTarget(target, assets, url);
+  if (!match) return;
+  const { hit, page, entries, load } = match;
+  const [id,,reading,forms] = hit;
+  const kanaPage = reading.charCodeAt(0) % 256;
+  const siblings = (kanaPage === page ? entries : await load(kanaPage)).filter(row => row[2] === reading && row[0] !== id);
+  const spellings = new Set([target, ...forms.filter(form => !siblings.some(row => row[3].includes(form)))]);
+  if (!siblings.length) spellings.add(reading);
+  return db.prepare(`SELECT o.lemma FROM occurrences o JOIN live_contexts c ON c.id=o.context_id
+    JOIN schedules s ON s.card_id=c.card_id
+    WHERE o.position=-1 AND s.suspended=0 AND o.lemma IN (SELECT value FROM json_each(?))
+      AND (o.reading='' OR o.reading=?) LIMIT 1`).bind(JSON.stringify([...spellings]),reading).first<string>("lemma");
+}
+
+export async function create(db: D1Database, bucket: R2Bucket, request: Request, assets?: Fetcher) {
   const length = Number(request.headers.get("Content-Length"));
   if (!(length > 0 && length <= maxCardBytes)) return new Response(null, { status: 413 });
   const form = await request.formData();
@@ -73,6 +104,11 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
   const existing = db.prepare("SELECT id FROM cards WHERE id=?").bind(id);
   await cleanupMedia(db, bucket);
   if (await existing.first()) return Response.json({ added: false });
+
+  if (assets && target && target.length <= 100 && field("checkTarget") === "1") {
+    const existing = await existingTarget(db, target, assets, request.url);
+    if (existing) return Response.json({ added: false, existingTarget: existing } satisfies SaveResult);
+  }
 
   const now = new Date();
   const token = crypto.randomUUID();

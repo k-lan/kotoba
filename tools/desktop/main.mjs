@@ -73,7 +73,7 @@ async function start() {
   }
   const service = desktopService({
     ui,
-    root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: () => local.send("created"),
+    root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: (event = "created") => local.send(event),
   });
   app.once("will-quit", () => {
     attempt?.abort();

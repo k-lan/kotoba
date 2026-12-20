@@ -133,9 +133,12 @@ test("both halves reveal, then grade across the midpoint, leaving controls and s
   Object.assign(globalThis,{ document: fake, window: fake, Element: Target });
   t.after(() => { delete globalThis.document; delete globalThis.window; delete globalThis.Element; });
   function tap(x, button = false, move = false) {
-    const event = {clientX:x, clientY:100, timeStamp:100, isPrimary:true, button:0, target:new Target(button)};
+    const event = {pointerId:1,clientX:x, clientY:100, timeStamp:100, isPrimary:true, button:0, target:new Target(button)};
     article.onpointerdown(event);
     if (move) article.onpointermove({...event,clientY:130});
+    const before = events.length;
+    article.onpointerup({...event,pointerType:"touch",timeStamp:175});
+    if (before < 3) assert.equal(events.length, before + 1);
     article.onclick({...event,timeStamp:220});
   }
   const cleanup = interactions({...bindings, shown:false})(root);
@@ -148,4 +151,24 @@ test("both halves reveal, then grade across the midpoint, leaving controls and s
   tap(159,true);
   finish();
   assert.deepEqual(events, ["flip","flip","flip",0,0,2,2]);
+});
+
+test("mining numbers leave modified shortcuts and composition alone", async () => {
+  const { markShortcut, markable } = await import("../src/features/mining/marks.ts");
+  assert.deepEqual(Array.from("12345", key => markShortcut({ key })), ["UNKNOWN","DECK","KNOWN","IGNORED",undefined]);
+  for (const option of ["isComposing","altKey","ctrlKey","metaKey","shiftKey"])
+    assert.equal(markShortcut({ key:"3",[option]:true }), undefined);
+  assert.equal(markable("マジで"), true);
+  assert.equal(markable("♪"), false);
+});
+
+test("the audio envelope follows loudness at 24 frames per second and handles silence", async () => {
+  const { envelope } = await import("../src/features/flashcards/wave.ts");
+  const samples = new Float32Array(240);
+  samples.fill(0.25,10,20);
+  samples.fill(-1,20,30);
+  const values = envelope(samples,240);
+  assert.equal(values.length,24);
+  assert.deepEqual([...values.slice(0,4)], [0,0.5,1,0]);
+  assert.equal(envelope(new Float32Array(1),8000)[0],0);
 });

@@ -342,3 +342,32 @@ test("installed UI refreshes from the authenticated host as one compatible relea
   delete files["/assets/app-new.css"];
   assert.equal(await fetchInterface(session,dictionary),undefined);
 });
+
+test("YouTube and web marks change vocabulary without grading or creating cards", async t => {
+  const { webPost, fromYoutube, updates } = fixture(t, { sample: true })();
+  const data = async path => (await webPost(path)).json();
+  const original = await data("today");
+  const mark = { word: "マジか", reading: "", status: "KNOWN" };
+  const send = { kind: "mark", mark, id };
+  assert.ok((await fromYoutube(page, { ...send, id:"wrong" })).error);
+  assert.ok((await fromYoutube("https://accounts.google.com/", send)).error);
+  assert.equal(updates(), 0);
+  assert.ok((await fromYoutube(page, send)).marked);
+  assert.equal(updates(), 1);
+  const read = async () => (await data("words")).filter(row => row.word === mark.word);
+  assert.equal((await read())[0].status, "KNOWN");
+  for (const status of ["IGNORED","UNKNOWN","DECK","KNOWN"]) {
+    assert.ok((await webPost("words/choice",JSON.stringify({ ...mark, status }))).ok);
+    const matches = await read();
+    assert.equal(matches.length, 1);
+    const { words } = await fromYoutube(page,{kind:"words"});
+    const result = words.find(w => w.word === mark.word);
+    if (status === "IGNORED") assert.equal(result.choice, "exclude");
+    else {
+      assert.equal(result.choice,"include");
+      assert.equal(result.status,status);
+    }
+  }
+  assert.equal((await webPost("words/choice", JSON.stringify({ ...mark, word:"!!" }))).status,400);
+  assert.deepEqual(await data("today"), original);
+});

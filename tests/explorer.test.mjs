@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { database } from "./database.mjs";
-import { profile, progress } from "../worker/explorer.ts";
+import { chooseWord, profile, progress } from "../worker/explorer.ts";
 
 const run = (db, name) => db.sql.exec(readFileSync("migrations/" + name + ".sql", "utf8"));
 const post = (data) => new Request("https://example.org", { method: "POST", body: JSON.stringify(data) });
@@ -19,6 +19,8 @@ function setup() {
   run(db, "0007_intelligence");
   run(db, "0008_evidence");
   run(db, "0008_evidence");
+  run(db, "0012_vocabulary");
+  run(db, "0013_word_marks");
   return db;
 }
 test("single, shared and kana targets preserve rating attribution", async () => {
@@ -115,4 +117,62 @@ test("vocabulary keeps colloquialisms and mimetics while suppressing nonwords", 
   const { index } = indexWords([...words,ignored]);
   assert.deepEqual(index.map(w => w.word.word),terms);
   assert.equal(indexWords([{...ignored,choice:"include"}]).index.length,1);
+});
+
+test("manual state keeps history, refuses ambiguous readings and yields to later reviews", async t => {
+  const db = setup();
+  t.after(() => db.sql.close());
+  const mark = async (word,reading,status) => chooseWord(db,post({word,reading,status}));
+  const score = async () => (await (await progress(db)).json()).reviews.find(row => row.id === "cat");
+  assert.equal((await score()).misses,1);
+  assert.ok((await mark("猫","","KNOWN")).ok);
+  assert.equal(await score(),undefined);
+  assert.equal((await (await profile(db,post({id:"cat"}))).json()).history.length,1);
+  db.sql.exec(`INSERT INTO reviews VALUES(3,'z','a','listening',3,1,'{"elapsedMs":1200}')`);
+  assert.equal((await score()).misses,1);
+  db.sql.exec("INSERT INTO vocabulary VALUES ('life','生','せい','KNOWN'),('raw','生','なま','UNKNOWN')");
+  assert.equal((await mark("生","","KNOWN")).status,409);
+  assert.equal((await (await mark("生","なま","KNOWN")).json()).id,"raw");
+});
+
+test("one dictionary entry and reading count once, preserving homophones and separate evidence", async () => {
+  const { variants } = await import("../tools/headwords.mjs");
+  const { coverage, variantKeys } = await import("../src/features/vocabulary/coverage.ts");
+  const groups = variants(new Map([
+    ["いたす",[[1,"いたす","いたす",["致す"]]]],
+    ["はし",[[2,"橋","はし",["橋"]],[3,"箸","はし",["箸"]]]],
+  ]));
+  const words = ["いたす","致す","橋","箸","はし"].map((word,i) =>
+    ({ id:word,word,reading:i<2 ? "いたす" : "はし",status:"KNOWN" }));
+  const progress = {map:new Map(words.map(w=>[w.id,{listeningDays:2}])),category:()=>""};
+  const keys = variantKeys(words,groups);
+  const counts = coverage(words,progress,keys);
+  assert.equal(counts.estimate,4);
+  assert.equal(counts.heard,4);
+  assert.equal(counts.overlaps,1);
+  assert.equal(counts.states.size,5);
+  for (const score of progress.map.values()) score.listeningDays=1;
+  assert.equal(coverage(words,progress,keys).heard,0);
+});
+
+test("caption groups share marks across scripts and keep ambiguous readings separate", async () => {
+  const { coverage, variantKeys, captionWords } = await import("../src/features/vocabulary/coverage.ts");
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const words = [
+    {word:"いたす",reading:"いたす",status:"KNOWN",id:"kana"},
+    {word:"イタス",reading:"イタス",status:"KNOWN",id:"katakana"},
+    {word:"橋",reading:"はし",status:"KNOWN",id:"bridge"},
+  ];
+  const keys = variantKeys(words,[["いたす","いたす","致す"]]);
+  const annotate = annotator(captionWords(words,undefined,keys),{"致し":"致す"});
+  assert.equal(annotate("致します")[0].unknown,false);
+  assert.equal(annotate("はし")[0].unknown,true);
+  assert.equal(annotate("箸")[0].unknown,true);
+  words.push({word:"致す",reading:"いたす",status:"UNKNOWN",id:"kanji",marked:1});
+  const first = coverage(words,undefined,keys);
+  assert.equal(first.estimate,1);
+  assert.equal(first.states.get("kana"),"未習得");
+  assert.equal(first.members.get(first.keys.get("kanji")).length,3);
+  words[0].marked=2;
+  assert.equal(coverage(words,undefined,keys).states.get("kanji"),"習得済み");
 });

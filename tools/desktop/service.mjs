@@ -1,4 +1,6 @@
-import { api, maxCardBytes, pagePaths } from "../../src/contracts.ts";
+import { captionWords, variantKeys } from "../../src/features/vocabulary/coverage.ts";
+import { summarize } from "../../src/features/vocabulary/learning.ts";
+import { api, wordStates, maxCardBytes, pagePaths } from "../../src/contracts.ts";
 import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
@@ -10,7 +12,7 @@ import { libraryOrigin, trusted, youtubePage } from "./policy.mjs";
 
 async function asset(root, path, ui) {
   const file = pagePaths.includes(path) ? "/index.html" : path;
-  if (file !== "/index.html" && file !== "/assets/heads/credits.txt" && file !== "/assets/heads/initials.json" &&
+  if (file !== "/assets/dict/verbs.json" && file !== "/index.html" && file !== "/assets/heads/credits.txt" && file !== "/assets/heads/initials.json" && file !== "/assets/heads/variants.json" &&
     !/^\/assets\/(dict|heads)\/\d{1,3}\.json$/.test(file) &&
     !/^\/assets\/[\w-]+\.data-[\w-]+\.js$/.test(file) &&
     !(file.startsWith("/assets/") && interfaceFile(file.slice(8))))
@@ -24,6 +26,7 @@ async function asset(root, path, ui) {
 }
 
 export function desktopService({ root, ui, api: forward, temp, media, notify }) {
+  let variants;
   async function handle(request) {
     if (!trusted(request.url)) return new Response(null, { status: 403 });
     const path = new URL(request.url).pathname;
@@ -43,10 +46,28 @@ export function desktopService({ root, ui, api: forward, temp, media, notify }) 
       }
       return { entry };
     }
+    if (id && message?.kind === "mark" && message.id === id && wordStates.includes(message.mark?.status)) {
+      const { word, reading, status } = message.mark;
+      if (typeof word !== "string" || typeof reading !== "string" || word.length > 100 || reading.length > 100)
+        return { error: "単語を確認してください。" };
+      const result = await handle(new Request(libraryOrigin + api.wordChoice, {
+        method: "POST", body: JSON.stringify({ word, reading, status }),
+      }));
+      if (!result.ok) return { error: result.status === 409 ? "読みを確認してください。" : "保存できませんでした。" };
+      notify("marked");
+      return { marked: true };
+    }
+    if (message?.kind === "verbs") {
+      const { stems } = JSON.parse(await readFile(join(root, "ui/assets/dict/verbs.json"), "utf8"));
+      return { stems };
+    }
     if (message?.kind === "words") {
-      const response = await handle(new Request(libraryOrigin + api.words, { method: "POST" }));
-      if (!response.ok) return { error: "単語帳を取得できませんでした。" };
-      const words = await response.json();
+      const [response, progress] = await Promise.all([api.words, api.progress].map(path =>
+        handle(new Request(libraryOrigin + path, { method: "POST" }))));
+      if (!response.ok || !progress.ok) return { error: "単語帳を取得できませんでした。" };
+      const entries = await response.json();
+      if (root && !variants) variants = JSON.parse(await readFile(join(root, "ui/assets/heads/variants.json"), "utf8")).groups;
+      const words = captionWords(entries, summarize(await progress.json()), variants && variantKeys(entries, variants));
       return { words: words.map(({ word, reading, status, choice }) => ({ word, reading, status, ...(choice && { choice }) })) };
     }
     if (id && message?.kind === "captions" && message.id === id) {

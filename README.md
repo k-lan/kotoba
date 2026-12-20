@@ -58,6 +58,10 @@ Choose **ブラウザでログイン**, then **復習アプリにログイン** 
 
 ## Undo a new card
 
+The miner groups dictionary-backed polite forms such as 致します under 致す for lookups, marks and card targets. The original subtitle remains intact. Hover over a subtitle word or open its lookup in the MKV or YouTube player. Use **1** for Unknown, **2** for Learning, **3** for Known, or **4** for Ignore. The same actions appear in the lookup. Select a phrase first to mark the whole phrase. Press a different number to correct a mark. Marks affect the vocabulary estimate and underlines without creating a card, grading a review or awarding listening credit. Later reviews can change the estimate. Ignore hides the term and leaves a reversible exclusion. Apply `migrations/0013_word_marks.sql` before deploying.
+
+Quick save checks a selected word against active card targets when the dictionary can identify it unambiguously. If a card already covers the word, including an alternate spelling, use **E** to intentionally save another context. Vocabulary and listening totals count unambiguous variants of one JMdict entry with the same reading once. Search retains each original spelling and its review history.
+
 After saving a card, click **取り消す** in the ten-second notification. In the same mining screen or YouTube video, **⌘Z** or **Ctrl+Z** also undoes recent saves, newest first, for up to five minutes per card. The shortcut leaves text editing alone. Duplicates add no undo entry. Undo removes the new card, its schedule, context and captured media. Editing or reviewing a card protects it from removal. Review undo remains separate.
 
 ## Dictionary
@@ -100,6 +104,8 @@ The pinned [@johnmorrisdotca/jisho](https://www.npmjs.com/package/@johnmorrisdot
 Home (`/`) and review (`/review`) share an in-memory vocabulary index and review queue. Start a session from 今日の復習. Use the back arrow or Escape to leave without grading. Tap anywhere on the front to reveal, except on controls. On the answer, tap open space on the left half for Again or the right half for Good. Scrolling, selecting text and tapping a word leave the grade unchanged. Select a word for its reading and available pitch or audio. The pencil edits card text. Click outside to save or press Escape to cancel.
 
 Audio plays first when available. Use **メニュー → 音声付きカード** to toggle between **音声から** and **単語から** on this device. Word prompts show the target or, if empty, the sentence. Both modes use the same card schedule. The answer shows the scene and plays the sentence. Card text uses a local Mincho font where available.
+
+A small red × or green check confirms Again or Good. The listening prompt animates with playback unless reduced motion is enabled. Drag the thin slider and release to replay from that position. Seeking before revealing the answer counts as assisted listening.
 
 The client buffers up to 24 cards and fetches upcoming audio. On entering review it also preloads every due image in the background, with two workers for the longer queue. This can use mobile data. Flipping and advancing through buffered cards work while media and grades are in flight. The client writes in order. A failed write restores the card, cancels dependent writes and requests the current schedule. Keep the app open until the grades have synced. A connection is still required to save and refill the queue.
 

@@ -1,14 +1,15 @@
+import type { MarkWord } from "../contracts.ts";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { youtubeLink, type Save } from "../features/mining/index.ts";
-import { annotator } from "../features/vocabulary/index.ts";
+import type { annotator } from "../features/vocabulary/index.ts";
 import { encode, type Reply, type Request } from "./bridge.ts";
 import { changePanel, type Panel, type Command } from "./menu.ts";
 import { Overlay } from "./overlay.tsx";
 
 declare const OVERLAY_CSS: string;
 
-export function startYoutube(send: (message: Request) => Promise<Reply>) {
+export function startYoutube(send: (message: Request) => Promise<Reply>, annotate: typeof annotator) {
   async function request(message: Request) {
     const reply = await send(message);
     if ("error" in reply) throw new Error(reply.error);
@@ -16,9 +17,12 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
   }
 
   async function connect() {
-    const reply = await request({ kind: "words" });
+    const [reply, verbs] = await Promise.all([
+      request({ kind: "words" }),
+      client.fetchQuery({ queryKey: ["verbs"], queryFn: () => request({ kind: "verbs" }), staleTime: Infinity }),
+    ]);
     if (!("words" in reply)) throw new Error("単語帳を取得できません。");
-    return annotator(reply.words);
+    return annotate(reply.words, "stems" in verbs ? verbs.stems : {});
   }
 
   async function lookup(text: string) {
@@ -64,6 +68,11 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
     const root = createRoot(shadow);
     const active = () => host.isConnected && video.isConnected && id === youtubeLink(location.href)?.id &&
       !player.matches(".ad-showing,.ad-interrupting");
+    const markWord: MarkWord = async mark => {
+      const reply = await request({ kind: "mark", id, mark });
+      if (!("marked" in reply)) throw new Error("保存できませんでした。");
+      void client.invalidateQueries({ queryKey: ["words"] });
+    };
     async function undo(receipt: string) {
       const reply = await request({ kind: "undoCreation", receipt, source: "youtube:" + id });
       if (!("removed" in reply)) throw new Error("保存を取り消せませんでした。");
@@ -71,7 +80,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
     }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, lookup, captions, save, undo }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, lookup, markWord, captions, save, undo }} />
       </QueryClientProvider>);
     }
     render();

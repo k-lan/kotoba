@@ -1,3 +1,4 @@
+import type { MarkWord } from "../../contracts.ts";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { label, preferred, type LocalVideo } from "./local.ts";
@@ -9,6 +10,7 @@ import { readSubtitles, synchronize } from "./subtitles.ts";
 type Props = {
   file: LocalVideo;
   external: { id: string; file: File } | undefined;
+  markWord: MarkWord;
   annotate: Annotate | undefined;
   choose: () => void;
   mine: (selection: Selection, preview?: boolean) => void;
@@ -24,9 +26,9 @@ function caption(text: string) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 }
 
-export function Player({ file, external, annotate, choose, mine }: Props) {
+export function Player({ markWord, file, external, annotate, choose, mine }: Props) {
   const { info } = file;
-  const meaning = useMeaning<number>(lookupWord);
+  const meaning = useMeaning<number>(lookupWord, markWord);
   const [audio, selectAudio] = useState(() => preferred(info.audio, true));
   const [attachment, attach] = useState(external);
   const [subtitle, selectTrack] = useState(() => external ? "external" : preferred(info.subtitles, false));
@@ -140,10 +142,11 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
     const following = lines.slice(index < 0 ? at.next : index + 1);
     mine({ source: file.source(audio), cue, following, time, target }, preview);
   }
-  function keys() {
+  function keys(container: HTMLDivElement) {
     function handle(event: KeyboardEvent) {
       if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
         (event.target instanceof Element && event.target.matches("input,select,textarea"))) return;
+      if (meaning.shortcut(event, container)) return;
       const key = event.key.toLowerCase();
       if ((key === "q" || key === "m" || key === "e") && !event.repeat) {
         const picked = meaning.picked;
@@ -221,7 +224,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
             }}>
               <time>{clock(line.start)}</time>
               <span data-caption-text="">{line.parts.map((p, j) =>
-                <span key={j} data-term="">{underline && p.unknown ? <u>{p.text}</u> : p.text}</span>)}</span>
+                <span key={j} data-term={p.lemma ?? ""}>{underline && p.unknown ? <u>{p.text}</u> : p.text}</span>)}</span>
             </button>
             <button aria-label={clock(line.start) + " のカードを作成"} disabled={!playback.data} onClick={e => select(i, "", e.shiftKey)}>＋</button>
           </div>)}
@@ -230,6 +233,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
         "字幕を追加するか、動画を一時停止して直前の5秒からカードを作成できます。")}</p>}
       {noResults && <small>一致する字幕はありません。</small>}
       {meaning.popup}
+      {meaning.feedback}
     </div>
   </div>;
 }

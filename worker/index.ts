@@ -2,7 +2,7 @@ import { api, pagePaths } from "../src/contracts.ts";
 import { quickTranslation, translationModel, type ModelConfig } from "./translate.ts";
 import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
-import { create, savedCards, undoCreation } from "./create.ts";
+import { create, dictionaryTarget, savedCards, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
@@ -56,14 +56,17 @@ async function route(request: Request, env: Env) {
     if (path === api.today) return today(DB);
     if (path === api.undoCreation) return undoCreation(DB,MEDIA,request);
     if (path === api.cards) return savedCards(DB,url);
-    if (path === api.create) return create(DB,MEDIA,request);
+    if (path === api.create) return create(DB,MEDIA,request,ASSETS);
     if (path === api.edit) return edit(DB,request);
     if (path === api.undo) return undo(DB,request);
     if (path === api.rate) return rate(DB,request);
     if (path === api.media) return media(DB,MEDIA,url.searchParams.get("name") ?? "");
-    if (path === api.wordChoice) return chooseWord(DB, request);
+    if (path === api.wordChoice) return chooseWord(DB, request, async term =>
+      ASSETS ? (await dictionaryTarget(term, ASSETS, request.url))?.hit[2] ?? "" : "");
     if (path === api.words) {
-      const { results } = await DB.prepare("SELECT id,term word,reading,source_status status,detail,choice FROM vocabulary LEFT JOIN lookup_details USING(id) LEFT JOIN vocabulary_choices ON word_id=id ORDER BY term").all();
+      const { results } = await DB.prepare(`SELECT id,term word,reading,coalesce(m.status,source_status) status,m.rowid marked,detail,choice
+        FROM vocabulary LEFT JOIN lookup_details USING(id)
+        LEFT JOIN vocabulary_choices c ON c.word_id=id LEFT JOIN word_marks m ON m.word_id=id ORDER BY term`).all();
       return Response.json(results);
     }
   }

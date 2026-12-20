@@ -5,6 +5,7 @@ export function cardForm(draft: CardDraft) {
   body.set("ja", draft.ja);
   body.set("target", draft.target);
   body.set("definition", draft.definition);
+  if (draft.checkTarget) body.set("checkTarget", "1");
   if (draft.origin) {
     for (const [key, value] of Object.entries(draft.origin)) body.set(key, String(value));
   }

@@ -1,3 +1,4 @@
+import type { MarkWord } from "../contracts.ts";
 import { useCallback, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useMeaning, splitWords, type Lookup, locate, readSubtitles, recentClip, useCards, type Annotate, type Cue, type Save, type UndoCreation } from "../features/mining/index.ts";
@@ -13,6 +14,7 @@ type Props = {
   id: string;
   active: () => boolean;
   lookup: Lookup;
+  markWord: MarkWord;
   connect: () => Promise<Annotate>;
   captions: (id: string) => Promise<Cue[]>;
   save: Save;
@@ -21,7 +23,7 @@ type Props = {
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, lookup, captions, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, lookup, markWord, captions, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, shortcuts, report, mount, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
@@ -31,7 +33,7 @@ export function Overlay({ host, video, player, id, active, connect, lookup, capt
   const [hidden, hide] = useState(false);
   const [secondary, translate] = useState(false);
   const [translation, display] = useState("");
-  const meaning = useMeaning<Cue>(lookup);
+  const meaning = useMeaning<Cue>(lookup, markWord);
   const file = useRef<HTMLInputElement>(null);
   const live = useRef(liveCaptions());
   const words = useQuery({ queryKey: ["words"], queryFn: connect, staleTime: Infinity, gcTime: 0 });
@@ -116,10 +118,11 @@ export function Overlay({ host, video, player, id, active, connect, lookup, capt
     void video.play().catch(() => {});
   }
 
-  function controls() {
+  function controls(container: HTMLDivElement) {
     function key(event: KeyboardEvent) {
       if (!active() || !event.isTrusted || editor) return;
       if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]")) return;
+      if (!busy && meaning.shortcut(event, container)) return;
       const action = shortcut(event);
       if (!action || (action === "copy" && !line)) return;
       event.preventDefault();
@@ -205,13 +208,14 @@ export function Overlay({ host, video, player, id, active, connect, lookup, capt
       <span data-caption-text="" onClick={e => {
         if (e.target instanceof HTMLElement) meaning.inspect(line, e.target.closest<HTMLElement>("[data-term]") ?? e.currentTarget, video);
       }}>
-        {parts?.map((part, i) => <span key={i} data-term="">
+        {parts?.map((part, i) => <span key={i} data-term={part.lemma ?? ""}>
           {part.unknown ? <u>{part.text}</u> : part.text}
         </span>)}
       </span>
       {secondary && !!lines?.length && translation && translation !== line.text && <small>{translation}</small>}
     </div>}
     {line && meaning.picked?.cue === line && meaning.popup}
+    {meaning.feedback}
     {editor}
   </div>;
 }

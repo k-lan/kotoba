@@ -15,7 +15,7 @@ export function interval(ms: number) {
 }
 
 type RecordGrade = { eventId: string; next?: Today };
-type Undo = { before: Today; eventId?: string; at: number };
+type Undo = { rating: number; before: Today; eventId?: string; at: number };
 
 export function preview(before: Today): Today {
   const [note, ...upcoming] = before.upcoming ?? [];
@@ -134,7 +134,7 @@ export function useStudy(reviewing: boolean) {
   function grade(index: number, elapsedMs: number, evidence: object) {
     const current = client.getQueryData(queue.queryKey);
     if (!card?.note || editing.isPending || card.id !== current?.id || card.revision !== current.revision) return;
-    const receipt: Undo = { before: current, at: performance.now() };
+    const receipt: Undo = { rating: index, before: current, at: performance.now() };
     setLast(receipt);
     change(preview(current), async () => {
       const response = await post(

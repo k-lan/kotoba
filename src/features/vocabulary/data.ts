@@ -1,7 +1,7 @@
 import { api } from "../../contracts.ts";
 import { queryOptions } from "@tanstack/react-query";
 export type Choice = "include" | "exclude" | null;
-export type Word = { id: string; word: string; reading: string; status: string; choice?: Choice; detail?: string };
+export type Word = { id: string; word: string; reading: string; status: string; marked?: number | null; choice?: Choice; detail?: string };
 
 export function label(status: string) {
   switch (status.toUpperCase()) {
@@ -68,4 +68,14 @@ export const wordsQuery = queryOptions({
   queryFn: vocabulary,
   staleTime: Infinity,
   gcTime: Infinity,
+});
+
+export const variantsQuery = queryOptions({
+  queryKey: ["spellingVariants"], staleTime: Infinity,
+  queryFn: async () => {
+    const response = await fetch("/assets/heads/variants.json");
+    if (!response.ok) throw new Error("表記を取得できませんでした");
+    const result: { groups: [string, ...string[]][] } = await response.json();
+    return result.groups;
+  },
 });

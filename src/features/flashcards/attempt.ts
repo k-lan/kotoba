@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { replay, silence } from "./audio.ts";
 import { attachTimer, reviewTimer } from "./timer.ts";
 
@@ -8,6 +8,8 @@ export function useAttempt(
   listening: boolean,
   observe: (kind: string, data: object) => void,
 ) {
+  const slider = useRef<HTMLInputElement>(null);
+  const wave = useRef<HTMLDivElement>(null);
   const [timer] = useState(reviewTimer);
   const [attempt] = useState(() => ({
     attempt: crypto.randomUUID(),
@@ -34,16 +36,25 @@ export function useAttempt(
     },
     [timer, active, attempt],
   );
-  const play = useCallback(() => {
+  const play = useCallback((position = 0) => {
     if (!audio) return;
-    replay(audio, report, () => {
-      if (attempt.flipMs < 0) attempt.heard = true;
+    if (slider.current) slider.current.value = String(position * 1000);
+    replay(audio, report, {
+      position, wave: wave.current,
+      started: () => { if (attempt.flipMs < 0) attempt.heard = true; },
+      progress: value => { if (slider.current) slider.current.value = String(value * 1000); },
     });
   }, [audio, attempt]);
   const autoplay = useCallback(() => {
     if (!document.hidden && (shown || listening)) play();
   }, [play, shown, listening]);
 
+  function seek(position: number) {
+    if (!audio) return;
+    if (shown) attempt.answerReplays++;
+    else attempt.promptReplays++;
+    play(position);
+  }
   function manualPlay() {
     if (!audio) return;
     if (shown) attempt.answerReplays++;
@@ -57,5 +68,5 @@ export function useAttempt(
     observe("flip", { ...attempt });
     reveal(true);
   }
-  return { timer, attempt, shown, status, mount, autoplay, manualPlay, flip };
+  return { wave, slider, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip };
 }

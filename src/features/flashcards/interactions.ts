@@ -24,7 +24,7 @@ export function interactions({ pointer, editing, saving, shown, flip, rate, save
         if (editing || saving) return;
         if (!shown) flip();
         else rate(zone === "left" ? 0 : 2);
-      }, pointer);
+      }, pointer, !shown);
     document.addEventListener(
       "click",
       (event) => {

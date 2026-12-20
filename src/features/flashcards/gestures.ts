@@ -1,4 +1,4 @@
-export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => void, pointer: { current: PointerEvent | undefined }) {
+export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => void, pointer: { current: PointerEvent | undefined }, front = false) {
   const cancel = () => { pointer.current = undefined; };
   article.onpointerdown = event => {
     cancel();
@@ -10,7 +10,7 @@ export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => 
     if (pointer.current && Math.hypot(event.clientX-pointer.current.clientX, event.clientY-pointer.current.clientY) > 12) cancel();
   };
   article.onpointercancel = article.onscroll = cancel;
-  article.onclick = event => {
+  function finish(event: MouseEvent) {
     const down = pointer.current;
     cancel();
     if (!down || event.timeStamp-down.timeStamp > 500 || !window.getSelection()?.isCollapsed) return;
@@ -18,7 +18,11 @@ export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => 
     const rect = article.getBoundingClientRect();
     const x = (event.clientX-rect.left) / rect.width;
     tap(x < 0.5 ? "left" : "right");
+  }
+  article.onpointerup = event => {
+    if (front && event.pointerType === "touch" && event.pointerId === pointer.current?.pointerId) finish(event);
   };
+  article.onclick = finish;
 }
 
 export function enableShake(undo: () => void) {

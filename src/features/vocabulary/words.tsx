@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input, Select, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { coverage } from "./coverage.ts";
-import { indexWords, wordsQuery, hidden, noise, normalize, type Choice, type Word } from "./data.ts";
+import { coverage, variantKeys } from "./coverage.ts";
+import { indexWords, variantsQuery, wordsQuery, hidden, noise, normalize, type Choice, type Word } from "./data.ts";
 import { directory, expressionsQuery, key } from "./directory.ts";
 import type { Hit } from "./lexicon.ts";
 import { useRecorder } from "./activity.ts";
@@ -45,8 +45,10 @@ export function Words({
   }, [input, record]);
   const stats = useQuery(progressQuery);
   const progress = stats.data;
-  const counts = useMemo(() => coverage(data?.words ?? [], progress), [data, progress]);
-  const ready = !!(data && progress);
+  const variants = useQuery(variantsQuery);
+  const keys = useMemo(() => data && variants.data && variantKeys(data.words, variants.data), [data, variants.data]);
+  const counts = useMemo(() => coverage(data?.words ?? [], progress, keys), [data, progress, keys]);
+  const ready = !!(data && progress && keys);
   const [restore, setRestore] = useState("");
   const [lastHidden, remember] = useState<Word>();
   const client = useQueryClient();
@@ -68,9 +70,15 @@ export function Words({
   const [sort, order] = useState("標準");
   const recoverable = restore.trim() ? data?.words.filter(w => hidden(w) &&
     normalize(w.word) === normalize(restore.trim())) : [];
-  if (word) return <Entry word={word} access={access} progress={progress} back={() => select(undefined)}>
+  const siblings = word && counts.members.get(counts.keys.get(word.id) ?? "");
+  if (word) return <Entry key={word.id} word={word} access={access} progress={progress} back={() => select(undefined)}>
+    {siblings && siblings.length > 1 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-subtle">表記別の履歴</span>
+      {siblings.map(item => <button key={item.id} className={pill} aria-pressed={item.id === word.id}
+        disabled={item.id === word.id} onClick={() => select(item.id)}>{item.word}</button>)}
+    </div>}
     <button disabled={update.isPending} className={pill}
-      onClick={() => update.mutate({ id: word.id, choice: "exclude" })}>非表示にする</button>
+      onClick={() => update.mutate({ id: word.id, choice: "exclude" })}>{siblings && siblings.length > 1 ? "この表記を非表示にする" : "非表示にする"}</button>
     {update.isError && <span role="alert">保存できませんでした</span>}
   </Entry>;
   function matches(w?: Word) {
@@ -88,12 +96,12 @@ export function Words({
     extend(50);
   }
   let statusMatch = false;
-  let unknown = 0;
+  const unknown = new Set<string>();
   const groups: [Word[], Word[], Word[]] = [[], [], []];
   for (const { word: w, fields } of data?.index ?? []) {
     const status = counts.states.get(w.id) ?? "";
     if (query && status.includes(query)) statusMatch = true;
-    if (status === "未習得") unknown++;
+    if (status === "未習得") unknown.add(counts.keys.get(w.id) ?? w.id);
     if (!matches(w)) continue;
     if (!query || fields.includes(query)) groups[0].push(w);
     else if (fields.some((f) => f.startsWith(query))) groups[1].push(w);
@@ -108,7 +116,15 @@ export function Words({
     return w ? matches(w) : !noise(hit.word.written) && !data?.suppressed.has(normalize(hit.word.written)) && matches();
   });
   const linked = sentence && new Set(sentence.map(profile));
-  const hits = linked ? groups.flat().filter((w) => !linked.has(w)) : groups.flat();
+  const seen = new Set<string>();
+  for (const item of linked ?? []) if (item) seen.add(counts.keys.get(item.id) ?? item.id);
+  const hits = groups.flat().filter(w => {
+    if (linked?.has(w)) return false;
+    const key = counts.keys.get(w.id) ?? w.id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const extra = query && statusFilter === "すべて" && group === "すべての習熟度"
     ? [...expressions.values()].filter(term => !data?.bySpelling.has(key(term)) &&
         [term.word,term.reading,term.meaning].some(value => normalize(value).includes(query)))
@@ -135,6 +151,7 @@ export function Words({
       >
         <span>
           {counts.states.get(w.id)}
+            {(counts.members.get(counts.keys.get(w.id) ?? "")?.length ?? 0) > 1 && <small className="block text-mint">別表記</small>}
           {term && <span className="block text-mint">表現 {term.count}件</span>}
           {s && (
             <span className="block text-emerald-200">
@@ -171,6 +188,7 @@ export function Words({
       <details className="text-xs leading-relaxed text-subtle">
         <summary className="cursor-pointer">集計方法と単語の整理</summary>
         <p>推定語彙は、直近5回に「もう一度」「難しい」がない習得済みの語（未評価を含む）、安定した語、聞き取れた語を表記と読みでまとめた数です。</p>
+        <p>同じ読みで辞書の同じ項目に特定できる表記は、どちらの集計でも1語にまとめます。{ready && "推定語彙から重複 " + counts.overlaps + " 件を除外しました。"}元の表記は検索できます。</p>
         <p>聞き取りは音声から始めて、ヒント・再生の繰り返し・単語の参照なしで「正解」か「簡単」が別の日に2日以上続いた語です。</p>
         <p>非表示の語や明らかな音・記号は除きます。辞書にない俗語も含みます。非表示にしてもカードと学習履歴は残ります。</p>
         <div className="my-2 flex flex-wrap items-center gap-2">
@@ -186,6 +204,7 @@ export function Words({
           onClick={() => update.mutate({ id: lastHidden.id, choice: lastHidden.choice ?? null })}>元に戻す</button>
       </div>}
       {update.isError && <span role="alert">保存できませんでした</span>}
+      {variants.error && <button className="text-sm text-red-200" onClick={() => void variants.refetch()}>表記を再取得</button>}
       {stats.error && (
         <button className="mt-3 text-sm text-red-200" onClick={() => void stats.refetch()}>
           学習記録を再取得
@@ -221,7 +240,7 @@ export function Words({
               {status}
               {status === "未習得" && data && (
                 <span className="text-xs tabular-nums max-[360px]:hidden">
-                  {unknown.toLocaleString("ja-JP", { notation: "compact" })}
+                  {unknown.size.toLocaleString("ja-JP", { notation: "compact" })}
                 </span>
               )}
             </ToggleGroupItem>

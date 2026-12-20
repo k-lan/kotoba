@@ -1,3 +1,4 @@
+import type { MarkWord } from "../../contracts.ts";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { Sources } from "./sources.tsx";
@@ -8,13 +9,14 @@ import { openVideo, type LocalVideo, type Video } from "./local.ts";
 import type { Annotate, Save, UndoCreation } from "./model.ts";
 
 interface Props {
+  markWord: MarkWord;
   annotate: Annotate | undefined;
   save: Save;
   undo: UndoCreation;
   children: ReactNode;
 }
 
-export function Mining({ annotate, save, undo, children }: Props) {
+export function Mining({ markWord, annotate, save, undo, children }: Props) {
   const [movie, setMovie] = useState<LocalVideo>();
   const [external, setExternal] = useState<{ id: string; file: File }>();
   function attach(file?: File) {
@@ -116,6 +118,7 @@ export function Mining({ annotate, save, undo, children }: Props) {
             file={movie}
             external={external}
             annotate={annotate}
+            markWord={markWord}
             choose={() => subtitleFile.current?.click()}
             mine={mine}
           />

@@ -27,3 +27,4 @@ contextBridge.exposeInMainWorld("kotoba", {
   },
 });
 ipcRenderer.on("created", () => window.dispatchEvent(new Event("kotoba-card-created")));
+ipcRenderer.on("marked", () => window.dispatchEvent(new Event("kotoba-word-marked")));

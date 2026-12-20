@@ -1,10 +1,9 @@
 import { annotated, type Analysis } from "./language.ts";
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
-import { WaveformIcon } from "@phosphor-icons/react/Waveform";
 import { alignWords, cleanText, definitionParts } from "./definition.ts";
 import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
@@ -61,7 +60,7 @@ function Sentence({
   );
 }
 
-const icon = "grid size-11 place-items-center rounded-full bg-white/10 backdrop-blur-xl hover:bg-white/20";
+const icon = "grid size-11 place-items-center rounded-full bg-neutral-900 hover:bg-white/20";
 const grades = ["もう一度", "難しい", "正解", "簡単"];
 
 export function Review({
@@ -91,16 +90,19 @@ export function Review({
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
   const pointer = useRef<PointerEvent | undefined>(undefined);
   const listening = !wordFirst && !!(audio || audioPending);
-  const { timer, attempt, shown, status, mount, autoplay, manualPlay, flip } =
+  const { wave, slider, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip } =
     useAttempt(!!note, audio, listening, observe);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
-  const details: (string | string[])[][] = note?.detail ? JSON.parse(note.detail) : [];
-  const analysis: Analysis | undefined =
-    note?.analysis && (!submitted || submitted.source !== source) ? JSON.parse(note.analysis) : undefined;
-  const target = analysis?.target?.[0] ?? note?.target ?? "";
-  const definition = analysis?.definition ?? note?.definition ?? "";
-  const sentence = annotated(cleanText(note?.ja ?? ""), details[0], analysis);
+  const { details, analysis, target, definition, sentence, parts } = useMemo(() => {
+    const details: (string | string[])[][] = note?.detail ? JSON.parse(note.detail) : [];
+    const analysis: Analysis | undefined =
+      note?.analysis && (!submitted || submitted.source !== source) ? JSON.parse(note.analysis) : undefined;
+    const target = analysis?.target?.[0] ?? note?.target ?? "";
+    const definition = analysis?.definition ?? note?.definition ?? "";
+    const sentence = annotated(cleanText(note?.ja ?? ""), details[0], analysis);
+    return { details, analysis, target, definition, sentence, parts: definitionParts(definition) };
+  }, [note, submitted, source]);
   function rate(index: number) {
     if (!shown || saving || draft || !intervals[index]) return;
     grade(index, timer.finish(), { ...attempt, ended: Date.now() });
@@ -155,7 +157,7 @@ export function Review({
   return (
     <div className="contents" ref={bind}>
       <header
-        className="mt-[env(safe-area-inset-top)] flex w-full max-w-210 shrink-0 items-center gap-1.5 px-3 py-1.5 text-sm font-medium max-[420px]:gap-1 max-[420px]:px-2 max-[360px]:gap-0.5 max-[360px]:px-1 max-[350px]:[&_button]:w-10 max-[350px]:[&_button]:px-0"
+        className="review-toolbar bg-black flex w-full max-w-210 shrink-0 items-center gap-1.5 px-3 py-1.5 text-sm font-medium max-[420px]:gap-1 max-[420px]:px-2 max-[360px]:gap-0.5 max-[360px]:px-1 max-[350px]:[&_button]:w-10 max-[350px]:[&_button]:px-0"
         inert={!!draft || saving}
       >
         <button
@@ -178,7 +180,7 @@ export function Review({
         </button>
         <span
           id="count"
-          className="mr-auto rounded-full px-2 py-1 whitespace-nowrap text-neutral-300 backdrop-blur-md tabular-nums max-[420px]:px-1 max-[420px]:text-xs"
+          className="mr-auto rounded-full px-2 py-1 whitespace-nowrap text-neutral-300 tabular-nums max-[420px]:px-1 max-[420px]:text-xs"
         >
           <span className="max-[420px]:sr-only">残り</span>{due}枚
         </span>
@@ -213,7 +215,12 @@ export function Review({
             {!shown && (listening ? (
               <>
                 <div className="my-auto grid h-16 place-items-center text-mint" role="status">
-                  <WaveformIcon size={60} weight="light" aria-label="聞き取り" className={audioPending ? "motion-safe:animate-pulse" : ""} />
+                  <div ref={wave} className="flex h-14 items-center gap-1.5" role="img" aria-label="聞き取り">
+                    {[16, 48, 33, 18, 29].map(height => (
+                      <span key={height} className="h-12 w-[3px] rounded-full bg-current motion-safe:transition-transform motion-safe:duration-75"
+                        style={{ transform: "scaleY(" + height / 48 + ")" }} />
+                    ))}
+                  </div>
                   {audioPending && <span className="text-sm text-subtle">音声を読み込み中…</span>}
                 </div>
                 <button id="play" className={icon} onClick={manualPlay} disabled={!audio}
@@ -246,7 +253,7 @@ export function Review({
                   value={draft.ja}
                   onChange={(e) => setDraft({ ...draft, ja: e.target.value })}
                 />
-              ) : shown && (
+              ) : (
                 <h1
                   id="ja"
                   className="mx-auto min-w-0 text-center font-card text-[clamp(24px,3.4vw,34px)] leading-snug whitespace-pre-line wrap-anywhere"
@@ -255,12 +262,26 @@ export function Review({
                 </h1>
               )}
             </div>
-            {shown && (
-              <div
+            {audio && !draft && (shown || listening) && (
+              <input type="range" ref={slider} min={0} max={1000} defaultValue={0}
+                className="audio-seek" aria-label="音声の再生位置"
+                onPointerDown={e => {
+                  if (!e.isPrimary || e.button !== 0) return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  silence();
+                }}
+                onPointerUp={e => {
+                  if (e.isPrimary && e.button === 0) seek(e.currentTarget.valueAsNumber / 1000);
+                }}
+                onPointerCancel={e => { if (e.isPrimary) seek(e.currentTarget.valueAsNumber / 1000); }}
+                onKeyUp={e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) seek(e.currentTarget.valueAsNumber / 1000); }}
+              />
+            )}
+            <div hidden={!shown}
                 id="answer"
                 className="w-full font-card wrap-anywhere"
               >
-                {(draft || target || definition) && (
+                {(draft || target || definition.length > 0) && (
                   <section className="mt-4 border-t border-white/10 pt-3 text-[clamp(17px,2.3vw,22px)] leading-normal">
                     {draft ? (
                       <div id="fields" className="grid gap-3 font-sans text-base">
@@ -307,7 +328,7 @@ export function Review({
                           />
                         </h2>
                         <div id="definition" className="whitespace-pre-line text-neutral-200">
-                          {definitionParts(definition).map((part, i) =>
+                          {parts.map((part, i) =>
                             typeof part === "string" ? (
                               part
                             ) : (
@@ -323,7 +344,6 @@ export function Review({
                   </section>
                 )}
               </div>
-            )}
             <p className="mt-3 text-center text-sm text-neutral-400 empty:hidden" role="status" id="status">
               {status}
             </p>
@@ -334,7 +354,7 @@ export function Review({
         <footer className="flex w-full shrink-0 items-center justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <div
             id="ratings"
-            className="flex w-full max-w-120 gap-1.5 max-[360px]:text-sm [&>button]:flex-1 [&>button]:rounded-2xl [&>button]:bg-neutral-800/80 [&>button]:py-2 [&>button]:font-medium [&>button]:backdrop-blur-md [&>button:first-child]:text-red-300 [&>button:nth-child(3)]:bg-emerald-200 [&>button:nth-child(3)]:text-emerald-950 [&_small]:block [&_small]:font-normal [&_small]:opacity-80"
+            className="flex w-full max-w-120 gap-1.5 max-[360px]:text-sm [&>button]:flex-1 [&>button]:rounded-2xl [&>button]:bg-neutral-800 [&>button]:py-2 [&>button]:font-medium [&>button:first-child]:text-red-300 [&>button:nth-child(3)]:bg-emerald-200 [&>button:nth-child(3)]:text-emerald-950 [&_small]:block [&_small]:font-normal [&_small]:opacity-80"
           >
             {intervals.map((wait, i) => (
               <button key={i} disabled={saving} aria-keyshortcuts={String(i + 1)} onClick={() => rate(i)}>

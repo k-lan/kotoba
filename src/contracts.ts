@@ -24,6 +24,10 @@ export const api = Object.freeze({
   logout: "/logout",
 });
 
+export const wordStates = Object.freeze(["UNKNOWN", "DECK", "KNOWN", "IGNORED"] satisfies ("UNKNOWN" | "DECK" | "KNOWN" | "IGNORED")[]);
+export type WordMark = { word: string; reading: string; status: (typeof wordStates)[number] };
+export type MarkWord = (mark: WordMark) => Promise<void>;
+
 export type StudyPath = (typeof api)[keyof typeof api];
 export const maxCardBytes = 8 * 1024 ** 2;
 export const maxClipMs = 60_000;
@@ -32,9 +36,9 @@ export const undoWindowMs = 5 * 60_000;
 export type CardFields = { ja: string; target: string; definition: string };
 export type CardOrigin = { source: string; startMs: number; endMs: number; frameMs: number };
 export type CardMedia = { audio: File; image: File };
-export type CardDraft = CardFields & Partial<CardMedia> & { origin?: CardOrigin };
+export type CardDraft = CardFields & Partial<CardMedia> & { origin?: CardOrigin; checkTarget?: boolean };
 export type Creation = { receipt: string; source?: string };
-export type SaveResult = { added: false } | ({ added: true } & Creation);
+export type SaveResult = { added: false; existingTarget?: string } | ({ added: true } & Creation);
 
 export type SavedCard = CardFields & {
   id: string;

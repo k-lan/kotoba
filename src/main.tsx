@@ -31,9 +31,12 @@ import {
   LanguageTabs,
   type Hit,
   annotator,
+  captionWords,
   progressQuery,
   Words,
   wordsQuery,
+  variantsQuery,
+  variantKeys,
 } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
@@ -194,9 +197,11 @@ function Shell() {
             if (reviewing && study.last && performance.now() - study.last.at < 15000) study.undo();
           };
           window.addEventListener("review-undo", onShake);
+          window.addEventListener("kotoba-word-marked", refreshWords);
           window.addEventListener("kotoba-card-created", study.refresh);
           return () => {
             window.removeEventListener("review-undo", onShake);
+            window.removeEventListener("kotoba-word-marked", refreshWords);
             window.removeEventListener("kotoba-card-created", study.refresh);
           };
         }}
@@ -303,14 +308,35 @@ function Tools() {
   );
 }
 
+async function refreshWords() {
+  await Promise.all([wordsQuery, progressQuery].map(query => client.invalidateQueries({ queryKey: query.queryKey })));
+}
+
 function Mine() {
   const { study } = usePage();
   const { data } = useQuery(wordsQuery);
-  const annotate = useMemo(() => (data ? annotator(data.words) : undefined), [data]);
+  const { data: progress } = useQuery(progressQuery);
+  const { data: stems } = useQuery({
+    queryKey: ["verbs"], staleTime: Infinity,
+    queryFn: async () => {
+      const response = await fetch("/assets/dict/verbs.json");
+      if (!response.ok) throw new Error("辞書を読み込めませんでした");
+      const verbs: { stems: Record<string, string> } = await response.json();
+      return verbs.stems;
+    },
+  });
+  const variants = useQuery(variantsQuery);
+  const keys = useMemo(() => data && variants.data && variantKeys(data.words, variants.data), [data, variants.data]);
+  const annotate = useMemo(() => data && annotator(captionWords(data.words, progress, keys), stems), [data, progress, keys, stems]);
   return (
     <Suspense fallback={<p className="m-auto">読み込み中…</p>}>
       <Mining
         annotate={annotate}
+        markWord={async mark => {
+          const result = await fetch(api.wordChoice, { method: "POST", body: JSON.stringify(mark) });
+          if (!result.ok) throw new Error(result.status === 409 ? "読みを確認してください。" : "保存できませんでした。");
+          void refreshWords();
+        }}
         save={async (draft) => {
           const result = await createCard(draft);
           if (result.added) study.refresh();
@@ -361,6 +387,7 @@ function Study() {
     else void router.navigate({ to: "/", replace: true });
   };
   return (
+    <>
     <Review
       key={study.loading ? "pending" : card?.id + "-" + card?.revision + "-" + actions.wordFirst}
       wordFirst={actions.wordFirst}
@@ -386,6 +413,13 @@ function Study() {
     >
       <Tools />
     </Review>
+    {last && (last.rating === 0 || last.rating === 2) && performance.now() - last.at < 650 && (
+      <svg key={last.at} className={last.rating === 2 ? "grade-feedback correct" : "grade-feedback"} viewBox="0 0 24 24" role="img"
+        aria-label={last.rating === 2 ? "正解" : "もう一度"} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        {last.rating === 2 ? <path d="M4 12l5 5L20 6" stroke="#86efac" /> : <path d="M6 6l12 12M18 6L6 18" stroke="#fca5a5" />}
+      </svg>
+    )}
+    </>
   );
 }
 

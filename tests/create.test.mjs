@@ -229,3 +229,19 @@ test("undo commits once and a later save retries failed media cleanup without de
   assert.equal((await undoCreation(db, bucket, undoRequest(first))).status, 409);
   assert.deepEqual([...packs.keys()], ["v1/mining/" + next.receipt.split("/")[1]]);
 });
+
+test("quick save skips active alternate spellings and the editor can add another example", async t => {
+  const db = collection(t);
+  const assets = { fetch: async () => Response.json({
+    entries: [[1,"いたす","いたす",["致す"]],[2,"橋","はし",["橋"]],[3,"箸","はし",["箸"]]],
+  }) };
+  const add = async (ja,target,checkTarget="1") => (await create(db,{},await upload({ja,target,checkTarget}),assets)).json();
+  assert.equal((await add("ご連絡いたします。","いたす")).added,true);
+  assert.deepEqual(await add("お願い致します。","致す"), {added:false,existingTarget:"いたす"});
+  assert.equal((await add("お願い致します。","致す","0")).added,true);
+  assert.equal((await add("橋を渡る。","橋")).added,true);
+  assert.equal((await add("箸を取る。","箸")).added,true);
+  assert.equal((await add("はしです。","はし")).added,true);
+  db.sql.exec("UPDATE schedules SET suspended=1");
+  assert.equal((await add("失礼致します。","致す")).added,true);
+});

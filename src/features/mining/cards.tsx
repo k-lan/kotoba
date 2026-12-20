@@ -24,7 +24,10 @@ export function useCards(save: Save, undo: UndoCreation) {
   function close(result?: Awaited<ReturnType<Save>>) {
     edit(undefined);
     if (!result) return;
-    if (!result.added) return notify("このカードは保存済みです。");
+    if (!result.added) {
+      if (result.existingTarget) return notify("「" + result.existingTarget + "」のカードがあります。別の例文は E で追加できます。", 5000);
+      return notify("このカードは保存済みです。");
+    }
     const receipt = result.receipt;
     if (!receipt) return notify("カードを保存しました。");
     const now = Date.now();
@@ -81,7 +84,7 @@ export function useCards(save: Save, undo: UndoCreation) {
       validate(clip, source.duration);
       const media = await source.capture(clip, signal);
       signal.throwIfAborted();
-      close(await save({ ja: cue.text.trim(), target, definition: "", ...media }));
+      close(await save({ ja: cue.text.trim(), target, definition: "", checkTarget: true, ...media }));
     } catch (error) {
       if (!signal.aborted) report(error instanceof Error ? error.message : String(error));
     } finally {

@@ -62,7 +62,7 @@ function classify(review: ReviewSummary | undefined) {
   if (review.recent >= 5 && !review.misses && !review.hard) return "安定";
   return "学習中";
 }
-function summarize({ reviews }: Scores) {
+export function summarize({ reviews }: Scores) {
   const map = new Map(reviews.map((r) => [r.id, r]));
   return { map, category: (id: string) => classify(map.get(id)) };
 }

@@ -4,6 +4,8 @@ const metrics = `WITH ranked AS (
     a.hint,a.replays,a.lookups,row_number() OVER (PARTITION BY a.word_id ORDER BY a.at_ms DESC,a.seq DESC) rn,
     r.event_json->>'$.evidence.prompt'='audio' AND coalesce(r.event_json->>'$.evidence.heard',1)=1 audio
   FROM word_attempts a JOIN reviews r ON r.seq=a.seq
+  LEFT JOIN word_marks m ON m.word_id=a.word_id
+  WHERE m.after_seq IS NULL OR a.seq>m.after_seq
 ), recent AS (
   SELECT *,min(CASE WHEN audio AND NOT coalesce(rating>=3 AND hint=0 AND replays=0 AND lookups=0,0)
     THEN rn END) OVER (PARTITION BY word_id) first_miss
@@ -18,8 +20,40 @@ SELECT word_id id,count(*) total,max(at_ms) last,
  round(avg(case when rn<=10 then ms end)) latency
 FROM recent GROUP BY word_id`;
 
-export async function chooseWord(db: D1Database, request: Request) {
-  const { id, choice } = await request.json<{ id: string; choice: unknown }>();
+type Reading = (term: string) => Promise<string>;
+
+async function markWord(db: D1Database, term: unknown, reading: unknown, status: unknown, lookup?: Reading) {
+  if (typeof term !== "string" || !term.trim() || term.length > 100 || term !== term.trim() ||
+      !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term) ||
+      typeof reading !== "string" || reading.length > 100 ||
+      (status !== "KNOWN" && status !== "DECK" && status !== "UNKNOWN" && status !== "IGNORED"))
+    return new Response(null, { status: 400 });
+  const { results } = await db.prepare("SELECT id,reading FROM vocabulary WHERE term=?").bind(term)
+    .all<{ id: string; reading: string }>();
+  const selected = results.length === 1 ? results[0] : results.find(row => row.reading === reading);
+  if (results.length && !selected) return new Response(null, { status: 409 });
+  const id = selected?.id ?? "marked:" + term;
+  const pronunciation = selected?.reading ?? (reading || await lookup?.(term) || "");
+  const ignore = status === "IGNORED";
+  const statements = [
+    db.prepare("INSERT OR IGNORE INTO vocabulary(id,term,reading,source_status) VALUES(?,?,?,'UNKNOWN')")
+      .bind(id,term,pronunciation),
+    db.prepare(`INSERT INTO vocabulary_choices(word_id,choice) VALUES(?,?)
+      ON CONFLICT(word_id) DO UPDATE SET choice=excluded.choice`).bind(id,ignore ? "exclude" : "include"),
+  ];
+  if (!ignore) {
+    statements.push(db.prepare(`INSERT OR REPLACE INTO word_marks(word_id,status,after_seq)
+      VALUES(?,?,coalesce((SELECT max(seq) FROM reviews),0))`).bind(id,status));
+  }
+  await db.batch(statements);
+  return Response.json({ id, word: term, reading: pronunciation, status, choice: ignore ? "exclude" : "include" });
+}
+
+export async function chooseWord(db: D1Database, request: Request, lookup?: Reading) {
+  const { id, choice, word, reading, status } = await request.json<{
+    id: string; choice: unknown; word: unknown; reading: unknown; status: unknown;
+  }>();
+  if (status !== undefined) return markWord(db, word, reading, status, lookup);
   if (typeof id !== "string" || !id || id.length > 512 ||
       (choice !== "exclude" && choice !== "include" && choice !== null))
     return new Response(null, { status: 400 });
