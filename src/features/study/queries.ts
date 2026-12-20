@@ -1,0 +1,70 @@
+import { queryOptions } from "@tanstack/react-query";
+import { api, maxCardBytes, type StudyPath, type CardFields } from "../../contracts.ts";
+
+interface Note extends CardFields {
+  detail?: string | null;
+  analysis?: string | null;
+  audio: string;
+  image: string;
+}
+
+export interface Today {
+  id: string;
+  revision: number;
+  note?: Note;
+  upcoming?: (Note & { id: string; revision: number; intervals: number[] })[];
+  intervals?: number[];
+  due: number;
+  reviewed: number;
+  wake: number | null;
+}
+
+export async function post(path: StudyPath, body?: string | FormData, priority: RequestPriority = "auto", query = "") {
+  const response = await fetch(path + query, {
+    method: "POST",
+    priority,
+    keepalive: path === api.rate || path === api.undo || path === api.edit,
+    body: body ?? null,
+  }).catch(() => {
+    throw new Error("通信できませんでした。もう一度お試しください。");
+  });
+  if (response.status === 401) location.replace("/");
+  if (path === api.create && response.status === 413) throw new Error("添付ファイルは合計" + maxCardBytes / 1024 ** 2 + "MB未満にしてください。");
+  if (path === api.create && response.status === 415) throw new Error("MP3、WebM音声、JPEG、PNG、WebPを選んでください。");
+  if (path === api.edit && response.status === 409)
+    throw new Error("別の画面で編集されました。変更内容をコピーしてから再読み込みしてください。");
+  if (path === api.undoCreation && response.status === 409) return response;
+  if (response.status === 409) throw new Error("別の画面で更新されました。復習リストを更新してください。");
+  if (!response.ok && !(response.status === 404 && path === api.media))
+    throw new Error("接続できませんでした。もう一度お試しください。");
+  return response;
+}
+
+type Day = { day: string; total: number; again: number; elapsed: number; timed: number };
+
+export const statsQuery = queryOptions({
+  queryKey: ["stats"],
+  queryFn: async (): Promise<Day[]> => (await post(api.stats)).json(),
+  staleTime: 60000,
+});
+
+export const queue = queryOptions({
+  queryKey: ["today"],
+  queryFn: async (): Promise<Today> => (await post(api.today)).json(),
+  staleTime: (q) => Math.min(60000, Math.max(0, (q.state.data?.wake ?? Infinity) - q.state.dataUpdatedAt)),
+});
+
+export function mediaQuery(name: string, priority: RequestPriority = "high") {
+  return queryOptions({
+    queryKey: ["media", name],
+    enabled: !!name,
+    staleTime: Infinity,
+    gcTime: 60000,
+    async queryFn() {
+      const response = await post(api.media, undefined, priority, "?name=" + encodeURIComponent(name));
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      return new File([blob], name, { type: blob.type });
+    },
+  });
+}

@@ -1,3 +1,4 @@
+import { api } from "../../contracts.ts";
 import { useCallback, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Word } from "./lexicon.ts";
@@ -32,12 +33,12 @@ export function useActivity(session: string, origin: string, card: string | unde
   const client = useQueryClient();
   const history = useQuery({
     queryKey: historyKey,
-    queryFn: () => post<History>("dictionary", {}),
+    queryFn: () => post<History>(api.dictionary, {}),
   });
   const save = useMutation({
     retry: 2,
     mutationFn: async (rows: { id: string; kind: string }[]) => {
-      const response = await fetch("/api/events", {
+      const response = await fetch(api.events, {
         method: "POST",
         keepalive: true,
         body: JSON.stringify(rows),

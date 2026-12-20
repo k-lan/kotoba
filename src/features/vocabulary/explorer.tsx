@@ -1,3 +1,4 @@
+import { api } from "../../contracts.ts";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CaretLeftIcon, SpeakerHighIcon } from "@phosphor-icons/react";
@@ -35,7 +36,7 @@ export function Entry({
 }) {
   const { data, error } = useQuery({
     queryKey: ["learning", "profile", word.id],
-    queryFn: () => post<Profile>("profile", { id: word.id }),
+    queryFn: () => post<Profile>(api.profile, { id: word.id }),
   });
   const [tab, show] = useState("用例");
   const [message, report] = useState("");

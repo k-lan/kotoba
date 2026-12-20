@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 
-export function database(path = ":memory:") {
-  const sql = new DatabaseSync(path);
+export function memoryD1() {
+  const sql = new DatabaseSync(":memory:");
   return {
     sql,
     prepare(query) {

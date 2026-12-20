@@ -8,7 +8,15 @@ export function createChecker() {
     ["src/extension/youtube.tsx", [ "react-dom/client", "@tanstack/react-query"]],
     ["src/features/desktop/bar.tsx", ["react", "@phosphor-icons/react"]],
     ["src/main.tsx", ["react", "react-dom/client", "@phosphor-icons/react", "@tanstack/react-query", "@tanstack/react-router"]],
-    ["src/features/controls/menu.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/controls/home.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/controls/login.tsx", ["react"]],
+    ["src/features/study/stats.tsx", ["@tanstack/react-query"]],
+    ["src/features/study/queries.ts", ["@tanstack/react-query"]],
+    ["src/features/controls/menu.tsx", ["@phosphor-icons/react"]],
+    ["src/features/controls/dialog.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/controls/lookup.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/flashcards/attempt.ts", ["react"]],
+    ["src/features/flashcards/media.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/vocabulary/lexicon.ts", ["@johnmorrisdotca/jisho/words", "@johnmorrisdotca/jisho/entries", "@johnmorrisdotca/jisho/examples"]],
     ["src/features/vocabulary/dictionary.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
@@ -21,11 +29,12 @@ export function createChecker() {
     ["src/features/study/index.ts", ["react","@tanstack/react-query"]],
     ["src/features/controls/primitives.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
     ["src/features/mining/mining.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/mining/cards.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/mining/editor.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/mining/player.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/mining/lookup.tsx", ["react", "@tanstack/react-query"]],
-    ["worker/create.ts", ["ts-fsrs"]],
-    ["worker/index.ts", ["./auth.ts", "./study.ts", "./create.ts", "./intelligence.ts", "./explorer.ts"]],
+    ["worker/create.ts", ["ts-fsrs", "../src/contracts.ts"]],
+    ["worker/index.ts", ["../src/contracts.ts", "./auth.ts", "./study.ts", "./create.ts", "./intelligence.ts", "./explorer.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server"]],
     ["worker/study.ts", ["ts-fsrs"]],
     ["worker/explorer.ts", ["./study.ts"]],
@@ -84,11 +93,11 @@ export function createChecker() {
             const owner = file.split("/")[2];
             const entry = file === "src/main.tsx" || file.startsWith("src/extension/");
             const local = file.startsWith("src/extension/") && target.startsWith("extension/");
-            if (
+            if (target !== "contracts.ts" && (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
                 : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))
-            )
+            ))
               fail("Feature boundary " + path);
           } else if (!dependencies.get(file)?.includes(path)) fail("Unapproved dependency " + path);
         }

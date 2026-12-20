@@ -1,13 +1,6 @@
-type Draft = {
-  ja: string;
-  target: string;
-  definition: string;
-  audio?: File;
-  image?: File;
-  origin?: { source: string; startMs: number; endMs: number; frameMs: number };
-};
+import type { CardDraft } from "../../contracts.ts";
 
-export function cardForm(draft: Draft) {
+export function cardForm(draft: CardDraft) {
   const body = new FormData();
   body.set("ja", draft.ja);
   body.set("target", draft.target);

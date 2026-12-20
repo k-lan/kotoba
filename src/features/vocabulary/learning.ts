@@ -1,3 +1,4 @@
+import { api, type StudyPath } from "../../contracts.ts";
 import { queryOptions } from "@tanstack/react-query";
 import type { Word } from "./data.ts";
 
@@ -48,8 +49,8 @@ export type Profile = {
     duration: number | null;
   }[];
 };
-export async function post<T>(path: string, data: object): Promise<T> {
-  const response = await fetch("/api/" + path, { method: "POST", body: JSON.stringify(data) });
+export async function post<T>(path: StudyPath, data: object): Promise<T> {
+  const response = await fetch(path, { method: "POST", body: JSON.stringify(data) });
   if (!response.ok) throw new Error("通信できませんでした");
   return response.json();
 }
@@ -67,11 +68,11 @@ function summarize({ reviews }: Scores) {
 export type Progress = ReturnType<typeof summarize>;
 export const progressQuery = queryOptions({
   queryKey: ["learning", "progress"],
-  queryFn: async () => summarize(await post<Scores>("progress", {})),
+  queryFn: async () => summarize(await post<Scores>(api.progress, {})),
   staleTime: 300000,
 });
 export function record(session: string, kind: string, data: object) {
-  return post<{ inserted: number }>("events", [
+  return post<{ inserted: number }>(api.events, [
     { ...data, kind, session, at: Date.now(), id: crypto.randomUUID() },
   ]);
 }

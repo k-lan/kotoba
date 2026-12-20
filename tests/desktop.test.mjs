@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { library } from "../tools/local-study.mjs";
+import { studyFixture } from "../tools/dev/study.mjs";
 import { hostedLibrary, browserLogin } from "../tools/desktop/hosted.mjs";
 import { desktopService } from "../tools/desktop/service.mjs";
 import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubePage } from "../tools/desktop/policy.mjs";
 
-function fixture(t) {
+function fixture(t, options) {
   let updates = 0;
-  const store = library(":memory:", "migrations");
+  const store = studyFixture(options);
   t.after(store.close);
   const session = {
     fetch(url, options) {
@@ -24,8 +24,8 @@ function fixture(t) {
       api: hostedLibrary(session, assert.fail, assert.fail), notify() { updates++; },
     });
     const post = (path, body) => app.handle(new Request(libraryOrigin + "/api/" + path, { method: "POST", body }));
-    const webPost = (path, body) => store.handle(new Request("https://fluffest.com/api/" + path, { method: "POST", body }));
-    return { ...app, post, webPost, updates: () => updates, importVocabulary: store.importVocabulary };
+    const webPost = (path, body) => store.handle(new Request("https://fluffest.com/api/" + path, { method: "POST", headers: { Origin: "https://fluffest.com" }, body }));
+    return { ...app, post, webPost, updates: () => updates };
   };
 }
 
@@ -59,6 +59,16 @@ test("desktop clients share cards, binary media and ratings through the hosted A
   assert.ok(grade.ok);
   const three = launch();
   assert.equal((await (await three.post("home")).json()).reviewed, 1);
+});
+
+test("a fresh development Worker has no cards or media from another fixture", async t => {
+  const first = fixture(t)();
+  assert.equal((await first.fromYoutube(page, message)).added, true);
+  const { note } = await (await first.post("today")).json();
+  const fresh = fixture(t)();
+  assert.equal((await (await fresh.post("home")).json()).due, 0);
+  assert.equal((await fresh.post("media?name=" + note.audio)).status, 404);
+  assert.equal((await fresh.post("media?name=" + note.image)).status, 404);
 });
 
 test("the isolated browser can only save captures from its current YouTube video", async t => {
@@ -98,13 +108,12 @@ test("YouTube sign-in pages can navigate without access to captions, cards or vo
 });
 
 test("YouTube sees the hosted vocabulary and its existing word status", async t => {
-  const launch = fixture(t);
-  const app = launch();
-  const item = { dictForm: "朝", secondary: "あさ", knownStatus: "KNOWN", language: "ja" };
-  assert.equal(app.importVocabulary({ WordList: [item, { ...item, del: 1 }, { ...item, language: "en" }] }), 1);
-  assert.equal(app.importVocabulary([{ ...item, knownStatus: "UNKNOWN" }]), 0);
-  const { words } = await launch().fromYoutube(page, { kind: "words" });
-  assert.deepEqual(words, [{ word: "朝", reading: "あさ", status: "KNOWN" }]);
+  const app = fixture(t, { sample: true })();
+  const { words } = await app.fromYoutube(page, { kind: "words" });
+  assert.deepEqual(words, [
+    { word: "朝", reading: "あさ", status: "KNOWN" },
+    { word: "雨", reading: "あめ", status: "KNOWN" },
+  ]);
 });
 
 test("only the original YouTube video can undo a new card and the removal survives restart", async t => {

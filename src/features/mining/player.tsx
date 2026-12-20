@@ -128,14 +128,16 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
       if (error.name !== "AbortError") fail(true);
     });
   }
-  function select(index: number, target = "", preview = false) {
+  function select(selected?: number, target = "", preview = false) {
     const node = video.current;
     if (!node) return;
     meaning.clear();
     node.pause();
     const time = node.currentTime;
+    const at = locate(lines, time);
+    const index = selected ?? (!node.seeking && stopped >= 0 && lines[stopped] ? stopped : at.current);
     const cue = lines[index] ?? recentClip(time, info.duration);
-    const following = lines.slice(index < 0 ? next : index + 1);
+    const following = lines.slice(index < 0 ? at.next : index + 1);
     mine({ source: file.source(audio), cue, following, time, target }, preview);
   }
   function keys() {
@@ -145,7 +147,7 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
       const key = event.key.toLowerCase();
       if ((key === "q" || key === "m" || key === "e") && !event.repeat) {
         const picked = meaning.picked;
-        select(picked?.cue ?? current, picked?.text ?? "", key === "e" || event.shiftKey);
+        select(picked?.cue, picked?.text ?? "", key === "e" || event.shiftKey);
       }
       else if (key === "r") jump(current, true);
       else if (event.target === video.current) return;
@@ -180,10 +182,10 @@ export function Player({ file, external, annotate, choose, mine }: Props) {
         <button disabled={previous < 0} onClick={() => jump(previous)} aria-label="前の行">←</button>
         <button disabled={current < 0} onClick={() => jump(current, true)} title="R">リプレイ</button>
         <button disabled={next >= lines.length} onClick={() => jump(next)} aria-label="次の行">→</button>
-        <button className="primary" id="mineLine" disabled={!playback.data} title="Q" onClick={e => select(current, "", e.shiftKey)}>
+        <button className="primary" id="mineLine" disabled={!playback.data} title="Q" onClick={e => select(undefined, "", e.shiftKey)}>
           {current >= 0 ? "＋ カード" : "直前の5秒"}
         </button>
-        {current >= 0 && <button title="E" onClick={() => select(current, "", true)}>編集</button>}
+        {current >= 0 && <button title="E" onClick={() => select(undefined, "", true)}>編集</button>}
       </div>
       <div className="mine-settings">
         <label>音声<select id="soundTrack" value={audio} onChange={e => { fail(false); setTrack(undefined); selectAudio(e.target.value); }}>

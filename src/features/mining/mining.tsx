@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { FilmSlateIcon, CaretLeftIcon } from "@phosphor-icons/react";
 import { youtubeLink } from "./youtube.ts";
-import { useCards } from "./editor.tsx";
+import { useCards } from "./cards.tsx";
 import { Player } from "./player.tsx";
 import { openVideo, type LocalVideo, type Video } from "./local.ts";
 import type { Annotate, Save, UndoCreation } from "./model.ts";

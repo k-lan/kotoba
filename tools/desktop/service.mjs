@@ -1,3 +1,4 @@
+import { api, maxCardBytes } from "../../src/contracts.ts";
 import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
@@ -20,13 +21,13 @@ async function asset(root, path) {
   } });
 }
 
-export function desktopService({ root, api, temp, media, notify }) {
+export function desktopService({ root, api: forward, temp, media, notify }) {
   async function handle(request) {
     if (!trusted(request.url)) return new Response(null, { status: 403 });
     const path = new URL(request.url).pathname;
     if (path.startsWith("/__mining/")) return media.handle(request);
     if (request.method === "GET") return asset(root, path);
-    return api(request);
+    return forward(request);
   }
 
   async function fromYoutube(url, message) {
@@ -36,12 +37,12 @@ export function desktopService({ root, api, temp, media, notify }) {
       const entry = await findEntry(message.text, async n => JSON.parse(await readFile(join(root, "ui/assets/dict", n + ".json"), "utf8")));
       if (message.text.length <= 100) {
         const body = JSON.stringify([miningLookup(message.text, entry, "youtube:" + id)]);
-        void handle(new Request(libraryOrigin + "/api/events", { method: "POST", body })).catch(() => undefined);
+        void handle(new Request(libraryOrigin + api.events, { method: "POST", body })).catch(() => undefined);
       }
       return { entry };
     }
     if (message?.kind === "words") {
-      const response = await handle(new Request(libraryOrigin + "/api/words", { method: "POST" }));
+      const response = await handle(new Request(libraryOrigin + api.words, { method: "POST" }));
       if (!response.ok) return { error: "単語帳を取得できませんでした。" };
       const words = await response.json();
       return { words: words.map(({ word, reading, status }) => ({ word, reading, status })) };
@@ -52,16 +53,16 @@ export function desktopService({ root, api, temp, media, notify }) {
     }
     if (id && message?.kind === "undoCreation" && message.source === "youtube:" + id) {
       const body = JSON.stringify({ receipt: message.receipt, source: message.source });
-      const response = await handle(new Request(libraryOrigin + "/api/create/undo", { method: "POST", body }));
+      const response = await handle(new Request(libraryOrigin + api.undoCreation, { method: "POST", body }));
       if (response.ok) notify();
       if (!response.ok && response.status !== 409) return { error: "保存を取り消せませんでした。" };
       return { removed: response.ok };
     }
     if (id && message?.kind === "save" && message.card?.origin?.source === "youtube:" + id &&
       message.audio?.type === "audio/webm" && message.image?.type === "image/jpeg" &&
-      message.audio.data?.length + message.image.data?.length < 12 * 1024 ** 2) {
+      message.audio.data?.length + message.image.data?.length < 4 * (Math.ceil(maxCardBytes / 3) + 1)) {
       const body = cardForm(attachments(message));
-      const response = await handle(new Request(libraryOrigin + "/api/create", { method: "POST", body }));
+      const response = await handle(new Request(libraryOrigin + api.create, { method: "POST", body }));
       if (!response.ok) return { error: "カードを保存できませんでした。" };
       const result = await response.json();
       if (result.added) notify();

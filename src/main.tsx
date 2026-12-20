@@ -1,4 +1,5 @@
-import { lazy, Suspense, useMemo, createContext, useContext, useRef, useState } from "react";
+import { api } from "./contracts.ts";
+import { lazy, Suspense, useMemo, createContext, useContext, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -10,11 +11,11 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { ArrowRightIcon, BookOpenIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
+import { BookOpenIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { Button, Dialog, Lookup, Menu, Select } from "./features/controls/index.ts";
+import { Button, Dialog, HomePanel, Login, Lookup, Menu, Select } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
-import { createCard, undoCreation, interval, mediaQuery, statsQuery, useStudy } from "./features/study/index.ts";
+import { createCard, undoCreation, interval, mediaQuery, loadStats, statsQuery, useStudy } from "./features/study/index.ts";
 import { loadDictionary, annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
@@ -26,6 +27,7 @@ const client = new QueryClient({
 const root = createRootRoute({ component: Shell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
+const Stats = lazy(loadStats);
 const Dictionary = lazy(loadDictionary);
 const Mining = lazy(() => import("./features/mining/index.ts"));
 const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
@@ -56,7 +58,7 @@ function useShell() {
       card: card?.id,
       revision: card?.revision,
     };
-    void fetch("/api/events", {
+    void fetch(api.events, {
       method: "POST",
       priority: "low",
       keepalive: true,
@@ -83,7 +85,7 @@ function useShell() {
       return client.fetchQuery({
         queryKey: ["examples", term, reading, exclude],
         queryFn: async () => {
-          const response = await fetch("/api/word", {
+          const response = await fetch(api.word, {
             method: "POST",
             body: JSON.stringify({ term, reading, exclude }),
           });
@@ -157,7 +159,9 @@ function Shell() {
       {dialog && (
         <Dialog id={dialog} title={dialog === "statistics" ? "統計" : "単語帳"} close={close}>
           {dialog === "statistics" ? (
-            <Stats />
+            <Suspense fallback={<p>読み込み中…</p>}>
+              <Stats card={study.card} busy={study.busy} />
+            </Suspense>
           ) : (
             <Words
               Select={Select}
@@ -221,8 +225,8 @@ function Mine() {
         const result = await createCard(draft);
         if (result.added) study.refresh();
         return result;
-      }} undo={async receipt => {
-        const removed = await undoCreation(receipt);
+      }} undo={async (receipt, source) => {
+        const removed = await undoCreation(receipt, source);
         study.refresh();
         return removed;
       }} />
@@ -235,84 +239,21 @@ function Home() {
     study: { card, refresh, busy, error },
     actions,
   } = usePage();
-  const { due = 0, reviewed = 0, wake } = card ?? {};
-  const date = new Date().toLocaleDateString("ja-JP", {
-    month: "long",
-    day: "numeric",
-    weekday: "short",
-    timeZone: "Asia/Tokyo",
-  });
-  const progress = (100 * reviewed) / Math.max(1, reviewed + due);
-  const next =
-    wake && !due
-      ? " · 次回 " +
-        new Date(wake).toLocaleString("ja-JP", {
-          month: "numeric",
-          day: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : "";
   function start() {
-    if (window.kotoba && card && !due && !busy) void router.navigate({ to: "/mine" });
-    else if (card && !due && !busy) refresh();
-    else void router.navigate({ to: "/review" });
+    if (card?.due === 0) {
+      if (window.kotoba) void router.navigate({ to: "/mine" });
+      else refresh();
+    } else void router.navigate({ to: "/review" });
   }
   return (
-    <>
-      <header className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium">
-        <Button id="mine" className="mr-auto text-emerald-200"
-          disabled={busy} onClick={() => void router.navigate({ to: "/mine" })}>
-          ＋ 例文を追加
-        </Button>
-        <Tools />
-      </header>
-      <div
-        id="home"
-        className="my-auto flex max-h-full w-full max-w-sm flex-col overflow-y-auto px-6 py-20 text-center"
-      >
-        <p className="text-sm font-medium tracking-wide text-neutral-400">{date}</p>
-        <h1 className="mt-3 text-xl font-semibold">今日の復習</h1>
-        <div className="relative mx-auto my-[min(5dvh,36px)] grid size-[min(51vw,30dvh,210px)] place-items-center">
-          <svg
-            viewBox="0 0 100 100"
-            className="absolute inset-0 -rotate-90"
-            fill="none"
-            strokeWidth="3.5"
-            aria-hidden="true"
-          >
-            <circle cx="50" cy="50" r="47" stroke="currentColor" className="text-neutral-800" />
-            <circle
-              cx="50"
-              cy="50"
-              r="47"
-              pathLength="100"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeDasharray="100"
-              strokeDashoffset={100 - progress}
-              className="text-emerald-200 motion-safe:transition-[stroke-dashoffset]"
-            />
-          </svg>
-          <div className="grid gap-1">
-            <span className="text-sm text-neutral-400">残り</span>
-            <strong id="remaining" className="text-5xl font-medium tracking-tight tabular-nums">
-              {card ? due.toLocaleString("ja-JP") : "—"}
-            </strong>
-          </div>
-        </div>
-        <div className="mb-7 text-sm text-neutral-400" aria-live="polite">
-          {card ? "復習済み " + reviewed + "回" + next : error ? "" : "読み込み中…"}
-        </div>
-        <Button id="start" variant="default" size="lg" onClick={start} disabled={busy}>
-          {card && !due ? (window.kotoba ? "例文を追加" : "復習リストを更新") : reviewed ? "復習を続ける" : "復習を始める"}
-          <ArrowRightIcon size={21} weight="bold" />
-        </Button>
-        <Button id="history" variant="ghost" className="mt-2 min-h-12 text-sm" onClick={actions.stats}>
-          統計を見る
-        </Button>
-      </div>
-    </>
+    <HomePanel card={card} busy={busy} error={error} start={start} stats={actions.stats}
+      emptyAction={window.kotoba ? "例文を追加" : "復習リストを更新"}>
+      <Button id="mine" className="mr-auto text-emerald-200"
+        disabled={busy} onClick={() => void router.navigate({ to: "/mine" })}>
+        ＋ 例文を追加
+      </Button>
+      <Tools />
+    </HomePanel>
   );
 }
 
@@ -347,99 +288,6 @@ function Study() {
     >
       <Tools />
     </Review>
-  );
-}
-
-function Stats() {
-  const {
-    study: { card, busy },
-  } = usePage();
-  const { data: days, error } = useQuery({ ...statsQuery, enabled: !busy });
-  if (!days) return <p>{error ? "統計を読み込めませんでした。" : "読み込み中…"}</p>;
-  const total = days.reduce((sum, d) => sum + d.total, 0);
-  const again = days.reduce((sum, d) => sum + d.again, 0);
-  const peak = Math.max(1, ...days.map((d) => d.total));
-  const today = days.at(-1);
-  const elapsed = days.reduce((sum, d) => sum + d.elapsed, 0);
-  const timed = days.reduce((sum, d) => sum + d.timed, 0);
-  const average = (ms: number, count: number) => (count ? (ms / count / 1000).toFixed(1) + "秒/枚" : "—");
-  return (
-    <>
-      {card && (
-        <div>
-          今日の復習 {card.reviewed}回 · 残り{card.due}枚
-        </div>
-      )}
-      <div
-        className="mt-5 [&>div]:mt-3 [&>div]:grid [&>div]:grid-cols-[52px_1fr_44px] [&>div]:items-center [&>div]:gap-2 [&>div]:text-right [&>div]:tabular-nums"
-        id="week"
-        role="status"
-      >
-        <section className="mb-5 grid grid-cols-2 gap-3">
-          {["今日", "直近7日間"].map((label, i) => (
-            <div key={label} className="rounded-2xl bg-white/5 p-3 text-xs text-neutral-400">
-              {label}
-              <strong className="mt-1 block text-lg font-medium text-emerald-200 tabular-nums">
-                {i ? average(elapsed, timed) : average(today?.elapsed ?? 0, today?.timed ?? 0)}
-              </strong>
-            </div>
-          ))}
-        </section>
-        直近7日間 · {total}回{total ? " · 正答率 " + Math.round((100 * (total - again)) / total) + "%" : ""}
-        {days.map((day) => (
-          <div key={day.day}>
-            {day.day}
-            <span className="h-2 overflow-hidden rounded-full bg-white/10">
-              <span
-                className="block h-full rounded-full bg-emerald-200"
-                style={{ width: (day.total / peak) * 100 + "%" }}
-              />
-            </span>
-            {day.total}
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function Login({ desktop }: { desktop: Desktop }) {
-  const [message, status] = useState("");
-  const latest = useRef(0);
-  async function login(dialog: HTMLDialogElement) {
-    const attempt = ++latest.current;
-    status("ブラウザでパスキーを確認してください。");
-    const signedIn = await desktop.login();
-    if (attempt !== latest.current) return;
-    if (signedIn) {
-      dialog.close();
-      status("");
-    } else {
-      status("ログインできませんでした。もう一度お試しください。");
-    }
-  }
-  return (
-    <dialog
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-neutral-950 text-center text-white open:grid open:place-content-center"
-      onCancel={e => e.preventDefault()}
-      ref={dialog => {
-        if (!dialog) return;
-        const show = () => {
-          if (!dialog.open) dialog.showModal();
-          for (const player of document.querySelectorAll("video,audio")) {
-            if (player instanceof HTMLMediaElement) player.pause();
-          }
-        };
-        return desktop.onLogin(show);
-      }}
-    >
-      <div className="fixed inset-x-0 top-0 h-14 [-webkit-app-region:drag]" />
-      <p role="status" className="mb-6 text-neutral-300">{message || "fluffest.com のパスキーでログインしてください。"}</p>
-      <Button variant="default" size="lg" className="mx-auto" onClick={e => {
-        const dialog = e.currentTarget.closest("dialog");
-        if (dialog) void login(dialog);
-      }}>{message ? "もう一度ブラウザを開く" : "ブラウザでログイン"}</Button>
-    </dialog>
   );
 }
 

@@ -25,3 +25,31 @@ export function reviewTimer(now = () => performance.now()) {
     },
   };
 }
+
+export function attachTimer(timer: ReturnType<typeof reviewTimer>, article: HTMLElement) {
+  const active = () =>
+    !document.hidden &&
+    !document.querySelector("#desktop:not([hidden])") &&
+    !article.classList.contains("editing") &&
+    !document.querySelector('dialog[open],[role="dialog"],[role="menu"]');
+  let ticking = active();
+  timer.reset(ticking);
+  const update = () => {
+    ticking = active();
+    timer.update(ticking);
+  };
+  const observer = new MutationObserver(() => {
+    if (ticking !== active()) update();
+  });
+  observer.observe(document.body, { childList: true });
+  for (const element of document.querySelectorAll("#desktop,dialog"))
+    observer.observe(element, { attributes: true, attributeFilter: ["hidden", "open"] });
+  observer.observe(article, { attributes: true, attributeFilter: ["class"] });
+  const controller = new AbortController();
+  for (const event of ["visibilitychange", "pointerdown", "keydown"])
+    document.addEventListener(event, update, { capture: true, signal: controller.signal });
+  return () => {
+    observer.disconnect();
+    controller.abort();
+  };
+}

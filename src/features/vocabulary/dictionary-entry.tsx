@@ -1,3 +1,4 @@
+import { api } from "../../contracts.ts";
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
@@ -116,7 +117,7 @@ export function DictionaryEntry({
   });
   const personal = useQuery({
     queryKey: ["learning", "examples", written, reading],
-    queryFn: () => post<Insight>("word", { term: written, reading }),
+    queryFn: () => post<Insight>(api.word, { term: written, reading }),
   });
   const timing = useCallback(
     () =>

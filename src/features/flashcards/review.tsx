@@ -1,18 +1,17 @@
 import { annotated, type Analysis } from "./language.ts";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowUUpLeftIcon,
   CaretLeftIcon,
-  ImageIcon,
   PencilSimpleIcon,
-  PlayIcon,
 } from "@phosphor-icons/react";
 import { alignWords, cleanText, definitionParts } from "./definition.ts";
-import { tapZones } from "./gestures.ts";
-import { reviewTimer } from "./timer.ts";
-import { replay, silence } from "./audio.ts";
+import { interactions } from "./interactions.ts";
+import { useAttempt } from "./attempt.ts";
+import { ReviewMedia } from "./media.tsx";
+import { silence } from "./audio.ts";
+import type { CardFields as Fields } from "../../contracts.ts";
 
-type Fields = { ja: string; target: string; definition: string };
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
 interface Props {
   note: (Fields & { detail?: string | null; analysis?: string | null }) | undefined;
@@ -60,39 +59,6 @@ function Sentence({
   );
 }
 
-function attachTimer(timer: ReturnType<typeof reviewTimer>, article: HTMLElement) {
-  const active = () =>
-    !document.hidden &&
-    !article.classList.contains("editing") &&
-    !document.querySelector('[role="dialog"],[role="menu"]');
-  let ticking = active();
-  timer.reset(ticking);
-  const update = () => {
-    ticking = active();
-    timer.update(ticking);
-  };
-  const observer = new MutationObserver(() => {
-    if (ticking !== active()) update();
-  });
-  observer.observe(document.body, { childList: true });
-  observer.observe(article, { attributes: true, attributeFilter: ["class"] });
-  const controller = new AbortController();
-  for (const event of ["visibilitychange", "pointerdown", "keydown"])
-    document.addEventListener(event, update, { capture: true, signal: controller.signal });
-  return () => {
-    observer.disconnect();
-    controller.abort();
-  };
-}
-
-function imageSource(file: File) {
-  return (element: HTMLImageElement) => {
-    const url = URL.createObjectURL(file);
-    element.src = url;
-    return () => URL.revokeObjectURL(url);
-  };
-}
-
 const icon = "grid size-11 place-items-center rounded-full bg-white/10 backdrop-blur-xl hover:bg-white/20";
 const grades = ["もう一度", "難しい", "正解", "簡単"];
 
@@ -119,24 +85,10 @@ export function Review({
 }: Props) {
   const [submitted, setSubmitted] = useState<{ source: Fields; values: Fields }>();
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
-  const [timer] = useState(reviewTimer);
-  const [hint, showHint] = useState(false);
-  const [attempt] = useState(() => ({
-    attempt: crypto.randomUUID(),
-    started: Date.now(),
-    prompt: audio ? "audio" : image || imagePending ? "image" : "text",
-    flipMs: -1,
-    hintMs: -1,
-    promptReplays: 0,
-    answerReplays: 0,
-    lookups: 0,
-    imageLoaded: false,
-  }));
-  const [shown, reveal] = useState(false);
-  const [status, report] = useState("");
+  const { timer, attempt, shown, hint, showHint, status, mount, manualPlay, flip } =
+    useAttempt(!!note, audio, !!image || imagePending, observe);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
-  const scene = useMemo(() => (image ? imageSource(image) : undefined), [image]);
   const listening = !shown && !!(audio || image || imagePending);
   const details: (string | string[])[][] = note?.detail ? JSON.parse(note.detail) : [];
   const analysis: Analysis | undefined =
@@ -144,36 +96,6 @@ export function Review({
   const target = analysis?.target?.[0] ?? note?.target ?? "";
   const definition = analysis?.definition ?? note?.definition ?? "";
   const sentence = annotated(cleanText(note?.ja ?? ""), details[0], analysis);
-  const play = useCallback(() => {
-    if (audio) replay(audio, report);
-  }, [audio]);
-  const mount = useCallback(
-    (article: HTMLElement) => {
-      if (!note) return;
-      observe("prompt", { attempt: attempt.attempt, prompt: attempt.prompt });
-      const cleanup = attachTimer(timer, article);
-      if (!document.hidden) play();
-      return () => {
-        cleanup();
-        silence();
-      };
-    },
-    [timer, play, !!note],
-  );
-
-  const hideImage = !shown && audio && !hint;
-  function manualPlay() {
-    if (shown) attempt.answerReplays++;
-    else attempt.promptReplays++;
-    play();
-  }
-  function flip() {
-    if (!note || shown) return;
-    attempt.flipMs = timer.elapsed();
-    observe("flip", { ...attempt });
-    reveal(true);
-    play();
-  }
   function rate(index: number) {
     if (!shown || saving || draft || !intervals[index]) return;
     grade(index, timer.finish(), { ...attempt, ended: Date.now() });
@@ -221,70 +143,9 @@ export function Review({
       setError(reason instanceof Error ? reason.message : "保存できませんでした。");
     }
   }
-  function bind(node: HTMLDivElement) {
-    const controller = new AbortController();
-    const options = { signal: controller.signal };
-    const article = node.querySelector("article");
-    if (article)
-      tapZones(article, (zone) => {
-        if (draft || saving) return;
-        if (zone === "middle") flip();
-        else rate(zone === "left" ? 0 : 2);
-      });
-    document.addEventListener(
-      "click",
-      (event) => {
-        if (
-          !draft ||
-          !(event.target instanceof Element) ||
-          event.target.closest("#sentenceEdit,#fields,#play")
-        )
-          return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        void save();
-      },
-      { ...options, capture: true },
-    );
-    window.addEventListener(
-      "keydown",
-      (event) => {
-        if (
-          event.isComposing ||
-          event.altKey ||
-          event.shiftKey ||
-          event.repeat ||
-          document.querySelector('[role="dialog"],[role="menu"]')
-        )
-          return;
-        const command = event.metaKey || event.ctrlKey;
-        if (draft) {
-          if (event.key === "Escape") setDraft(undefined);
-          else if (command && event.key === "Enter") void save();
-          else return;
-        } else if (saving) return;
-        else if (event.key === "Escape" && !event.defaultPrevented) back();
-        else if (command && event.key.toLowerCase() === "z") undo();
-        else if (command) return;
-        else if (/^[1-4]$/.test(event.key)) rate(Number(event.key) - 1);
-        else if (event.key.toLowerCase() === "r") manualPlay();
-        else if (event.code === "Space") {
-          if (
-            (event.target instanceof HTMLButtonElement ||
-              (event.target instanceof HTMLElement && event.target.tagName === "SUMMARY")) &&
-            event.target.matches(":focus-visible") &&
-            event.target.id !== "play"
-          )
-            return;
-          if (shown) rate(2);
-          else flip();
-        } else return;
-        event.preventDefault();
-      },
-      options,
-    );
-    return () => controller.abort();
-  }
+  const bind = interactions({
+    editing: !!draft, saving, shown, flip, rate, save, cancel: () => setDraft(undefined), undo, back, manualPlay,
+  });
 
   return (
     <div className="contents" ref={bind}>
@@ -356,53 +217,15 @@ export function Review({
               id="context"
               className="contents group-[.revealed]:flex group-[.revealed]:w-full group-[.revealed]:flex-col items-center gap-3 md:group-[.revealed]:flex-row md:gap-6"
             >
-              <div className="contents group-[.revealed]:relative group-[.revealed]:block group-[.revealed]:shrink-0">
-                {hideImage && (imagePending || image) && (
-                  <button
-                    className={icon}
-                    aria-label="画像をヒントにする"
-                    onClick={() => {
-                      attempt.hintMs = timer.elapsed();
-                      showHint(true);
-                    }}
-                  >
-                    <ImageIcon size={22} />
-                  </button>
-                )}
-                {!hideImage && imagePending && (
-                  <span
-                    role="status"
-                    aria-label="画像を読み込み中"
-                    className="aspect-video w-[min(48%,180px)] max-h-[25dvh] rounded-xl bg-white/10 motion-safe:animate-pulse group-[.revealed]:max-h-[22dvh] group-[.revealed]:w-[min(64vw,255px)]"
-                  />
-                )}
-                {!hideImage && scene && (
-                  <img
-                    ref={scene}
-                    onLoad={() => {
-                      if (!shown) attempt.imageLoaded = true;
-                    }}
-                    className="max-h-[min(25dvh,max(0px,100%_-_132px))] w-[min(48%,180px)] rounded-xl object-contain group-[.revealed]:max-h-[22dvh] group-[.revealed]:w-auto group-[.revealed]:max-w-[min(64vw,255px)] [@media(max-height:450px)]:group-[.listening]:max-h-[90%]"
-                    id="scene"
-                    alt=""
-                    draggable={false}
-                    onError={(e) => {
-                      e.currentTarget.hidden = true;
-                    }}
-                  />
-                )}
-                {audio && (
-                  <button
-                    className="mt-auto grid size-20 place-items-center rounded-full bg-white/10 p-5 text-white shadow-lg backdrop-blur-lg hover:bg-white/15 group-[.revealed]:size-11 group-[.revealed]:p-2.5 group-[.revealed]:[:is(img:not([hidden]),span)+&]:absolute group-[.revealed]:[:is(img:not([hidden]),span)+&]:right-2 group-[.revealed]:[:is(img:not([hidden]),span)+&]:bottom-2 group-[.revealed]:[:is(img:not([hidden]),span)+&]:bg-black/45"
-                    id="play"
-                    onClick={manualPlay}
-                    aria-label="例文を再生"
-                    aria-keyshortcuts="R"
-                  >
-                    <PlayIcon weight="fill" className="size-full" />
-                  </button>
-                )}
-              </div>
+              <ReviewMedia
+                audio={audio}
+                image={image}
+                imagePending={imagePending}
+                hideImage={!shown && !!audio && !hint}
+                hint={() => { attempt.hintMs = timer.elapsed(); showHint(true); }}
+                loaded={() => { if (!shown) attempt.imageLoaded = true; }}
+                play={manualPlay}
+              />
               {draft ? (
                 <textarea
                   autoFocus

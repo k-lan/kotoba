@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { library } from "../tools/local-study.mjs";
+import { studyFixture } from "../tools/dev/study.mjs";
+import { origin } from "../worker/auth.ts";
 import { miningLookup } from "../src/features/mining/dictionary.ts";
 import { definition, forms, pageFor, prefixes, related, search } from "../src/features/vocabulary/lexicon.ts";
 
@@ -43,13 +44,14 @@ test("entry has detailed senses, linked words, bilingual credited examples and r
 });
 
 test("history distinguishes searches, visible rows, opens, lookups, time and homographs without grading or adding vocabulary", async (t) => {
-  const app = library(":memory:", "migrations", true);
+  const app = studyFixture({ sample: true });
   t.after(() => app.close());
   const post = async (path, body) =>
     (
       await app.handle(
-        new Request("https://example.org/api/" + path, {
+        new Request(origin + "/api/" + path, {
           method: "POST",
+          headers: { origin },
           body: JSON.stringify(body),
         }),
       )

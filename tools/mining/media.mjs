@@ -1,3 +1,4 @@
+import { maxClipMs } from "../../src/contracts.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
@@ -85,7 +86,7 @@ export async function trackResponse({ info, file, dir }, action, query, signal) 
     const start = Number(query.get("start") ?? NaN);
     const end = Number(query.get("end") ?? NaN);
     const frame = Number(query.get("frame") ?? NaN);
-    if (!(start >= 0 && end > start && end <= info.duration && end - start <= 60 &&
+    if (!(start >= 0 && end > start && end <= info.duration && end - start <= maxClipMs / 1000 &&
       frame >= start && frame < end)) return invalid("動画内の60秒以内の範囲と画像を選択してください。");
     if (action === "audio") return new Response(await audioClip(file, audio, start, end, signal),
       { headers: { "Content-Type": "audio/mpeg" } });

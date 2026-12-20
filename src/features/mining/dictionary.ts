@@ -1,3 +1,4 @@
+import { api } from "../../contracts.ts";
 export type Entry = { spelling: string; reading: string; meaning: string };
 export type Lookup = (text: string) => Promise<Entry | null>;
 type Page = { words: Record<string, [string, string]> };
@@ -59,7 +60,7 @@ export function miningLookup(text: string, entry: Entry | null, source: string) 
 export async function lookupWord(text: string, source = "mine") {
   const entry = await findEntry(text, load);
   if (text.length <= 100) {
-    void fetch("/api/events", {
+    void fetch(api.events, {
       method: "POST", keepalive: true, body: JSON.stringify([miningLookup(text, entry, source)]),
     }).catch(() => undefined);
   }

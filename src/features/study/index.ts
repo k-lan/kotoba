@@ -1,16 +1,11 @@
+import { api, type CardFields, type CardDraft, type SaveResult } from "../../contracts.ts";
 import { cardForm } from "./card.ts";
 import { useRef, useState } from "react";
-import { queryOptions, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { post, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
 
-interface Note {
-  ja: string;
-  detail?: string | null;
-  analysis?: string | null;
-  target: string;
-  definition: string;
-  audio: string;
-  image: string;
-}
+export { mediaQuery, statsQuery, type Today };
+export const loadStats = () => import("./stats.tsx");
 
 export function interval(ms: number) {
   if (ms < 3600000) return Math.max(1, Math.round(ms / 60000)) + "分";
@@ -18,69 +13,8 @@ export function interval(ms: number) {
   return Math.round(ms / 86400000) + "日";
 }
 
-export interface Today {
-  id: string;
-  revision: number;
-  note?: Note;
-  upcoming?: (Note & { id: string; revision: number; intervals: number[] })[];
-  intervals?: number[];
-  due: number;
-  reviewed: number;
-  wake: number | null;
-}
-
-async function post(path: string, body?: string | FormData, priority: RequestPriority = "auto") {
-  const response = await fetch("/api/" + path, {
-    method: "POST",
-    priority,
-    keepalive: path === "rate" || path === "undo" || path === "edit",
-    body: body ?? null,
-  }).catch(() => {
-    throw new Error("通信できませんでした。もう一度お試しください。");
-  });
-  if (response.status === 401) location.replace("/");
-  if (path === "create" && response.status === 413) throw new Error("添付ファイルは合計8MB未満にしてください。");
-  if (path === "create" && response.status === 415) throw new Error("MP3、WebM音声、JPEG、PNG、WebPを選んでください。");
-  if (path === "edit" && response.status === 409)
-    throw new Error("別の画面で編集されました。変更内容をコピーしてから再読み込みしてください。");
-  if (path === "create/undo" && response.status === 409) return response;
-  if (response.status === 409) throw new Error("別の画面で更新されました。復習リストを更新してください。");
-  if (!response.ok && !(response.status === 404 && path.startsWith("media?")))
-    throw new Error("接続できませんでした。もう一度お試しください。");
-  return response;
-}
-
-type Fields = Pick<Note, "ja" | "target" | "definition">;
-type Day = { day: string; total: number; again: number; elapsed: number; timed: number };
 type RecordGrade = { eventId: string; next?: Today };
 type Undo = { before: Today; eventId?: string; at: number };
-
-export const statsQuery = queryOptions({
-  queryKey: ["stats"],
-  queryFn: async (): Promise<Day[]> => (await post("stats")).json(),
-  staleTime: 60000,
-});
-
-const queue = queryOptions({
-  queryKey: ["today"],
-  queryFn: async (): Promise<Today> => (await post("today")).json(),
-  staleTime: (q) => Math.min(60000, Math.max(0, (q.state.data?.wake ?? Infinity) - q.state.dataUpdatedAt)),
-});
-
-export function mediaQuery(name: string, priority: RequestPriority = "high") {
-  return queryOptions({
-    queryKey: ["media", name],
-    enabled: !!name,
-    staleTime: Infinity,
-    gcTime: 60000,
-    async queryFn() {
-      const response = await post("media?name=" + encodeURIComponent(name), undefined, priority);
-      if (!response.ok) return null;
-      const blob = await response.blob();
-      return new File([blob], name, { type: blob.type });
-    },
-  });
-}
 
 export function preview(before: Today): Today {
   const [note, ...upcoming] = before.upcoming ?? [];
@@ -122,10 +56,10 @@ export function useStudy(reviewing: boolean) {
     },
   });
   const editing = useMutation({
-    mutationFn: async ({ card, after }: { card: Today; after: Fields }) => {
+    mutationFn: async ({ card, after }: { card: Today; after: CardFields }) => {
       if (!card.note) throw new Error("カードが見つかりません。");
       const { ja, target, definition } = card.note;
-      await post("edit", JSON.stringify({ id: card.id, before: { ja, target, definition }, after }));
+      await post(api.edit, JSON.stringify({ id: card.id, before: { ja, target, definition }, after }));
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["learning"] });
@@ -175,7 +109,7 @@ export function useStudy(reviewing: boolean) {
     setLast(receipt);
     change(preview(card), async () => {
       const response = await post(
-        "rate",
+        api.rate,
         JSON.stringify({ id: card.id, revision: card.revision, rating: index + 1, elapsedMs, evidence }),
       );
       const result: RecordGrade = await response.json();
@@ -188,11 +122,11 @@ export function useStudy(reviewing: boolean) {
     setLast(undefined);
     change(restored(last.before), async () => {
       if (!last.eventId) throw new Error("評価を取り消せませんでした。");
-      await post("undo", JSON.stringify({ eventId: last.eventId }));
+      await post(api.undo, JSON.stringify({ eventId: last.eventId }));
       return undefined;
     });
   }
-  async function edit(after: Fields) {
+  async function edit(after: CardFields) {
     if (!card?.note) throw new Error("カードが見つかりません。");
     void client.cancelQueries({ queryKey: queue.queryKey });
     client.setQueryData(queue.queryKey, { ...card, note: { ...card.note, ...after, analysis: null } });
@@ -200,7 +134,7 @@ export function useStudy(reviewing: boolean) {
   }
   async function logout() {
     if (busy) return;
-    const response = await fetch("/logout", { method: "POST" }).catch(() => null);
+    const response = await fetch(api.logout, { method: "POST" }).catch(() => null);
     if (response?.ok) {
       client.clear();
       location.replace("/");
@@ -233,14 +167,14 @@ export function useStudy(reviewing: boolean) {
 
 export { cardForm };
 
-export async function createCard(draft: Parameters<typeof cardForm>[0]) {
+export async function createCard(draft: CardDraft) {
   const body = cardForm(draft);
-  const response = await post("create", body);
-  const result: { added: boolean; receipt?: string } = await response.json();
-  return result;
+  const response = await post(api.create, body);
+  const result: SaveResult = await response.json();
+  return result.added && draft.origin ? { ...result, source: draft.origin.source } : result;
 }
 
 export async function undoCreation(receipt: string, source?: string) {
-  const response = await post("create/undo", JSON.stringify({ receipt, source }));
+  const response = await post(api.undoCreation, JSON.stringify({ receipt, source }));
   return response.ok;
 }

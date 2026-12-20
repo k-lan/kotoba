@@ -9,7 +9,7 @@ import { database } from "./database.mjs";
 function collection(t) {
   const db = database();
   t.after(() => db.sql.close());
-  for (const migration of ["0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence","0008_evidence","0009_language"])
+  for (const migration of ["0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence","0008_evidence","0009_language","0010_media_cleanup"])
     db.sql.exec(readFileSync("migrations/" + migration + ".sql", "utf8"));
   db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
   return db;
@@ -182,4 +182,50 @@ test("manual undo protects edits, expired saves and failed transactions", async 
   db.sql.exec("DROP TRIGGER stop_delete");
   assert.equal(await undo(fresh), 204);
   assert.equal((await (await today(db)).json()).due, 2);
+});
+
+test("browser imports carry the saved video source through undo, including after switching videos", async t => {
+  const { createCard, undoCreation: undo } = await import("../src/features/study/index.ts");
+  const { studyFixture } = await import("../tools/dev/study.mjs");
+  const fixture = studyFixture();
+  t.after(fixture.close);
+  t.mock.method(globalThis, "fetch", async (path, options) => {
+    const origin = "https://fluffest.com";
+    const request = new Request(origin + path, { ...options, headers: { origin } });
+    request.headers.set("Content-Length", (await request.clone().arrayBuffer()).byteLength);
+    return fixture.handle(request);
+  });
+  const add = source => createCard({
+    ja: source, target: "朝", definition: "",
+    origin: { source, startMs: 500, endMs: 1000, frameMs: 750 },
+  });
+  const first = await add("youtube:sample_A-12");
+  const next = await add("youtube:sample_B-34");
+  assert.equal(first.source, "youtube:sample_A-12");
+  assert.equal(await undo(first.receipt, next.source), false);
+  assert.equal(await undo(next.receipt, next.source), true);
+  assert.equal(await undo(first.receipt, first.source), true);
+});
+
+test("undo commits once and a later save retries failed media cleanup without deleting a replacement", async t => {
+  const db = collection(t);
+  const packs = new Map();
+  const bucket = {
+    put(key, bytes) { packs.set(key, bytes); },
+    delete(key) { packs.delete(key); },
+  };
+  const add = async () => (await create(db, bucket, await upload({
+    ja: "朝です。", audio: new File(["clip"], "audio.mp3", { type: "audio/mpeg" }),
+  }))).json();
+  const first = await add();
+  t.mock.method(console, "warn", () => {});
+  const unavailable = { delete() { throw new Error("R2 unavailable"); } };
+  assert.equal((await undoCreation(db, unavailable, undoRequest(first))).status, 204);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM cards").get().n, 0);
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM pending_media_deletes").get().n, 1);
+  assert.equal(packs.size, 1);
+  const next = await add();
+  assert.equal(db.sql.prepare("SELECT count(*) n FROM pending_media_deletes").get().n, 0);
+  assert.equal((await undoCreation(db, bucket, undoRequest(first))).status, 409);
+  assert.deepEqual([...packs.keys()], ["v1/mining/" + next.receipt.split("/")[1]]);
 });

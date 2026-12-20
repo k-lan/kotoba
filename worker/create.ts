@@ -1,6 +1,5 @@
+import { maxCardBytes, maxClipMs, undoWindowMs, type Creation, type SaveResult } from "../src/contracts.ts";
 import { createEmptyCard } from "ts-fsrs";
-
-const maxCardBytes = 8 * 1024 ** 2;
 
 const types = new Map([
   ["audio/mpeg", "mp3"], ["audio/webm", "webm"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
@@ -9,6 +8,18 @@ const types = new Map([
 async function digest(bytes: ArrayBuffer) {
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function cleanupMedia(db: D1Database, bucket: R2Bucket) {
+  try {
+    const { results } = await db.prepare("SELECT pack FROM pending_media_deletes ORDER BY rowid LIMIT 10").all<{ pack: string }>();
+    await Promise.all(results.map(async ({ pack }) => {
+      await bucket.delete("v1/" + pack);
+      await db.prepare("DELETE FROM pending_media_deletes WHERE pack=?").bind(pack).run();
+    }));
+  } catch {
+    console.warn("Media cleanup deferred until the next save or undo");
+  }
 }
 
 export async function create(db: D1Database, bucket: R2Bucket, request: Request) {
@@ -30,7 +41,7 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
   const end = Number(form.get("endMs") ?? NaN);
   const frame = Number(form.get("frameMs") ?? NaN);
   if (source && (!/^youtube:[\w-]{11}$/.test(source) || ![start, end, frame].every(Number.isSafeInteger) ||
-    !(0 <= start && start <= frame && frame < end && end - start <= 60000)))
+    !(0 <= start && start <= frame && frame < end && end - start <= maxClipMs)))
     return new Response(null, { status: 400 });
 
   const files: File[] = [];
@@ -45,6 +56,7 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
   const identity = [ja, target, files.map(f => [f.type, f.size]), await digest(pack)];
   const id = "mine-" + await digest(new TextEncoder().encode(JSON.stringify(identity)).buffer);
   const existing = db.prepare("SELECT id FROM cards WHERE id=?").bind(id);
+  await cleanupMedia(db, bucket);
   if (await existing.first()) return Response.json({ added: false });
 
   const now = new Date();
@@ -72,12 +84,15 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
         .bind(source || "card", JSON.stringify(metadata), id, id),
       ...media,
     ]);
-    return Response.json({ added: true, receipt: id + "/" + token });
+    return Response.json({ added: true, receipt: id + "/" + token } satisfies SaveResult);
   } catch (error) {
     const saved = await existing.first();
     if (pack.byteLength) {
       const used = await db.prepare("SELECT pack FROM media WHERE name=?").bind(names.audio ?? names.image).first<string>("pack");
-      if (used !== packKey) await bucket.delete("v1/" + packKey);
+      if (used !== packKey) {
+        await db.prepare("INSERT OR IGNORE INTO pending_media_deletes VALUES(?)").bind(packKey).run();
+        await cleanupMedia(db, bucket);
+      }
     }
     if (saved) return Response.json({ added: false });
     throw error;
@@ -86,7 +101,7 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request)
 
 export async function undoCreation(db: D1Database, bucket: R2Bucket, request: Request) {
   if (Number(request.headers.get("Content-Length")) > 512) return new Response(null, { status: 413 });
-  const body = await request.json<{ receipt?: string; source?: string }>().catch(() => null);
+  const body = await request.json<Partial<Creation>>().catch(() => null);
   if (typeof body?.receipt !== "string" || !/^mine-[a-f0-9]{64}\/[a-f0-9-]{36}$/.test(body.receipt) ||
     (body.source !== undefined && (typeof body.source !== "string" || !/^youtube:[\w-]{11}$/.test(body.source))))
     return new Response(null, { status: 400 });
@@ -97,20 +112,21 @@ export async function undoCreation(db: D1Database, bucket: R2Bucket, request: Re
       AND NOT EXISTS (SELECT 1 FROM contexts WHERE card_id=? AND id<>?)
       AND NOT EXISTS (SELECT 1 FROM reviews WHERE card_id=?)
       AND EXISTS (SELECT 1 FROM schedules WHERE card_id=? AND revision=0 AND suspended=0)`)
-    .bind(id, id, token, body.source ?? "card", Date.now() - 5 * 60_000, id, id, id, id);
+    .bind(id, id, token, body.source ?? "card", Date.now() - undoWindowMs, id, id, id, id);
   const claimed = "SELECT 1 FROM contexts WHERE id=? AND card_id IS NULL AND raw->>'$.token'=?";
-  const remove = (sql: string, ...keys: string[]) =>
+  const whenClaimed = (sql: string, ...keys: string[]) =>
     db.prepare(sql + " AND EXISTS (" + claimed + ")").bind(...keys, id, token);
-  const [, media, , , card] = await db.batch([
+  const pack = "mining/" + token;
+  const media = "media WHERE pack=? AND name IN (SELECT audio FROM contexts WHERE id=? UNION SELECT image FROM contexts WHERE id=?)";
+  const [result] = await db.batch([
     claim,
-    remove("DELETE FROM media WHERE pack=? AND name IN (SELECT audio FROM contexts WHERE id=? UNION SELECT image FROM contexts WHERE id=?)",
-      "mining/" + token, id, id),
-    remove("DELETE FROM occurrences WHERE context_id=?", id),
-    remove("DELETE FROM schedules WHERE card_id=?", id),
-    remove("DELETE FROM cards WHERE id=?", id),
+    whenClaimed("INSERT OR IGNORE INTO pending_media_deletes SELECT pack FROM " + media, pack, id, id),
+    whenClaimed("DELETE FROM " + media, pack, id, id),
+    whenClaimed("DELETE FROM occurrences WHERE context_id=?", id),
+    whenClaimed("DELETE FROM schedules WHERE card_id=?", id),
+    whenClaimed("DELETE FROM cards WHERE id=?", id),
     db.prepare("DELETE FROM contexts WHERE id=? AND card_id IS NULL AND raw->>'$.token'=?").bind(id, token),
   ]);
-  if (!card?.meta.changes) return new Response(null, { status: 409 });
-  if (media?.meta.changes) await bucket.delete("v1/mining/" + token);
-  return new Response(null, { status: 204 });
+  await cleanupMedia(db, bucket);
+  return new Response(null, { status: result?.meta.changes ? 204 : 409 });
 }

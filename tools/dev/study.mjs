@@ -1,0 +1,71 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { createEmptyCard, generatorParameters } from "ts-fsrs";
+import { origin } from "../../worker/auth.ts";
+import worker from "../../worker/index.ts";
+import { memoryD1 } from "./d1.mjs";
+
+function examples(db) {
+  for (const [word, reading, suffix] of [["朝", "あさ", "になった。"], ["雨", "あめ", "が降っている。"]]) {
+    const detail = [word, reading, "", "", "", ""];
+    db.sql.prepare("INSERT INTO vocabulary VALUES(?,?,?,'KNOWN')").run(word, word, reading);
+    db.sql.prepare("INSERT INTO cards(id,sentence,target,created_ms) VALUES(?,?,?,0)").run(word, word + suffix, word);
+    db.sql.prepare("INSERT INTO schedules VALUES(?,'reading',0,1,?,0)").run(word, JSON.stringify(createEmptyCard(new Date(1))));
+    db.sql.prepare("INSERT INTO lookup_details VALUES(?,?)").run(word, JSON.stringify([[detail, suffix], [detail]]));
+  }
+}
+
+export function studyFixture({ sample = false } = {}) {
+  const DB = memoryD1();
+  const packs = new Map();
+  const MEDIA = {
+    put(key, bytes) { packs.set(key, bytes); },
+    delete(key) { packs.delete(key); },
+    get(key, { range }) {
+      const pack = packs.get(key);
+      return pack && { body: pack.slice(range.offset, range.offset + range.length) };
+    },
+  };
+  const token = crypto.randomUUID();
+  try {
+    const migrations = readdirSync("migrations").filter(name => name.endsWith(".sql")).sort();
+    for (const file of migrations) {
+      if (sample && file === "0007_intelligence.sql") examples(DB);
+      DB.sql.exec(readFileSync("migrations/" + file, "utf8"));
+    }
+    DB.sql.prepare("INSERT INTO fsrs_models VALUES('sample','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
+    DB.sql.exec("INSERT INTO owner VALUES(1,'sample','sample',0)");
+    DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)")
+      .run(createHash("sha256").update(token).digest("hex"), "sample", Number.MAX_SAFE_INTEGER);
+  } catch (error) {
+    DB.sql.close();
+    throw error;
+  }
+  return {
+    close() {
+      packs.clear();
+      DB.sql.close();
+    },
+    handle(request) {
+      request.headers.set("Cookie", "__Host-kotoba=" + token);
+      return worker.fetch(request, { DB, MEDIA });
+    },
+  };
+}
+
+export function devStudy(server) {
+  const fixture = studyFixture({ sample: true });
+  server.httpServer?.once("close", fixture.close);
+  server.middlewares.use(async (req, res, next) => {
+    if (req.method !== "POST") return next();
+    if (req.url === "/logout") return res.writeHead(204).end();
+    if (!req.url.startsWith("/api/")) return next();
+    try {
+      const response = await fixture.handle(new Request(origin + req.url, {
+        method: "POST", headers: { ...req.headers, origin }, body: req, duplex: "half",
+      }));
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    } catch (error) { next(error); }
+  });
+}

@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
+import { memoryD1 } from "../tools/dev/d1.mjs";
 import { readFileSync } from "node:fs";
 test("D1 migration is repeatable and rejects orphan schedules", () => {
-  const db = new DatabaseSync(":memory:");
+  const { sql: db } = memoryD1();
   const sql = readFileSync("migrations/0001_study.sql", "utf8");
   db.exec(sql);
   db.exec(sql);

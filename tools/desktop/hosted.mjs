@@ -1,13 +1,10 @@
+import { api } from "../../src/contracts.ts";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 
 const origin = "https://fluffest.com";
-const routes = new Set([
-  "/api/home", "/api/today", "/api/stats", "/api/rate", "/api/undo", "/api/edit",
-  "/api/words", "/api/word", "/api/dictionary", "/api/profile", "/api/progress", "/api/events",
-  "/api/create", "/api/create/undo", "/api/media", "/logout",
-]);
+const routes = new Set(Object.values(api));
 
 function post(session, path, type, body, signal) {
   const headers = new Headers({ Origin: origin });
@@ -33,7 +30,7 @@ export function hostedLibrary(session, signIn, signedOut) {
     if (pending) await pending;
     request.signal.throwIfAborted();
     let response = await send();
-    if (pathname === "/logout" && (response.ok || response.status === 401)) {
+    if (pathname === api.logout && (response.ok || response.status === 401)) {
       await session.clearStorageData({ storages: ["cookies"] });
       signedOut();
       return new Response(null, { status: 204 });

@@ -1,3 +1,4 @@
+import { api } from "../../contracts.ts";
 import { queryOptions } from "@tanstack/react-query";
 export type Word = { id: string; word: string; reading: string; status: string; detail?: string };
 
@@ -24,7 +25,7 @@ export function normalize(value: string) {
 }
 
 async function vocabulary() {
-  const response = await fetch("/api/words", { method: "POST" });
+  const response = await fetch(api.words, { method: "POST" });
   if (response.status === 401) location.replace("/");
   if (!response.ok) throw new Error("単語帳を開き直してください。");
   const words: Word[] = await response.json();

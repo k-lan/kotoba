@@ -1,3 +1,4 @@
+import { api } from "../src/contracts.ts";
 import { progress, profile } from "./explorer.ts";
 import { create, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
@@ -32,22 +33,22 @@ async function route(request: Request, {DB,MEDIA,ASSETS}: Env) {
     return page ? asset("/login.html") : new Response(null,{status:401});
   }
   if (request.method === "POST") {
-    if (path === "/logout") return logout(request, DB);
-    if (path === "/api/dictionary") return dictionaryHistory(DB);
-    if (path === "/api/events") return ingest(DB,request);
-    if (path === "/api/word") return insight(DB,request);
-    if (path === "/api/progress") return progress(DB);
-    if (path === "/api/profile") return profile(DB,request);
-    if (path === "/api/home") return home(DB);
-    if (path === "/api/stats") return stats(DB);
-    if (path === "/api/today") return today(DB);
-    if (path === "/api/create/undo") return undoCreation(DB,MEDIA,request);
-    if (path === "/api/create") return create(DB,MEDIA,request);
-    if (path === "/api/edit") return edit(DB,request);
-    if (path === "/api/undo") return undo(DB,request);
-    if (path === "/api/rate") return rate(DB,request);
-    if (path === "/api/media") return media(DB,MEDIA,url.searchParams.get("name") ?? "");
-    if (path === "/api/words") {
+    if (path === api.logout) return logout(request, DB);
+    if (path === api.dictionary) return dictionaryHistory(DB);
+    if (path === api.events) return ingest(DB,request);
+    if (path === api.word) return insight(DB,request);
+    if (path === api.progress) return progress(DB);
+    if (path === api.profile) return profile(DB,request);
+    if (path === api.home) return home(DB);
+    if (path === api.stats) return stats(DB);
+    if (path === api.today) return today(DB);
+    if (path === api.undoCreation) return undoCreation(DB,MEDIA,request);
+    if (path === api.create) return create(DB,MEDIA,request);
+    if (path === api.edit) return edit(DB,request);
+    if (path === api.undo) return undo(DB,request);
+    if (path === api.rate) return rate(DB,request);
+    if (path === api.media) return media(DB,MEDIA,url.searchParams.get("name") ?? "");
+    if (path === api.words) {
       const { results } = await DB.prepare("SELECT id,term word,reading,source_status status,detail FROM vocabulary LEFT JOIN lookup_details USING(id) ORDER BY term").all();
       return Response.json(results);
     }

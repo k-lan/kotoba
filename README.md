@@ -12,7 +12,7 @@ pnpm dev
 pnpm check
 ```
 
-Development uses an in-memory SQLite collection with synthetic data. Restart the server to reset it. No `.env`, production credentials or deck files are required.
+Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required.
 
 The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, tests and the production bundle.
 
@@ -20,7 +20,7 @@ The React entry point composes features through their public index files. TanSta
 
 Run `pnpm desktop` for development. Run `pnpm desktop:build` on macOS to package and ad-hoc sign a build for the current CPU. On Apple Silicon, open `dist-desktop/復習-darwin-arm64/復習.app`. The bundle is for local use. It has no Developer ID signature, notarization or updater.
 
-Both the development and packaged desktop apps use the live library at `https://fluffest.com`. Use `pnpm dev` in a browser for the synthetic deck. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. The app leaves any previous `library.sqlite` untouched and never uploads it.
+Both the development and packaged desktop apps use the live library at `https://fluffest.com`. Use `pnpm dev` in a browser for the synthetic deck. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.
 
 Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 
@@ -120,7 +120,7 @@ The mining model uses seconds for cues, clip bounds and frame times. A source su
 
 Cloudflare Workers Builds watches `main`. It runs `pnpm check` and deploys the checked bundle with `pnpm exec cf deploy --prebuilt`. Cloudflare holds the deployment token. GitHub Actions runs the same checks on pushes and pull requests.
 
-The Worker uses the `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history.
+The Worker uses the `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply `migrations/0010_media_cleanup.sql` before publishing this version. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
 
 For initial enrollment only, run `pnpm invite` in a private terminal with `CLOUDFLARE_ACCOUNT_ID`, `KOTOBA_D1_ID` and `CLOUDFLARE_API_TOKEN` set. The single-use link expires after 24 hours. Once enrolled, only the owner's passkey can sign in.
 

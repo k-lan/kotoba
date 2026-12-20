@@ -1,3 +1,4 @@
+import { api } from "../contracts.ts";
 import { youtubeCaptions, lookupWord } from "../features/mining/index.ts";
 import { createCard, undoCreation } from "../features/study/index.ts";
 import { attachments, respond, type Request, type Reply } from "./bridge.ts";
@@ -8,7 +9,7 @@ async function handle(request: Request): Promise<Reply> {
   if (request.kind === "lookup") return { entry: await lookupWord(request.text, "youtube") };
   if (request.kind === "captions") return { cues: await youtubeCaptions(request.id) };
   if (request.kind === "words") {
-    const response = await fetch("/api/words", { method: "POST" });
+    const response = await fetch(api.words, { method: "POST" });
     if (!response.ok) return { error: "学習ページにログインしてからもう一度お試しください。" };
     const words: { word: string; reading: string; status: string }[] = await response.json();
     return { words: words.map(({ word, reading, status }) => ({ word, reading, status })) };
