@@ -401,7 +401,7 @@ export default function Dictionary({ card, Select, initial, session, source, cle
                           onClick={() => void follow(w.lemma, w.reading)}
                         >
                           <span className="min-w-0 flex-1 wrap-anywhere">
-                            <span className="font-serif text-lg">{w.lemma}</span>{" "}
+                            <span className="text-lg">{w.lemma}</span>{" "}
                             <span className="text-sm text-neutral-400">{w.reading !== w.lemma && w.reading}</span>
                             <span className="block text-xs text-neutral-400">
                               辞書 {w.opens}回 · 参照 {w.lookups}回

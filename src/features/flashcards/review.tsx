@@ -347,7 +347,7 @@ export function Review({
             {!shown && !listening && (
               <h1
                 id="passage"
-                className="m-auto max-w-[24em] font-serif text-[clamp(21px,3.2vw,31px)] leading-loose whitespace-pre-line wrap-anywhere"
+                className="m-auto max-w-[24em] text-[clamp(21px,3.2vw,31px)] leading-loose whitespace-pre-line wrap-anywhere"
               >
                 {cleanText(note.ja)}
               </h1>
@@ -409,7 +409,7 @@ export function Review({
                   id="sentenceEdit"
                   aria-label="例文"
                   rows={2}
-                  className="field-sizing-content min-h-20 w-full min-w-0 rounded-xl bg-white/10 p-3 font-serif text-xl"
+                  className="field-sizing-content min-h-20 w-full min-w-0 rounded-xl bg-white/10 p-3 text-xl"
                   value={draft.ja}
                   onChange={(e) => setDraft({ ...draft, ja: e.target.value })}
                 />
@@ -417,7 +417,7 @@ export function Review({
                 shown && (
                   <h1
                     id="ja"
-                    className="mx-auto min-w-0 text-center font-serif text-[clamp(24px,3.4vw,34px)] leading-snug whitespace-pre-line wrap-anywhere"
+                    className="mx-auto min-w-0 text-center text-[clamp(24px,3.4vw,34px)] leading-snug whitespace-pre-line wrap-anywhere"
                   >
                     <Sentence lookup={inspect} text={note.ja} tokens={sentence} />
                   </h1>
@@ -427,7 +427,7 @@ export function Review({
             {shown && (
               <div
                 id="answer"
-                className="w-full font-serif wrap-anywhere motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+                className="w-full wrap-anywhere motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
               >
                 {(draft || target || definition) && (
                   <section className="mt-4 border-t border-white/10 pt-3 text-[clamp(17px,2.3vw,22px)] leading-normal">

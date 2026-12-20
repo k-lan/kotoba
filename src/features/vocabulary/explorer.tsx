@@ -56,7 +56,7 @@ export function Entry({
           className="min-w-0 text-left wrap-anywhere"
           onClick={(e) => access.lookup(detail(word), e.currentTarget)}
         >
-          <strong className="font-serif text-3xl">{word.word}</strong>
+          <strong className="text-3xl">{word.word}</strong>
           <span className="ml-2 text-neutral-400">{word.reading !== word.word && word.reading}</span>
         </button>
         <small className="ml-auto shrink-0 text-emerald-200">{progress?.category(word.id)}</small>
@@ -129,7 +129,7 @@ export function Entry({
                             String(Math.floor(c.start / 1000) % 60).padStart(2, "0")
                           : ""}
                       </p>
-                      <p className="font-serif text-lg wrap-anywhere">{access.clean(c.sentence)}</p>
+                      <p className="text-lg wrap-anywhere">{access.clean(c.sentence)}</p>
                     </div>
                     {c.audio && (
                       <button

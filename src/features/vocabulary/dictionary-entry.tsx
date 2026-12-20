@@ -60,7 +60,7 @@ export function Results({ hits, query, source, record, choose }: ListProps) {
             >
               <span className="min-w-0 flex-1 wrap-anywhere">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <strong className="font-serif text-xl">{word.written}</strong>
+                  <strong className="text-xl">{word.written}</strong>
                   {word.reading !== word.written && (
                     <span className="text-sm text-neutral-400">{word.reading}</span>
                   )}
@@ -156,7 +156,7 @@ export function DictionaryEntry({
           <CaretLeftIcon size={19} />
         </button>
         <h2 className="flex flex-wrap items-center gap-x-3">
-          <strong className="font-serif text-3xl">{written}</strong>
+          <strong className="text-3xl">{written}</strong>
           {written !== reading && <span className="text-neutral-300">{reading}</span>}
           {word.common && <Common />}
         </h2>
@@ -232,7 +232,7 @@ export function DictionaryEntry({
           <h3 className={heading}>例文</h3>
           {examples.map((e) => (
             <div key={e.credit.id + "/" + e.sense} className="mb-4 border-l-2 border-emerald-200/40 pl-3">
-              <p className="font-serif text-lg leading-loose">
+              <p className="text-lg leading-loose">
                 {e.furigana.map((part, i) =>
                   part.reading ? (
                     <ruby key={i}>
@@ -275,7 +275,7 @@ export function DictionaryEntry({
             </p>
           ))}
           {personal.data?.examples.map((e) => (
-            <p key={e.sentence} className="mt-2 font-serif text-lg">
+            <p key={e.sentence} className="mt-2 text-lg">
               {clean(e.sentence)}
             </p>
           ))}
