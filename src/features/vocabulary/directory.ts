@@ -1,5 +1,5 @@
 import { api } from "../../contracts.ts";
-import { normalize, type Word } from "./data.ts";
+import { hidden, noise, normalize, type Word } from "./data.ts";
 
 export interface Term {
   word:string;
@@ -33,8 +33,11 @@ export function directory(base:ReadonlyMap<string,Word>, entries:Entry[]) {
     const marked = new Set<string>();
     for (const term of entry.suggestions?.terms ?? []) {
       const k = key(term);
+      const source = base.get(k);
+      if (source ? hidden(source) : noise(term.word)) continue;
       const item = terms.get(k) ?? {
-        ...(base.get(k) ?? {word:term.word,reading:term.reading,status:""}),
+        ...(source ?? {word:term.word,reading:term.reading,status:""}),
+        status:source?.status === "IGNORED" ? "UNKNOWN" : source?.status ?? "",
         meaning:term.meaning,count:0,marked:0,
       };
       if (!seen.has(k)) item.count++;

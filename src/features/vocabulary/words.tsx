@@ -1,9 +1,10 @@
 import { api } from "../../contracts.ts";
 import { type ReactNode, lazy, Suspense, useCallback, useDeferredValue, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input, Select, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 import { CaretRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { wordsQuery, label, normalize, type Word } from "./data.ts";
+import { coverage } from "./coverage.ts";
+import { indexWords, wordsQuery, hidden, noise, normalize, type Choice, type Word } from "./data.ts";
 import { directory, expressionsQuery, key } from "./directory.ts";
 import type { Hit } from "./lexicon.ts";
 import { useRecorder } from "./activity.ts";
@@ -43,19 +44,53 @@ export function Words({
   }, [input, record]);
   const stats = useQuery(progressQuery);
   const progress = stats.data;
-  const [word, select] = useState<Word>();
+  const counts = useMemo(() => coverage(data?.words ?? [], progress), [data, progress]);
+  const ready = !!(data && progress);
+  const [restore, setRestore] = useState("");
+  const [lastHidden, remember] = useState<Word>();
+  const client = useQueryClient();
+  const update = useMutation({
+    mutationFn: (change: { id: string; choice: Choice }) => post(api.wordChoice, change),
+    onSuccess: (_, change) => {
+      remember(change.choice === "exclude" ? data?.words.find(w => w.id === change.id) : undefined);
+      select(undefined);
+      client.setQueryData(wordsQuery.queryKey, previous => previous && indexWords(
+        previous.words.map(item => item.id === change.id ? { ...item, choice: change.choice } : item),
+      ));
+    },
+  });
+  const [selected, select] = useState<string>();
+  const word = selected && data?.words.find(w => w.id === selected);
   const [statusFilter, setStatus] = useState("すべて");
   const [group, filter] = useState("すべての習熟度");
   const [limit, extend] = useState(50);
   const [sort, order] = useState("標準");
-  if (word) return <Entry word={word} access={access} progress={progress} back={() => select(undefined)} />;
-  const matches = (word?: Word) =>
-    (statusFilter === "すべて" || (word ? label(word.status) === statusFilter : statusFilter === "未習得")) &&
-    (group === "すべての習熟度" || (word && progress?.category(word.id) === group));
+  const recoverable = restore.trim() ? data?.words.filter(w => hidden(w) &&
+    normalize(w.word) === normalize(restore.trim())) : [];
+  if (word) return <Entry word={word} access={access} progress={progress} back={() => select(undefined)}>
+    <button disabled={update.isPending} className={pill}
+      onClick={() => update.mutate({ id: word.id, choice: "exclude" })}>非表示にする</button>
+    {update.isError && <span role="alert">保存できませんでした</span>}
+  </Entry>;
+  function matches(w?: Word) {
+    if (group !== "すべての習熟度" && (!w || progress?.category(w.id) !== group)) return false;
+    if (!w) return statusFilter === "すべて" || statusFilter === "未習得";
+    const state = counts.states.get(w.id);
+    if (!state) return false;
+    if (statusFilter === "推定語彙") return state === "習得済み";
+    if (statusFilter === "聞き取り") return counts.listening.has(w.id);
+    return statusFilter === "すべて" || state === statusFilter;
+  }
+  function showStatus(value: string) {
+    if (!value) return;
+    setStatus(value);
+    extend(50);
+  }
   let statusMatch = false;
   let unknown = 0;
   const groups: [Word[], Word[], Word[]] = [[], [], []];
-  for (const { word: w, fields, status } of data?.index ?? []) {
+  for (const { word: w, fields } of data?.index ?? []) {
+    const status = counts.states.get(w.id) ?? "";
     if (query && status.includes(query)) statusMatch = true;
     if (status === "未習得") unknown++;
     if (!matches(w)) continue;
@@ -67,7 +102,10 @@ export function Words({
   const parts = !statusMatch && terms.data?.some((hit) => hit.surface) ? terms.data : undefined;
   const profile = ({ word }: Hit) =>
     data?.bySpelling.get(normalize(word.written) + "\n" + normalize(word.reading));
-  const sentence = parts?.filter((hit) => matches(profile(hit)));
+  const sentence = parts?.filter(hit => {
+    const w = profile(hit);
+    return w ? matches(w) : !noise(hit.word.written) && !data?.suppressed.has(normalize(hit.word.written)) && matches();
+  });
   const linked = sentence && new Set(sentence.map(profile));
   const hits = linked ? groups.flat().filter((w) => !linked.has(w)) : groups.flat();
   const extra = query && statusFilter === "すべて" && group === "すべての習熟度"
@@ -92,10 +130,10 @@ export function Words({
       <button
         aria-label={w.word + "の詳細"}
         className="flex min-h-12 shrink-0 items-center gap-3 rounded-xl px-2 hover:bg-white/5 text-right text-xs text-neutral-400"
-        onClick={() => select(w)}
+        onClick={() => select(w.id)}
       >
         <span>
-          {s ? progress?.category(w.id) : label(w.status)}
+          {counts.states.get(w.id)}
           {term && <span className="block text-mint">表現 {term.count}件</span>}
           {s && (
             <span className="block text-emerald-200">
@@ -113,6 +151,40 @@ export function Words({
   }
   return (
     <div className="flex h-full flex-col gap-3">
+      <div className="grid grid-cols-2 gap-1.5">
+        {([["推定語彙", counts.estimate], ["聞き取り", counts.heard]] satisfies [string, number][]).map(([name, n]) => (
+          <button key={name} disabled={!ready} aria-pressed={statusFilter === name}
+            className="rounded-xl bg-white/5 py-2 text-xs text-subtle hover:bg-white/10 aria-pressed:bg-selected aria-pressed:text-mint"
+            onClick={() => {
+              setText("");
+              filter("すべての習熟度");
+              showStatus(statusFilter === name ? "すべて" : name);
+            }}>
+            {name}
+            <strong className="mt-0.5 block text-xl font-medium text-white tabular-nums">
+              {ready ? n.toLocaleString("ja-JP") : "—"}
+            </strong>
+          </button>
+        ))}
+      </div>
+      <details className="text-xs leading-relaxed text-subtle">
+        <summary className="cursor-pointer">集計方法と単語の整理</summary>
+        <p>推定語彙は、直近5回に「もう一度」「難しい」がない習得済みの語（未評価を含む）、安定した語、聞き取れた語を表記と読みでまとめた数です。</p>
+        <p>聞き取りは音声から始めて、ヒント・再生の繰り返し・単語の参照なしで「正解」か「簡単」が別の日に2日以上続いた語です。</p>
+        <p>非表示の語や明らかな音・記号は除きます。辞書にない俗語も含みます。非表示にしてもカードと学習履歴は残ります。</p>
+        <div className="my-2 flex flex-wrap items-center gap-2">
+          <Input aria-label="非表示の語を復元" placeholder="非表示の語を入力して復元" value={restore}
+            onChange={e => setRestore(e.target.value)} />
+          {recoverable?.map(w => <button key={w.id} disabled={update.isPending} className={pill}
+            onClick={() => update.mutate({ id: w.id, choice: "include" })}>{w.word} {w.reading} を復元</button>)}
+        </div>
+      </details>
+      {lastHidden && <div className="flex items-center justify-between text-sm" role="status">
+        「{lastHidden.word}」を非表示にしました
+        <button className={pill} disabled={update.isPending}
+          onClick={() => update.mutate({ id: lastHidden.id, choice: lastHidden.choice ?? null })}>元に戻す</button>
+      </div>}
+      {update.isError && <span role="alert">保存できませんでした</span>}
       {stats.error && (
         <button className="mt-3 text-sm text-red-200" onClick={() => void stats.refetch()}>
           学習記録を再取得
@@ -141,14 +213,9 @@ export function Words({
           type="single"
           aria-label="単語の状態"
           value={statusFilter}
-          onValueChange={(value) => {
-            if (value) {
-              setStatus(value);
-              extend(50);
-            }
-          }}
+          onValueChange={showStatus}
         >
-          {["すべて", "未習得", "カード", "習得済み"].map((status) => (
+          {["すべて", "未習得", "学習中", "習得済み"].map((status) => (
             <ToggleGroupItem key={status} value={status} className="max-[360px]:text-xs">
               {status}
               {status === "未習得" && data && (

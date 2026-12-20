@@ -1,9 +1,11 @@
 import { annotated, type Analysis } from "./language.ts";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   ArrowUUpLeftIcon,
   CaretLeftIcon,
   PencilSimpleIcon,
+  ArrowClockwiseIcon,
+  WaveformIcon,
 } from "@phosphor-icons/react";
 import { alignWords, cleanText, definitionParts } from "./definition.ts";
 import { interactions } from "./interactions.ts";
@@ -18,6 +20,8 @@ interface Props {
   audio: File | null | undefined;
   image: File | null | undefined;
   imagePending: boolean;
+  audioPending: boolean;
+  wordFirst: boolean;
   due: number;
   reviewed: number;
   wake: number | null;
@@ -68,6 +72,8 @@ export function Review({
   audio,
   image,
   imagePending,
+  audioPending,
+  wordFirst,
   due,
   reviewed,
   wake,
@@ -85,11 +91,12 @@ export function Review({
 }: Props) {
   const [submitted, setSubmitted] = useState<{ source: Fields; values: Fields }>();
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
-  const { timer, attempt, shown, hint, showHint, status, mount, manualPlay, flip } =
-    useAttempt(!!note, audio, !!image || imagePending, observe);
+  const pointer = useRef<PointerEvent | undefined>(undefined);
+  const listening = !wordFirst && !!(audio || audioPending);
+  const { timer, attempt, shown, status, mount, autoplay, manualPlay, flip } =
+    useAttempt(!!note, audio, listening, observe);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
-  const listening = !shown && !!(audio || image || imagePending);
   const details: (string | string[])[][] = note?.detail ? JSON.parse(note.detail) : [];
   const analysis: Analysis | undefined =
     note?.analysis && (!submitted || submitted.source !== source) ? JSON.parse(note.analysis) : undefined;
@@ -144,13 +151,13 @@ export function Review({
     }
   }
   const bind = interactions({
-    editing: !!draft, saving, shown, flip, rate, save, cancel: () => setDraft(undefined), undo, back, manualPlay,
+    pointer, editing: !!draft, saving, shown, flip, rate, save, cancel: () => setDraft(undefined), undo, back, manualPlay,
   });
 
   return (
     <div className="contents" ref={bind}>
       <header
-        className="pointer-events-none absolute top-[env(safe-area-inset-top)] z-10 flex w-full max-w-210 shrink-0 [&>*]:pointer-events-auto items-center gap-1.5 px-3 py-1.5 text-sm font-medium max-[420px]:gap-1 max-[420px]:px-2 max-[360px]:gap-0.5 max-[360px]:px-1"
+        className="mt-[env(safe-area-inset-top)] flex w-full max-w-210 shrink-0 items-center gap-1.5 px-3 py-1.5 text-sm font-medium max-[420px]:gap-1 max-[420px]:px-2 max-[360px]:gap-0.5 max-[360px]:px-1 max-[350px]:[&_button]:w-10 max-[350px]:[&_button]:px-0"
         inert={!!draft || saving}
       >
         <button
@@ -190,7 +197,7 @@ export function Review({
         ref={mount}
         aria-label="復習カード"
         aria-keyshortcuts="Space"
-        className={`group flex outline-none min-h-0 w-full flex-1 touch-pan-y flex-col items-center overflow-y-auto overscroll-contain px-[min(5vw,40px)] pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] scroll-pt-20 scroll-pb-24 [&:not(.listening)]:[mask-image:linear-gradient(to_bottom,transparent,black_4rem,black_calc(100%_-_5rem),transparent)] [&>*]:shrink-0 [&.listening]:touch-pinch-zoom [&.listening]:overflow-hidden [&.listening]:pb-[max(6dvh,env(safe-area-inset-bottom))] [&.listening]:select-none [@media(max-height:450px)]:[&.listening]:flex-row [@media(max-height:450px)]:[&.listening]:justify-evenly ${listening ? "listening" : ""} ${shown ? "revealed" : ""} ${draft ? "editing" : ""}`}
+        className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center overflow-y-auto overscroll-contain px-[min(5vw,40px)] py-4 [&>*]:shrink-0 ${shown ? "revealed" : "pb-[calc(1rem+env(safe-area-inset-bottom))]"} ${draft ? "editing" : ""}`}
       >
         {!note ? (
           <div id="summary" className="m-auto text-center leading-loose">
@@ -205,27 +212,32 @@ export function Review({
           </div>
         ) : (
           <>
-            {!shown && !listening && (
+            {!shown && (listening ? (
+              <>
+                <div className="my-auto grid h-16 place-items-center text-mint" role="status">
+                  <WaveformIcon size={60} weight="light" aria-label="聞き取り" className={audioPending ? "motion-safe:animate-pulse" : ""} />
+                  {audioPending && <span className="text-sm text-subtle">音声を読み込み中…</span>}
+                </div>
+                <button id="play" className={icon} onClick={manualPlay} disabled={!audio}
+                  aria-label="例文を再生" aria-keyshortcuts="R">
+                  <ArrowClockwiseIcon size={24} />
+                </button>
+              </>
+            ) : (
               <h1
                 id="passage"
-                className="m-auto max-w-[24em] text-[clamp(21px,3.2vw,31px)] leading-loose whitespace-pre-line wrap-anywhere"
+                className="my-auto max-w-[24em] text-center font-card text-[clamp(30px,10vw,54px)] leading-snug whitespace-pre-line wrap-anywhere"
               >
-                {cleanText(note.ja)}
+                {cleanText(target) || cleanText(note.ja)}
               </h1>
-            )}
+            ))}
             <div
+              ref={autoplay}
+              hidden={!shown}
               id="context"
-              className="contents group-[.revealed]:flex group-[.revealed]:w-full group-[.revealed]:flex-col items-center gap-3 md:group-[.revealed]:flex-row md:gap-6"
+              className="flex w-full flex-col items-center gap-3 md:flex-row md:gap-6"
             >
-              <ReviewMedia
-                audio={audio}
-                image={image}
-                imagePending={imagePending}
-                hideImage={!shown && !!audio && !hint}
-                hint={() => { attempt.hintMs = timer.elapsed(); showHint(true); }}
-                loaded={() => { if (!shown) attempt.imageLoaded = true; }}
-                play={manualPlay}
-              />
+              <ReviewMedia audio={shown ? audio : null} image={image} imagePending={imagePending} play={manualPlay} />
               {draft ? (
                 <textarea
                   autoFocus
@@ -236,21 +248,19 @@ export function Review({
                   value={draft.ja}
                   onChange={(e) => setDraft({ ...draft, ja: e.target.value })}
                 />
-              ) : (
-                shown && (
-                  <h1
-                    id="ja"
-                    className="mx-auto min-w-0 text-center text-[clamp(24px,3.4vw,34px)] leading-snug whitespace-pre-line wrap-anywhere"
-                  >
-                    <Sentence lookup={inspect} text={note.ja} tokens={sentence} />
-                  </h1>
-                )
+              ) : shown && (
+                <h1
+                  id="ja"
+                  className="mx-auto min-w-0 text-center font-card text-[clamp(24px,3.4vw,34px)] leading-snug whitespace-pre-line wrap-anywhere"
+                >
+                  <Sentence lookup={inspect} text={note.ja} tokens={sentence} />
+                </h1>
               )}
             </div>
             {shown && (
               <div
                 id="answer"
-                className="w-full wrap-anywhere motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+                className="w-full font-card wrap-anywhere"
               >
                 {(draft || target || definition) && (
                   <section className="mt-4 border-t border-white/10 pt-3 text-[clamp(17px,2.3vw,22px)] leading-normal">
@@ -291,7 +301,7 @@ export function Review({
                       </div>
                     ) : (
                       <>
-                        <h2 id="target" className="mb-1 text-[1.5em] leading-snug empty:hidden">
+                        <h2 id="target" className="mb-1 text-[2em] leading-snug empty:hidden">
                           <Sentence
                             lookup={inspect}
                             text={target}
@@ -323,10 +333,10 @@ export function Review({
         )}
       </article>
       {shown && !draft && (
-        <footer className="pointer-events-none absolute bottom-0 z-10 flex w-full shrink-0 items-center justify-center [&_button]:pointer-events-auto gap-3 px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <footer className="flex w-full shrink-0 items-center justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <div
             id="ratings"
-            className="flex w-full max-w-120 gap-1.5 [&>button]:flex-1 [&>button]:rounded-2xl [&>button]:bg-neutral-800/80 [&>button]:py-2 [&>button]:font-medium [&>button]:backdrop-blur-md [&>button:first-child]:text-red-300 [&>button:nth-child(3)]:bg-emerald-200 [&>button:nth-child(3)]:text-emerald-950 [&_small]:block [&_small]:font-normal [&_small]:opacity-80"
+            className="flex w-full max-w-120 gap-1.5 max-[360px]:text-sm [&>button]:flex-1 [&>button]:rounded-2xl [&>button]:bg-neutral-800/80 [&>button]:py-2 [&>button]:font-medium [&>button]:backdrop-blur-md [&>button:first-child]:text-red-300 [&>button:nth-child(3)]:bg-emerald-200 [&>button:nth-child(3)]:text-emerald-950 [&_small]:block [&_small]:font-normal [&_small]:opacity-80"
           >
             {intervals.map((wait, i) => (
               <button key={i} disabled={saving} aria-keyshortcuts={String(i + 1)} onClick={() => rate(i)}>

@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api, maxCardBytes, type StudyPath, type CardFields } from "../../contracts.ts";
 
 interface Note extends CardFields {
@@ -67,4 +67,17 @@ export function mediaQuery(name: string, priority: RequestPriority = "high") {
       return new File([blob], name, { type: blob.type });
     },
   });
+}
+
+export async function preloadImages(client: QueryClient, signal: AbortSignal) {
+  const names: string[] = await (await post(api.today, undefined, "low", "?images")).json();
+  const pending = new Set(names).values();
+  async function load() {
+    for (const name of pending) {
+      if (signal.aborted) return;
+      await client.prefetchQuery({ ...mediaQuery(name, "low"), gcTime: 1800000 });
+    }
+  }
+  await Promise.all([load(), load()]);
+  return true;
 }

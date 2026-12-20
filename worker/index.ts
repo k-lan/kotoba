@@ -1,7 +1,7 @@
 import { api, pagePaths } from "../src/contracts.ts";
-import { translationModel, type ModelConfig } from "./translate.ts";
+import { quickTranslation, translationModel, type ModelConfig } from "./translate.ts";
 import { expressions } from "./expressions.ts";
-import { examples, progress, profile } from "./explorer.ts";
+import { chooseWord, examples, progress, profile } from "./explorer.ts";
 import { create, savedCards, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
@@ -37,6 +37,7 @@ async function route(request: Request, env: Env) {
   }
   if (request.method === "POST") {
     if (path === api.logout) return logout(request, DB);
+    if (path === api.translate) return quickTranslation(env.AI, request);
     if (path === api.expressions) return expressions(DB, request, translationModel(env));
     if (path === api.dictionary) return dictionaryHistory(DB);
     if (path === api.events) return ingest(DB,request);
@@ -46,6 +47,12 @@ async function route(request: Request, env: Env) {
     if (path === api.profile) return profile(DB,request);
     if (path === api.home) return home(DB);
     if (path === api.stats) return stats(DB);
+    if (path === api.today && url.searchParams.has("images")) {
+      const { results } = await DB.prepare(`SELECT c.image_key name FROM schedules s JOIN cards c ON c.id=s.card_id
+        WHERE s.suspended=0 AND s.due_ms<=? AND c.image_key<>'' ORDER BY s.due_ms,s.card_id`)
+        .bind(Date.now()).all<{ name: string }>();
+      return Response.json(results.map(r => r.name));
+    }
     if (path === api.today) return today(DB);
     if (path === api.undoCreation) return undoCreation(DB,MEDIA,request);
     if (path === api.cards) return savedCards(DB,url);
@@ -54,8 +61,9 @@ async function route(request: Request, env: Env) {
     if (path === api.undo) return undo(DB,request);
     if (path === api.rate) return rate(DB,request);
     if (path === api.media) return media(DB,MEDIA,url.searchParams.get("name") ?? "");
+    if (path === api.wordChoice) return chooseWord(DB, request);
     if (path === api.words) {
-      const { results } = await DB.prepare("SELECT id,term word,reading,source_status status,detail FROM vocabulary LEFT JOIN lookup_details USING(id) ORDER BY term").all();
+      const { results } = await DB.prepare("SELECT id,term word,reading,source_status status,detail,choice FROM vocabulary LEFT JOIN lookup_details USING(id) LEFT JOIN vocabulary_choices ON word_id=id ORDER BY term").all();
       return Response.json(results);
     }
   }

@@ -75,7 +75,7 @@ test("the signed-out page has no product identity", () => {
     assert.doesNotMatch(source, /kotoba|ことば|japanese listening/i);
 });
 
-test("look ahead six cards and undo only the latest unchanged rating once", async () => {
+test("buffer the remaining cards and undo only the latest unchanged rating once", async () => {
   const db = database();
   for (const name of ["0001_study","0003_fsrs","0005_lookup","0007_intelligence","0008_evidence","0009_language"])
     db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
@@ -88,7 +88,7 @@ test("look ahead six cards and undo only the latest unchanged rating once", asyn
   const view = async () => (await today(db)).json();
   assert.deepEqual(await (await home(db)).json(),{due:8,reviewed:0,wake:null});
   const first = await view();
-  assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c","d","e","f","g"]);
+  assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c","d","e","f","g","h"]);
   const submit = (id,revision=0) => rate(db,post({id,revision,rating:3,elapsedMs:3500}));
   const a = await (await submit("a")).json();
   assert.equal(first.upcoming[0].id,a.next.id);

@@ -1,15 +1,38 @@
 import { forecasts } from "./study.ts";
 const metrics = `WITH ranked AS (
-  SELECT word_id,rating,at_ms,case when reveal_ms between 1 and 60000 then reveal_ms end ms,
-    hint,replays,lookups,row_number() OVER (PARTITION BY word_id ORDER BY at_ms DESC,seq DESC) rn
-  FROM word_attempts
+  SELECT a.word_id,a.rating,a.at_ms,case when a.reveal_ms between 1 and 60000 then a.reveal_ms end ms,
+    a.hint,a.replays,a.lookups,row_number() OVER (PARTITION BY a.word_id ORDER BY a.at_ms DESC,a.seq DESC) rn,
+    r.event_json->>'$.evidence.prompt'='audio' AND coalesce(r.event_json->>'$.evidence.heard',1)=1 audio
+  FROM word_attempts a JOIN reviews r ON r.seq=a.seq
+), recent AS (
+  SELECT *,min(CASE WHEN audio AND NOT coalesce(rating>=3 AND hint=0 AND replays=0 AND lookups=0,0)
+    THEN rn END) OVER (PARTITION BY word_id) first_miss
+  FROM ranked
 )
 SELECT word_id id,count(*) total,max(at_ms) last,
  sum(rating=1) lapses,sum(rn<=5) recent,sum(rn<=5 and rating=1) misses,
  sum(rn<=5 and rating=2) hard,
  sum(rn<=5 and (hint=1 or replays>0 or lookups>0)) assisted,
+ count(DISTINCT CASE WHEN audio AND (first_miss IS NULL OR rn<first_miss)
+   THEN CAST((at_ms+18000000)/86400000 AS INTEGER) END) listeningDays,
  round(avg(case when rn<=10 then ms end)) latency
-FROM ranked GROUP BY word_id`;
+FROM recent GROUP BY word_id`;
+
+export async function chooseWord(db: D1Database, request: Request) {
+  const { id, choice } = await request.json<{ id: string; choice: unknown }>();
+  if (typeof id !== "string" || !id || id.length > 512 ||
+      (choice !== "exclude" && choice !== "include" && choice !== null))
+    return new Response(null, { status: 400 });
+  if (choice === null) {
+    await db.prepare("DELETE FROM vocabulary_choices WHERE word_id=?").bind(id).run();
+  } else {
+    const saved = await db.prepare(`INSERT INTO vocabulary_choices(word_id,choice)
+      SELECT id,? FROM vocabulary WHERE id=?
+      ON CONFLICT(word_id) DO UPDATE SET choice=excluded.choice`).bind(choice,id).run();
+    if (!saved.meta.changes) return new Response(null, { status: 404 });
+  }
+  return Response.json({ id, choice });
+}
 
 export async function progress(db: D1Database) {
   const { results } = await db.prepare(metrics).all();
@@ -35,15 +58,15 @@ export async function profile(db: D1Database, request: Request) {
       .bind(id),
     db
       .prepare(
-        `SELECT skill,at_ms atMs,rating,reveal_ms reveal,duration_ms duration,hint,replays,lookups
-      FROM word_attempts WHERE word_id=? ORDER BY at_ms DESC,seq DESC LIMIT 100`,
+        `SELECT CASE r.event_json->>'$.evidence.prompt' WHEN 'text' THEN 'reading' WHEN 'audio' THEN 'listening' ELSE a.skill END skill,at_ms atMs,a.rating,reveal_ms reveal,duration_ms duration,hint,replays,lookups
+      FROM word_attempts a JOIN reviews r USING(seq) WHERE word_id=? ORDER BY at_ms DESC,seq DESC LIMIT 100`,
       )
       .bind(id),
     db
       .prepare(
-        `SELECT skill,count(*) total,sum(rating>1) passed,round(avg(case when reveal_ms between 1 and 60000 then reveal_ms end)) latency,
+        `SELECT CASE r.event_json->>'$.evidence.prompt' WHEN 'text' THEN 'reading' WHEN 'audio' THEN 'listening' ELSE a.skill END skill,count(*) total,sum(a.rating>1) passed,round(avg(case when reveal_ms between 1 and 60000 then reveal_ms end)) latency,
       round(avg(case when duration_ms between 1 and 60000 then duration_ms end)) duration
-      FROM word_attempts WHERE word_id=? GROUP BY skill`,
+      FROM word_attempts a JOIN reviews r USING(seq) WHERE word_id=? GROUP BY 1`,
       )
       .bind(id),
     db

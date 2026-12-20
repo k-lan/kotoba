@@ -55,3 +55,64 @@ test("forecasts use the active schedule and leave its revision untouched", async
   assert.equal(db.sql.prepare("select revision from schedules").get().revision, 4);
   db.sql.close();
 });
+
+test("listening counts distinct study days, resets with assistance, follows undo and ignores text prompts", async t => {
+  const db = setup();
+  t.after(() => db.sql.close());
+  const days = async () => (await (await progress(db)).json()).reviews.find(r => r.id === "cat").listeningDays;
+  let n = 2;
+  function add(day, changes = {}, rating = 3) {
+    const evidence = { prompt:"audio", heard:true, hintMs:-1, promptReplays:0, lookups:0, ...changes };
+    db.sql.prepare("INSERT INTO reviews VALUES(?,?,'a','listening',?,?,?)")
+      .run(++n,"test"+n,day*86400000+n,rating,JSON.stringify({ evidence }));
+  }
+  assert.equal(await days(), 0);
+  add(1);
+  add(1);
+  add(2,{prompt:"text"});
+  add(2,{heard:false});
+  assert.equal(await days(), 1);
+  add(3,{},4);
+  assert.equal(await days(), 2);
+  add(4,{promptReplays:1});
+  assert.equal(await days(), 0);
+  db.sql.prepare("UPDATE reviews SET event_json=json_set(event_json,'$.undone',1) WHERE seq=?").run(n);
+  assert.equal(await days(), 2);
+  add(5,{},2);
+  assert.equal(await days(), 0);
+  add(6);
+  assert.equal(await days(), 1);
+  const entry = await (await profile(db,post({id:"cat"}))).json();
+  assert.equal(entry.skills.find(s => s.skill==="reading").total, 1);
+});
+
+test("word estimates separate evidence, ignored entries, sound cues and unmatched spellings", async () => {
+  const { coverage } = await import("../src/features/vocabulary/coverage.ts");
+  const word = (id, text, reading, status="KNOWN") => ({id,word:text,reading,status});
+  const words = [
+    word("cat","猫","ねこ"), word("duplicate","猫","ネコ"), word("dog","犬","いぬ","IGNORED"),
+    word("rain","雨","あめ","UNKNOWN"), word("cue","（拍手）",""),word("sound","えーと",""),
+    word("slang","やばっ",""), word("weak","鳥","とり"),word("hidden","牛","うし"),
+    word("a","人気","にんき"),word("b","人気","ひとけ"),
+  ];
+  words[8].choice="exclude";
+  const progress = {map:new Map([["rain",{listeningDays:2}],["weak",{misses:1}],["dog",{listeningDays:4}]]),category:()=>""};
+  const stats = coverage(words,progress);
+  assert.equal(stats.estimate,5);
+  assert.equal(stats.heard,1);
+  assert.deepEqual(words.filter(w => !stats.states.has(w.id)).map(w => w.id),["dog","cue","sound","hidden"]);
+  assert.equal(stats.states.get("weak"),"学習中");
+  assert.equal(stats.states.get("slang"),"習得済み");
+  words[2].choice="include";
+  assert.equal(coverage(words,progress).estimate,6);
+});
+
+test("vocabulary keeps colloquialisms and mimetics while suppressing nonwords", async () => {
+  const { indexWords } = await import("../src/features/vocabulary/data.ts");
+  const terms = ["っす","ううん","ええ","どきどき","ていうか","はは","ん","オッケー"];
+  const words = [...terms,"アハハハ","…","（笑い声）","っ"].map(word => ({id:word,word,reading:"",status:"KNOWN"}));
+  const ignored = {word:"猫",reading:"ねこ",status:"IGNORED",id:"cat"};
+  const { index } = indexWords([...words,ignored]);
+  assert.deepEqual(index.map(w => w.word.word),terms);
+  assert.equal(indexWords([{...ignored,choice:"include"}]).index.length,1);
+});

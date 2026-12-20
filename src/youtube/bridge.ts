@@ -2,7 +2,7 @@ import type { Save, Cue, Entry } from "../features/mining/index.ts";
 
 type Draft = Parameters<Save>[0];
 type Attachment = { type: string; data: string };
-type Word = { word: string; reading: string; status: string };
+type Word = { word: string; reading: string; status: string; choice?: "exclude" | "include" };
 export type Request = {kind: "lookup"; text: string} | { kind: "undoCreation"; receipt: string; source: string } | { kind: "captions"; id: string } | { kind: "words" } | {
   kind: "save";
   card: Omit<Draft, "audio" | "image">;

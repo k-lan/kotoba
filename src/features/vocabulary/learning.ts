@@ -18,6 +18,7 @@ export type ReviewSummary = {
   misses: number;
   hard: number;
   assisted: number;
+  listeningDays: number;
   latency: number | null;
 };
 type Scores = { reviews: ReviewSummary[] };

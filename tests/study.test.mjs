@@ -75,3 +75,77 @@ test("preview and undo reuse media and keep the next grade on the restored revis
   assert.equal(first.revision,4);
   client.clear();
 });
+
+test("saved grades refill the tail without replacing a later card or an undo", async () => {
+  const { preview, replenish, restored } = await import("../src/features/study/index.ts");
+  const items = Array.from("abcde", id => ({ id, revision: 0, ja: id, intervals: [1,2,3,4] }));
+  const first = { id: "a", revision: 0, note: items[0], due: 5, reviewed: 0, upcoming: items.slice(1,4) };
+  const saved = { ...preview(first), upcoming: items.slice(2) };
+  const current = preview(preview(first));
+  const filled = replenish(current, saved);
+  assert.equal(filled.note, current.note);
+  assert.equal(filled.reviewed, 2);
+  assert.deepEqual(filled.upcoming.map(n => n.id), ["d", "e"]);
+  const undo = restored(current);
+  assert.equal(replenish(undo, saved), undo);
+  const changed = { ...current, upcoming: [{ ...items[3], revision: 1 }] };
+  assert.equal(replenish(changed, saved), changed);
+});
+
+test("preloading covers the whole due list with bounded concurrency and reuses cached images", async t => {
+  const { QueryClient } = await import("@tanstack/react-query");
+  const { mediaQuery, preloadImages } = await import("../src/features/study/queries.ts");
+  const client = new QueryClient();
+  t.after(() => client.clear());
+  const names = Array.from({length:32}, (_,i) => i + ".webp");
+  let active = 0;
+  let peak = 0;
+  let requests = 0;
+  t.mock.method(globalThis, "fetch", async path => {
+    if (path === "/api/today?images") return Response.json([...names, names[3]]);
+    requests++;
+    peak = Math.max(++active, peak);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    return new Response("synthetic", { headers: { "Content-Type":"image/webp" } });
+  });
+  const first = await client.fetchQuery(mediaQuery(names[0]));
+  await preloadImages(client, new AbortController().signal);
+  assert.equal(await client.fetchQuery(mediaQuery(names[0])), first);
+  assert.equal((await client.fetchQuery(mediaQuery(names.at(-1)))).name, names.at(-1));
+  assert.equal(requests, names.length);
+  assert.equal(peak, 2);
+});
+
+test("both halves reveal, then grade across the midpoint, leaving controls and scrolling alone", async t => {
+  const { interactions } = await import("../src/features/flashcards/interactions.ts");
+  class Target {
+    constructor(button = false) { this.button = button; }
+    closest() { return this.button; }
+  }
+  const article = { getBoundingClientRect: () => ({ left: 10, width: 300 }) };
+  const root = { querySelector: () => article };
+  const events = [];
+  const bindings = {
+    pointer: {}, flip: () => events.push("flip"), rate: index => events.push(index),
+  };
+  const fake = { addEventListener() {}, querySelector: () => null, getSelection: () => ({isCollapsed:true}) };
+  Object.assign(globalThis,{ document: fake, window: fake, Element: Target });
+  t.after(() => { delete globalThis.document; delete globalThis.window; delete globalThis.Element; });
+  function tap(x, button = false, move = false) {
+    const event = {clientX:x, clientY:100, timeStamp:100, isPrimary:true, button:0, target:new Target(button)};
+    article.onpointerdown(event);
+    if (move) article.onpointermove({...event,clientY:130});
+    article.onclick({...event,timeStamp:220});
+  }
+  const cleanup = interactions({...bindings, shown:false})(root);
+  for (const x of [15,160,305]) tap(x);
+  tap(15,true);
+  tap(305,false,true);
+  cleanup();
+  const finish = interactions({...bindings, shown:true})(root);
+  for (const x of [15,159,160,305]) tap(x);
+  tap(159,true);
+  finish();
+  assert.deepEqual(events, ["flip","flip","flip",0,0,2,2]);
+});

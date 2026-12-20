@@ -54,7 +54,7 @@ const words = createRoute({
   getParentRoute: () => root,
   path: "/words",
   validateSearch: ({ tab }) => ({
-    tab: tab === "vocabulary" || tab === "expressions" ? tab : "dictionary",
+    tab: tab === "vocabulary" || tab === "expressions" || tab === "translate" ? tab : "dictionary",
   }),
   component: Language,
 });
@@ -107,6 +107,7 @@ function useShell() {
     silence();
     select(undefined);
   }
+  const [wordFirst, setWordFirst] = useState(() => localStorage.getItem("reviewPrompt") === "word");
   const [enabled, toggle] = useState<boolean | null>(false);
   const actions = {
     track,
@@ -140,6 +141,11 @@ function useShell() {
       pronounce(client.fetchQuery(mediaQuery(name)), report),
     enabled,
     toggle,
+    wordFirst,
+    switchPrompt: () => {
+      localStorage.setItem("reviewPrompt", wordFirst ? "audio" : "word");
+      setWordFirst(!wordFirst);
+    },
   };
   return {
     dictionary,
@@ -348,7 +354,7 @@ function Home() {
 }
 
 function Study() {
-  const { study, lookup, observe } = usePage();
+  const { study, lookup, observe, actions } = usePage();
   const { card, last, undo } = study;
   const back = () => {
     if (router.history.canGoBack()) router.history.back();
@@ -356,7 +362,9 @@ function Study() {
   };
   return (
     <Review
-      key={study.loading ? "pending" : card?.id + "-" + card?.revision}
+      key={study.loading ? "pending" : card?.id + "-" + card?.revision + "-" + actions.wordFirst}
+      wordFirst={actions.wordFirst}
+      audioPending={study.audioPending}
       loading={study.loading}
       note={study.loading ? undefined : card?.note}
       audio={study.audio}

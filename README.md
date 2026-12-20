@@ -6,7 +6,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 
 - **復習** shows today's progress, the review queue and statistics. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
 - **例文採集** opens YouTube or an MKV on desktop. On a phone, add a card manually or open a recent card to see its sentence, image and audio. New video cards store the clip time and source type. MKV names and file paths stay on the device.
-- **ことば** groups the dictionary, vocabulary and missed expressions. **未習得** filters vocabulary by source status. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
+- **ことば** groups the dictionary, vocabulary, translation and missed expressions. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
 
 ## Development
 
@@ -64,6 +64,10 @@ Tap a result for its senses, other spellings, readings, related words and exampl
 
 Paste a Japanese sentence or several words into **辞書** or **単語帳**. For example, **統計を見る** gives **統計**, **を** and **見る** in order. The list keeps a matching expression and shows each distinct word once. Inflected forms link to the dictionary entry. Word boundaries and readings are estimates. In **単語帳**, matching study records remain accessible beside the results. Looking up a sentence records the query and individual word activity without adding words to your collection.
 
+### Translation
+
+Open **ことば → 翻訳** and enter Japanese or English. Japanese script selects English output. English input produces Japanese. After a 400 ms pause outside IME composition, the authenticated Worker sends just the input to Qwen3.8-27B via Workers AI. The app saves no translation history. Recent results stay in memory for one minute after leaving a query. Local development requires a test binding. The separate missed-expressions generator uses Anthropic when its optional secret is configured.
+
 ### History and vocabulary evidence
 
 **検索履歴** repeats past queries, even those with no results. **最近見た単語** and **回数順** show recent and frequent words, including words outside the collection. Counts separate dictionary entry opens, quick lookups from study or mining, and clicks on external dictionary links. Only activity inside Kotoba can be recorded. Searches made directly in Shirabe are unavailable.
@@ -89,7 +93,11 @@ The pinned [@johnmorrisdotca/jisho](https://www.npmjs.com/package/@johnmorrisdot
 
 ## Review
 
-Home (`/`) and review (`/review`) share an in-memory vocabulary index and review queue. Start a session from 今日の復習. Use the back arrow or Escape to leave without grading. Tap the middle to reveal. Tap the left or right side of the answer for Again or Good. Select a word for its reading and available pitch or audio. The pencil edits card text. Click outside to save or press Escape to cancel.
+Home (`/`) and review (`/review`) share an in-memory vocabulary index and review queue. Start a session from 今日の復習. Use the back arrow or Escape to leave without grading. Tap anywhere on the front to reveal, except on controls. On the answer, tap open space on the left half for Again or the right half for Good. Scrolling, selecting text and tapping a word leave the grade unchanged. Select a word for its reading and available pitch or audio. The pencil edits card text. Click outside to save or press Escape to cancel.
+
+Audio plays first when available. Use **メニュー → 音声付きカード** to toggle between **音声から** and **単語から** on this device. Word prompts show the target or, if empty, the sentence. Both modes use the same card schedule. The answer shows the scene and plays the sentence. Card text uses a local Mincho font where available.
+
+The client buffers up to 24 cards and fetches upcoming audio. On entering review it also preloads every due image in the background, with two workers for the longer queue. This can use mobile data. Flipping and advancing through buffered cards work while media and grades are in flight. The client writes in order. A failed write restores the card, cancels dependent writes and requests the current schedule. Keep the app open until the grades have synced. A connection is still required to save and refill the queue.
 
 | Key | Action |
 | --- | --- |
@@ -132,7 +140,7 @@ Open **例文採集** on Home or visit `/mine`. Drop an MKV (up to 8 GiB) with a
 - The helper prefers Japanese audio, then the default track. It uses Japanese creator captions when available, then Japanese automatic captions. Check generated text and timing before saving. When captions are unavailable, add your own or use the five-second shortcut.
 - Check the audio and subtitle menus. Japanese dialogue is preferred over dubs and commentary. **字幕を追加** loads SRT, VTT, ASS or SSA, including Shift JIS. Positive offsets delay the text. Image-based tracks need a text subtitle file. Try **互換モード** if the browser cannot play the source codecs. Conversion to H.264/AAC can take several minutes.
 - Search the transcript, click a timestamp to jump, use **←** or **→** to move by line, **R** to replay and **Q** to save the selected target or whole line. **E** opens the editor. **行ごとに停止** pauses after each line. Without subtitles, pause and mine the last five seconds.
-- **未習得に下線** underlines likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature segments Japanese with `Intl.Segmenter` and matches normalized terms, readings and compounds against the cached list. Known and ignored matches stay unmarked. Inflections, names and ambiguous readings can be misclassified.
+- **未習得に下線** underlines likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature segments Japanese with `Intl.Segmenter` and matches normalized terms, readings and compounds against the cached list. Known and ignored matches, explicit exclusions, common hesitation sounds and recognized bracketed sound cues stay unmarked. Reload an open video after changing exclusions on another device. Inflections, names and ambiguous readings can be misclassified.
 - Preview the actual audio and frame, adjust the clip (up to 60 seconds), or join the next line. Select sentence text to fill the target. Save with **⌘/Ctrl + Enter**. The authenticated API stores the note, media ranges and fresh FSRS schedule in D1 and the attachments in R2. Keep the full form under 8 MiB.
 
 Full videos and subtitles stay on this computer. YouTube imports contact YouTube directly from the local helper without browser cookies. Allow free space for a temporary copy plus an MP4 under ignored `private/mining-*`. The helper removes its files on close or after three hours without requests. Forced termination can leave temporary files behind. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
@@ -145,13 +153,25 @@ The mining model uses seconds for cues, clip bounds and frame times. A source su
 
 Cloudflare Workers Builds watches `main`. It runs `pnpm check` and deploys the checked bundle with `pnpm exec cf deploy --prebuilt`. Cloudflare holds the deployment token. GitHub Actions runs the same checks on pushes and pull requests.
 
-The Worker uses the `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply `migrations/0010_media_cleanup.sql` and `migrations/0011_expressions.sql` before publishing this version. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
+The Worker uses the `AI`, `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply pending migrations through `migrations/0012_vocabulary.sql` before publishing this version. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
 
 For initial enrollment only, run `pnpm invite` in a private terminal with `CLOUDFLARE_ACCOUNT_ID`, `KOTOBA_D1_ID` and `CLOUDFLARE_API_TOKEN` set. The single-use link expires after 24 hours. Once enrolled, only the owner's passkey can sign in.
 
 ## Vocabulary and sentence mining
 
-Listening prompts start with audio alone. Tap the image icon for a hint. The answer shows the scene. Tap a word and choose 用例・履歴 for up to five other sentences and historical ratings by skill. The numerator counts Hard, Good and Easy. An example can contain a different sense of the same word.
+Tap a word and choose 用例・履歴 for up to five other sentences and historical ratings by skill. The numerator counts Hard, Good and Easy. An example can contain a different sense of the same word.
+
+### Vocabulary estimates
+
+Open **ことば → 単語帳** and tap a number to see its records. Counts use normalized spelling and reading. The estimates cover tracked targets and imported vocabulary only.
+
+- **推定語彙** includes imported KNOWN entries with no Again or Hard in their last five grades, including entries with no grades. It also includes words classified as 安定 and words in 聞き取り. Source labels are self-reports and can overstate knowledge.
+- **聞き取り** counts targets with unassisted Good or Easy audio reviews on at least two separate study days since the last assisted or unsuccessful listening review. Days start at 04:00 Japan time. A front replay, image hint or word lookup counts as help. Text prompts and undone grades contribute nothing. Older audio attempts with recorded assistance fields predate playback confirmation. New attempts must start playback before reveal. Recognizing a familiar sentence can still be easier than hearing the word in a new one.
+- Hide a term in its details to omit it from counts, search and subtitle underlines. Undo immediately or enter its spelling in **集計方法と単語の整理** to restore it later. Imported ignores, obvious vocalizations and symbols are hidden by default. Dictionary membership is optional so slang and colloquial spellings count. Choices leave the original labels, cards, schedules and history intact.
+
+Migration 0012 adds a separate table for choices. It also indexes previously unlinked Japanese targets from graded mined cards, at migration time and on subsequent reviews. Ambiguous readings stay unresolved. An undone rating never contributes to the counts.
+
+### Word history
 
 Vocabulary identity is spelling plus dictionary reading. A missing reading resolves only when the spelling is unique. Each context preserves its original JSON. Occurrence position -1 identifies a study target. Other positions index tokens. A mention alone never inherits a grade. The initial deck version represents the earliest available card text, including for older reviews. Subsequent edits create versions at review sequence boundaries. Undo removes the rating from word history while retaining the original evidence.
 

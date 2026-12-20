@@ -2,7 +2,7 @@ import { api, type CardFields, type CardDraft, type SaveResult } from "../../con
 import { cardForm } from "./card.ts";
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { post, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
+import { post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
 
 export { mediaQuery, statsQuery, type Today };
 export const loadRecentCards = () => import("./recent.tsx");
@@ -24,11 +24,22 @@ export function preview(before: Today): Today {
   return { ...counts, id: note.id, revision: note.revision, intervals: note.intervals, note, upcoming };
 }
 
+export function replenish(current: Today, saved: Today): Today {
+  if (!current.note || !saved.upcoming) return current;
+  const at = saved.upcoming.findIndex(n => n.id === current.id && n.revision === current.revision);
+  if (at < 0) return current;
+  const tail = saved.upcoming.slice(at + 1);
+  const buffered = current.upcoming ?? [];
+  if (tail.length <= buffered.length || !buffered.every((n, i) =>
+    n.id === tail[i]?.id && n.revision === tail[i]?.revision)) return current;
+  return { ...current, upcoming: tail };
+}
+
 export function restored(before: Today) {
   return { ...before, revision: before.revision + 2 };
 }
 
-type Write = { generation: number; run: () => Promise<Today | undefined> };
+type Write = { before: Today; generation: number; run: () => Promise<Today | undefined> };
 
 export function useStudy(reviewing: boolean) {
   const client = useQueryClient();
@@ -45,11 +56,16 @@ export function useStudy(reviewing: boolean) {
     onError: (reason, job) => {
       if (job.generation !== generation.current) return;
       generation.current++;
+      client.setQueryData(queue.queryKey, job.before);
       setLast(undefined);
       report(reason.message);
     },
     onSettled: async (data, _, job) => {
-      if (client.isMutating({ mutationKey: key }) !== 1) return;
+      if (client.isMutating({ mutationKey: key }) !== 1) {
+        if (data && job.generation === generation.current)
+          client.setQueryData(queue.queryKey, current => current && replenish(current, data));
+        return;
+      }
       void client.invalidateQueries({ queryKey: statsQuery.queryKey });
       void client.invalidateQueries({ queryKey: ["learning"] });
       if (data && job.generation === generation.current) client.setQueryData(queue.queryKey, data);
@@ -93,29 +109,42 @@ export function useStudy(reviewing: boolean) {
   const audio = useQuery(mediaQuery(warm ? (note?.audio ?? "") : ""));
   const image = useQuery(mediaQuery(warm ? (note?.image ?? "") : "", "auto"));
   const ahead = reviewing ? (card?.upcoming?.slice(0, saveData ? 1 : 6) ?? []) : [];
-  const names = new Set([...ahead.map((n) => n.audio), ...ahead.map((n) => n.image)].filter(Boolean));
+  const names = new Set([...ahead.map((n) => n.audio), ...ahead.slice(0, 2).map((n) => n.image)].filter(Boolean));
   useQueries({
-    queries: Array.from(names, (name) => mediaQuery(name, name === ahead[0]?.audio ? "auto" : "low")),
+    queries: Array.from(names, (name) => mediaQuery(name, name === ahead[0]?.audio ? "high" : "low")),
     combine: () => null,
   });
 
+  useQuery({
+    queryKey: ["dueImages", reviewing],
+    enabled: reviewing && !!card?.due,
+    queryFn: ({ signal }) => preloadImages(client, signal),
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+
   function change(next: Today, run: Write["run"]) {
+    const before = client.getQueryData(queue.queryKey);
+    if (!before) return;
     report("");
     void client.cancelQueries({ queryKey: queue.queryKey });
     client.setQueryData(queue.queryKey, next);
-    writing.mutate({ generation: generation.current, run });
+    writing.mutate({ before, generation: generation.current, run });
   }
   function grade(index: number, elapsedMs: number, evidence: object) {
-    if (!card?.note || editing.isPending || card !== client.getQueryData(queue.queryKey)) return;
-    const receipt: Undo = { before: card, at: performance.now() };
+    const current = client.getQueryData(queue.queryKey);
+    if (!card?.note || editing.isPending || card.id !== current?.id || card.revision !== current.revision) return;
+    const receipt: Undo = { before: current, at: performance.now() };
     setLast(receipt);
-    change(preview(card), async () => {
+    change(preview(current), async () => {
       const response = await post(
         api.rate,
         JSON.stringify({ id: card.id, revision: card.revision, rating: index + 1, elapsedMs, evidence }),
       );
       const result: RecordGrade = await response.json();
       receipt.eventId = result.eventId;
+      if (card.id.startsWith("mine-") && card.note?.target)
+        void client.invalidateQueries({ queryKey: ["words"], refetchType: "none" });
       return result.next;
     });
   }
@@ -147,6 +176,7 @@ export function useStudy(reviewing: boolean) {
     if (busy) return;
     report("");
     void client.invalidateQueries({ queryKey: queue.queryKey });
+    void client.invalidateQueries({ queryKey: ["dueImages"] });
     void client.invalidateQueries({ queryKey: statsQuery.queryKey });
     void client.invalidateQueries({ queryKey: ["learning"] });
   }
@@ -163,7 +193,8 @@ export function useStudy(reviewing: boolean) {
     audio: audio.data,
     image: image.data,
     imagePending: image.isLoading,
-    loading: !card || (!!card.due && !note) || audio.isLoading,
+    audioPending: audio.isLoading,
+    loading: !card || (!!card.due && !note),
     error: error || today.error?.message || audio.error?.message || image.error?.message,
   };
 }

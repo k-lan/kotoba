@@ -45,7 +45,7 @@ export function desktopService({ root, api: forward, temp, media, notify }) {
       const response = await handle(new Request(libraryOrigin + api.words, { method: "POST" }));
       if (!response.ok) return { error: "単語帳を取得できませんでした。" };
       const words = await response.json();
-      return { words: words.map(({ word, reading, status }) => ({ word, reading, status })) };
+      return { words: words.map(({ word, reading, status, choice }) => ({ word, reading, status, ...(choice && { choice }) })) };
     }
     if (id && message?.kind === "captions" && message.id === id) {
       const cues = await fetchCaptions(id, temp, AbortSignal.timeout(35000));

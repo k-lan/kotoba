@@ -72,3 +72,42 @@ test("missed expressions use a separate history and retries keep one entry", asy
   assert.deepEqual(await (await post(api.words)).json(), before);
   assert.equal((await (await post(api.cards)).json()).items.length, 0);
 });
+
+test("vocabulary exclusions are reversible without changing the source, schedules or review evidence", async t => {
+  const post = client(t);
+  const words = async () => (await post(api.words)).json();
+  const original = await words();
+  const today = await (await post(api.home)).json();
+  const update = choice => post(api.wordChoice,{id:"雨",choice});
+  assert.equal((await update("KNOWN")).status,400);
+  assert.equal((await post(api.wordChoice,{id:"missing",choice:"include"})).status,404);
+  assert.equal((await update("exclude")).status,200);
+  assert.deepEqual((await words()).find(w=>w.id==="雨"),{...original.find(w=>w.id==="雨"),choice:"exclude"});
+  assert.equal((await update(null)).status,200);
+  assert.deepEqual(await words(),original);
+  assert.deepEqual(await (await post(api.home)).json(),today);
+});
+
+test("every due image is listed, and a newly reviewed target can accumulate vocabulary evidence", async t => {
+  const post = client(t);
+  for (let i=0;i<26;i++) {
+    const form = new FormData();
+    form.set("ja","景色"+i);
+    form.set("target","景色");
+    form.set("image",new File(["sample"+i],"sample.jpg",{type:"image/jpeg"}));
+    assert.ok((await post(api.create,form)).ok);
+  }
+  const list = async () => (await post(api.today+"?images")).json();
+  const today = await (await post(api.today)).json();
+  assert.equal(today.upcoming.length,23);
+  assert.equal((await list()).length,26);
+  const {id,revision} = today.upcoming.find(n=>n.image);
+  const grade = await (await post(api.rate,{id,revision,rating:3,evidence:{prompt:"text"}})).json();
+  assert.equal((await list()).length,25);
+  const progress = async () => (await (await post(api.progress)).json()).reviews;
+  assert.equal((await progress())[0].id,"mined:景色");
+  assert.equal((await progress())[0].listeningDays,0);
+  assert.equal((await post(api.undo,{eventId:grade.eventId})).status,204);
+  assert.equal((await list()).length,26);
+  assert.deepEqual(await progress(),[]);
+});

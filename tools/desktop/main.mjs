@@ -40,7 +40,7 @@ function start() {
   const settings = { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true };
   const win = new BrowserWindow({
     title: "復習", width: 1230, height: 810, minWidth: 780, minHeight: 560,
-    backgroundColor: "#101110", titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 20 },
+    backgroundColor: "#000000", titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 20 },
     webPreferences: { ...settings, preload: join(__dirname, "local.cjs") },
   });
   const local = win.webContents;
@@ -96,7 +96,7 @@ function start() {
     const view = new WebContentsView({
       webPreferences: { ...settings, session: remote, preload: join(__dirname, "youtube.cjs") },
     });
-    view.setBackgroundColor("#101110");
+    view.setBackgroundColor("#000000");
     win.contentView.addChildView(view);
     const page = view.webContents;
     restrict(page, allowedPage);

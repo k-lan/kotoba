@@ -102,3 +102,12 @@ test("mining lookups resolve stems locally and return no guesses for missing ter
   assert.equal(await findEntry("ふがふが", load), null);
   assert.equal(await findEntry("constructor", load), null);
 });
+
+test("caption noise and explicit exclusions stay quiet without hiding real vocabulary", async () => {
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const annotate = annotator([{ word:"雑音", reading:"", status:"UNKNOWN",choice:"exclude" }]);
+  const text = "（拍手）えーと、うーん…あああ！雑音。雨、犬、ドキドキ。";
+  const parts = annotate(text);
+  assert.equal(parts.map(p => p.text).join(""),text);
+  assert.deepEqual(parts.filter(p => p.unknown).map(p => p.text),["雨","犬","ドキドキ"]);
+});

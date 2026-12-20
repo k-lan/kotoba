@@ -12,7 +12,7 @@ export default defineConfig({
     assets: { runWorkerFirst: true, htmlHandling: "none" },
     env: {
       ASSETS: bindings.assets(),
-      ANTHROPIC_API_KEY: bindings.secret(),
+      AI: bindings.ai(),
       DB: bindings.d1({ name: "kotoba-dev", id: "8530cf23-9eb2-45c5-9767-34c0a2abc3c7" }),
       MEDIA: bindings.r2({ name: "kotoba-media" }),
     },

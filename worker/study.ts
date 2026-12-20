@@ -53,16 +53,20 @@ async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>
   const stats = { ...summary, due: ranked.length };
   const first = ranked[0]?.row;
   if (!first) return stats;
-  const notes = await db.batch(ranked.slice(0,7).map(({row}) =>
-    db.prepare("SELECT c.sentence ja,c.target,c.definition,coalesce(c.audio_key,'') audio,coalesce(c.image_key,'') image,d.detail,a.analysis FROM cards c LEFT JOIN lookup_details d ON d.id=c.id LEFT JOIN live_contexts l ON l.card_id=c.id LEFT JOIN language_analysis a ON a.context_id=l.id WHERE c.id=?").bind(row.card_id)
-  ));
+  const window = ranked.slice(0, 24);
+  const { results } = await db.prepare(`SELECT c.id,c.sentence ja,c.target,c.definition,
+    coalesce(c.audio_key,'') audio,coalesce(c.image_key,'') image,d.detail,a.analysis
+    FROM cards c LEFT JOIN lookup_details d ON d.id=c.id LEFT JOIN live_contexts l ON l.card_id=c.id
+    LEFT JOIN language_analysis a ON a.context_id=l.id WHERE c.id IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(window.map(({ row }) => row.card_id))).all<{ id: string }>();
+  const notes = new Map(results.map(({ id, ...note }) => [id, note]));
   const grades: Grade[] = [1,2,3,4];
   const intervals = (row:Row) => grades.map(grade => +scheduler.next(state(row), now, grade).card.due - +now);
-  const note = notes[0]?.results[0];
-  const upcoming = notes.slice(1).map((result,index) => {
-    const row = ranked[index+1]?.row;
-    if (!row || !result.results[0]) throw new Error("Missing card");
-    return {...result.results[0],id:row.card_id,revision:row.revision,intervals:intervals(row)};
+  const note = notes.get(first.card_id);
+  const upcoming = window.slice(1).map(({ row }) => {
+    const next = notes.get(row.card_id);
+    if (!next) throw new Error("Missing card");
+    return {...next,id:row.card_id,revision:row.revision,intervals:intervals(row)};
   });
   return {
     ...stats, note, upcoming, id:first.card_id, revision:first.revision,

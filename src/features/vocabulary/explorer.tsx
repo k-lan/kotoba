@@ -1,5 +1,5 @@
 import { api } from "../../contracts.ts";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CaretLeftIcon, SpeakerHighIcon } from "@phosphor-icons/react";
 import type { Word } from "./data.ts";
@@ -28,7 +28,9 @@ export function Entry({
   access,
   progress,
   back,
+  children,
 }: {
+  children: ReactNode;
   word: Word;
   access: Access;
   progress: Progress | undefined;
@@ -62,6 +64,7 @@ export function Entry({
         </button>
         <small className="ml-auto shrink-0 text-emerald-200">{progress?.category(word.id)}</small>
       </div>
+      <div className="mt-3">{children}</div>
       {!data ? (
         <p className="my-5">{error ? "取得できませんでした" : "読み込み中…"}</p>
       ) : (

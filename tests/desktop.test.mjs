@@ -270,3 +270,38 @@ test("network failures never report success or retry a write", async () => {
   await assert.rejects(app.fromYoutube(page, message), /Offline/);
   assert.equal(attempts, 1);
 });
+
+test("desktop and web translate automatically in opposite directions without grading", async t => {
+  const calls = [];
+  const AI = {
+    async run(model, input) {
+      calls.push({ model, input });
+      return { choices: [{ finish_reason: "stop", message: { content: "  translated  " } }] };
+    },
+  };
+  const { post, webPost } = fixture(t, { modelConfig: { AI } })();
+  for (const [request, text, target] of [[post," Hello! ","ja"], [webPost,"またね","en"], [post,"海","en"]]) {
+    const result = await request("translate", JSON.stringify({ text }));
+    assert.deepEqual(await result.json(), { output: "translated", target });
+    const { model, input } = calls.at(-1);
+    assert.equal(model,"@cf/qwen/qwen3.8-27b");
+    assert.match(input.messages[0].content, target === "ja" ? /Japanese/ : /English/);
+    assert.equal(input.messages[1].content,text.trim());
+    assert.equal(input.chat_template_kwargs.enable_thinking,false);
+  }
+  for (const text of ["  ", null, "a".repeat(1001)]) {
+    assert.equal((await post("translate",JSON.stringify({ text }))).status,400);
+  }
+  assert.equal(calls.length,3);
+  assert.equal((await (await post("home")).json()).reviewed,0);
+  assert.equal((await fixture(t)().post("translate",'{"text":"hello"}')).status,503);
+});
+
+test("desktop subtitle vocabulary carries web exclusions and restoration", async t => {
+  const { webPost, fromYoutube } = fixture(t, { sample: true })();
+  for (const choice of ["exclude","include",null]) {
+    assert.ok((await webPost("words/choice",JSON.stringify({ id:"雨",choice }))).ok);
+    const { words } = await fromYoutube(page,{kind:"words"});
+    assert.equal(words.find(w => w.word === "雨").choice ?? null,choice);
+  }
+});

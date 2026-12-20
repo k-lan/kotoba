@@ -4,6 +4,7 @@ import {
   DotsThreeIcon,
   DeviceMobileIcon,
   SignOutIcon,
+  SpeakerHighIcon,
 } from "@phosphor-icons/react";
 import {
   Button,
@@ -15,6 +16,8 @@ import {
 } from "../../ui.tsx";
 
 interface Actions {
+  wordFirst: boolean;
+  switchPrompt: () => void;
   stats: () => void;
   refresh: () => void;
   logout: () => void;
@@ -45,6 +48,11 @@ export function Menu({ actions }: { actions: Actions }) {
         <DropdownMenuItem onSelect={actions.refresh}>
           <ArrowClockwiseIcon />
           復習リストを更新
+        </DropdownMenuItem>
+        <DropdownMenuItem id="promptMode" onSelect={actions.switchPrompt}>
+          <SpeakerHighIcon />
+          音声付きカード
+          <span className="ml-auto text-emerald-200">{actions.wordFirst ? "単語から" : "音声から"}</span>
         </DropdownMenuItem>
         {actions.shake && (
           <DropdownMenuItem

@@ -91,7 +91,8 @@ export async function insight(db: D1Database, request: Request) {
       .bind(id, exclude ?? ""),
     db
       .prepare(
-        `SELECT skill,count(*) total,sum(rating>1) passed FROM word_reviews WHERE word_id=? GROUP BY skill`,
+        `SELECT CASE event_json->>'$.evidence.prompt' WHEN 'text' THEN 'reading' WHEN 'audio' THEN 'listening'
+          ELSE skill END skill,count(*) total,sum(rating>1) passed FROM word_reviews WHERE word_id=? GROUP BY 1`,
       )
       .bind(id),
   ]);

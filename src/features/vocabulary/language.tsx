@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui.tsx";
 
 const Expressions = lazy(() => import("./expressions.tsx"));
+const Translator = lazy(() => import("./translator.tsx"));
 const Dictionary = lazy(() => import("./dictionary.tsx"));
 
 export function LanguageTabs({
@@ -26,7 +27,7 @@ export function LanguageTabs({
     >
       <TabsList
         aria-label="ことば"
-        className="gap-4 rounded-none border-b border-white/15 bg-transparent p-0 sm:gap-8"
+        className="gap-3 rounded-none border-b border-white/15 bg-transparent p-0 sm:gap-8"
       >
         <TabsTrigger value="dictionary" id="openDictionary" className={sectionTab}>
           辞書
@@ -34,8 +35,11 @@ export function LanguageTabs({
         <TabsTrigger value="vocabulary" id="vocab" className={sectionTab}>
           単語帳
         </TabsTrigger>
+        <TabsTrigger value="translate" className={sectionTab}>
+          翻訳
+        </TabsTrigger>
         <TabsTrigger value="expressions" className={sectionTab}>
-          言えなかった表現
+          <span className="max-[420px]:hidden">言えなかった</span>表現
         </TabsTrigger>
       </TabsList>
       <TabsContent value="dictionary" className="min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
@@ -52,6 +56,11 @@ export function LanguageTabs({
       </TabsContent>
       <TabsContent value="vocabulary" className="min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
         {children}
+      </TabsContent>
+      <TabsContent value="translate" className="min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
+        <Suspense fallback={<p>読み込み中…</p>}>
+          <Translator />
+        </Suspense>
       </TabsContent>
       <TabsContent value="expressions" className="min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
         <Suspense fallback={<p>読み込み中…</p>}>

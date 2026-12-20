@@ -1,24 +1,23 @@
-export function tapZones(article: HTMLElement, tap: (zone: "left" | "middle" | "right") => void) {
-  let start: PointerEvent | undefined;
-  const cancel = () => { start = undefined; };
+export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => void, pointer: { current: PointerEvent | undefined }) {
+  const cancel = () => { pointer.current = undefined; };
   article.onpointerdown = event => {
     cancel();
     if (document.querySelector('[data-slot="word-popover"]')) return;
     if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
-    if (!event.target.closest("button, a, input, select, textarea")) start = event;
+    if (!event.target.closest("button, a, input, select, textarea")) pointer.current = event;
   };
   article.onpointermove = event => {
-    if (start && Math.hypot(event.clientX-start.clientX, event.clientY-start.clientY) > 12) cancel();
+    if (pointer.current && Math.hypot(event.clientX-pointer.current.clientX, event.clientY-pointer.current.clientY) > 12) cancel();
   };
   article.onpointercancel = article.onscroll = cancel;
   article.onclick = event => {
-    const down = start;
+    const down = pointer.current;
     cancel();
     if (!down || event.timeStamp-down.timeStamp > 500 || !window.getSelection()?.isCollapsed) return;
     if (Math.hypot(event.clientX-down.clientX, event.clientY-down.clientY) > 12) return;
     const rect = article.getBoundingClientRect();
     const x = (event.clientX-rect.left) / rect.width;
-    tap(x < 1/3 ? "left" : x > 2/3 ? "right" : "middle");
+    tap(x < 0.5 ? "left" : "right");
   };
 }
 

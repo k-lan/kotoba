@@ -8,7 +8,8 @@
 @source "./ui.tsx";
 
 @theme {
-  --color-canvas: #0b0d0c;
+  --font-card: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "MS PMincho", Georgia, serif;
+  --color-canvas: #000000;
   --color-surface: #171a18;
   --color-subtle: #a3aca6;
   --color-mint: #a2e4c2;

@@ -1,6 +1,7 @@
 import { tapZones } from "./gestures.ts";
 
 type Inputs = {
+  pointer: { current: PointerEvent | undefined };
   editing: boolean;
   saving: boolean;
   shown: boolean;
@@ -13,7 +14,7 @@ type Inputs = {
   manualPlay: () => void;
 };
 
-export function interactions({ editing, saving, shown, flip, rate, save, cancel, undo, back, manualPlay }: Inputs) {
+export function interactions({ pointer, editing, saving, shown, flip, rate, save, cancel, undo, back, manualPlay }: Inputs) {
   return (node: HTMLDivElement) => {
     const controller = new AbortController();
     const options = { signal: controller.signal };
@@ -21,9 +22,9 @@ export function interactions({ editing, saving, shown, flip, rate, save, cancel,
     if (article)
       tapZones(article, (zone) => {
         if (editing || saving) return;
-        if (zone === "middle") flip();
+        if (!shown) flip();
         else rate(zone === "left" ? 0 : 2);
-      });
+      }, pointer);
     document.addEventListener(
       "click",
       (event) => {

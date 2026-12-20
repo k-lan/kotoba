@@ -23,6 +23,7 @@ export function createChecker() {
     ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/vocabulary/lexicon.ts", ["@johnmorrisdotca/jisho/words", "@johnmorrisdotca/jisho/entries", "@johnmorrisdotca/jisho/examples"]],
     ["src/features/vocabulary/language.tsx", ["react"]],
+    ["src/features/vocabulary/translator.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/vocabulary/expressions.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
     ["src/features/vocabulary/dictionary.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
     ["src/features/vocabulary/dictionary-entry.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
