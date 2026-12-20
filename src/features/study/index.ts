@@ -240,7 +240,7 @@ export async function createCard(draft: Parameters<typeof cardForm>[0]) {
   return result;
 }
 
-export async function undoCreation(receipt: string, source?: string) {
-  const response = await post("create/undo", JSON.stringify({ receipt, source }));
+export async function undoCreation(receipt: string) {
+  const response = await post("create/undo", JSON.stringify({ receipt }));
   return response.ok;
 }

@@ -98,9 +98,8 @@ export function Mining({ annotate, save, undo, back }: Props) {
           <small>動画と字幕をここにドロップ</small>
         </button>
         {window.kotoba ? <p>字幕ファイル（SRT・VTT・ASS）は後から追加できます。YouTubeは⌘2で開けます。</p> : <>
-          <p>YouTubeでは、動画の上にある「字幕とカード」を押すと、そのまま例文を保存できます。Chrome拡張機能が必要です。</p>
           <details>
-            <summary>動画全体を一時保存して開く</summary>
+            <summary>YouTubeの動画を一時保存して開く</summary>
             <form id="youtube" onSubmit={e => {
               e.preventDefault();
               const video = youtubeLink(link);

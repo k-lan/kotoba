@@ -13,6 +13,4 @@ dist-worker/
 imports/
 .cloudflare/
 __pycache__/
-dist-extension/
-dist-extension-local/
 dist-desktop/

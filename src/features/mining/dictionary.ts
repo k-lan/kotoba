@@ -56,11 +56,11 @@ export function miningLookup(text: string, entry: Entry | null, source: string) 
   };
 }
 
-export async function lookupWord(text: string, source = "mine") {
+export async function lookupWord(text: string) {
   const entry = await findEntry(text, load);
   if (text.length <= 100) {
     void fetch("/api/events", {
-      method: "POST", keepalive: true, body: JSON.stringify([miningLookup(text, entry, source)]),
+      method: "POST", keepalive: true, body: JSON.stringify([miningLookup(text, entry, "mine")]),
     }).catch(() => undefined);
   }
   return entry;

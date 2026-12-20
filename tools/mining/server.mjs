@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { inspect, trackResponse } from "./media.mjs";
-import { fetchCaptions, youtube } from "./youtube.mjs";
+import { youtube } from "./youtube.mjs";
 
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const maxBytes = 8 * 1024 ** 3;
@@ -63,13 +63,6 @@ export function miningServer(server, site) {
     try {
       const { pathname, searchParams: query } = new URL(req.url, "http://localhost");
       const [, action, id] = pathname.split("/");
-      if (action === "captions") {
-        if (!/^\/captions\/[\w-]{11}$/.test(pathname)) return fail(400, "動画IDを確認してください。");
-        error = "字幕を取得できません。YouTubeの字幕をオンにするか、字幕ファイルを追加してください。";
-        const cues = await fetchCaptions(id, root, signal);
-        res.setHeader("Content-Type", "application/json");
-        return res.end(JSON.stringify(cues));
-      }
       if (action === "open" || action === "youtube") {
         const online = action === "youtube";
         if (online && !/^\/youtube\/[\w-]{11}$/.test(pathname))
