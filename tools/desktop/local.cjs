@@ -1,6 +1,23 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
+let prompt;
+let required = false;
+ipcRenderer.on("sign-in", () => {
+  required = true;
+  prompt?.();
+});
+
 contextBridge.exposeInMainWorld("kotoba", {
+  onLogin(listener) {
+    prompt = listener;
+    if (required) listener();
+    return () => { prompt = undefined; };
+  },
+  async login() {
+    const ok = await ipcRenderer.invoke("login");
+    if (ok) required = false;
+    return ok;
+  },
   open: file => ipcRenderer.invoke("movie", webUtils.getPathForFile(file)),
   navigate: (action, value) => ipcRenderer.send("navigate", action, value),
   listen(listener) {
@@ -10,4 +27,3 @@ contextBridge.exposeInMainWorld("kotoba", {
   },
 });
 ipcRenderer.on("created", () => window.dispatchEvent(new Event("kotoba-card-created")));
-ipcRenderer.on("vocabulary", () => window.dispatchEvent(new Event("kotoba-vocabulary")));

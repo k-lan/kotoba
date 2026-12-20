@@ -1,26 +1,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { library } from "../tools/local-study.mjs";
+import { hostedLibrary, browserLogin } from "../tools/desktop/hosted.mjs";
 import { desktopService } from "../tools/desktop/service.mjs";
 import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubePage } from "../tools/desktop/policy.mjs";
 
 function fixture(t) {
-  let app;
   let updates = 0;
-  const dir = mkdtemp(join(tmpdir(), "kotoba-desktop-"));
-  t.after(async () => {
-    app?.close();
-    await rm(await dir, { recursive: true, force: true });
-  });
-  return async () => {
-    app?.close();
-    app = desktopService({
-      data: await dir, root: process.cwd(), temp: await dir, notify() { updates++; },
+  const store = library(":memory:", "migrations");
+  t.after(store.close);
+  const session = {
+    fetch(url, options) {
+      assert.equal(new URL(url).origin, "https://fluffest.com");
+      assert.equal(options.headers.get("Origin"), "https://fluffest.com");
+      assert.equal(options.redirect, "error");
+      const request = new Request(url, options);
+      if (options.body) request.headers.set("Content-Length", options.body.byteLength);
+      return store.handle(request);
+    },
+  };
+  return () => {
+    const app = desktopService({
+      api: hostedLibrary(session, assert.fail, assert.fail), notify() { updates++; },
     });
     const post = (path, body) => app.handle(new Request(libraryOrigin + "/api/" + path, { method: "POST", body }));
-    return { ...app, post, updates: () => updates };
+    const webPost = (path, body) => store.handle(new Request("https://fluffest.com/api/" + path, { method: "POST", body }));
+    return { ...app, post, webPost, updates: () => updates, importVocabulary: store.importVocabulary };
   };
 }
 
@@ -36,13 +41,13 @@ const message = {
   image: { type: "image/jpeg", data: "AP8=" },
 };
 
-test("desktop library starts empty and retains cards, binary media and ratings across restarts", async t => {
+test("desktop clients share cards, binary media and ratings through the hosted API", async t => {
   const launch = fixture(t);
-  const one = await launch();
+  const one = launch();
   assert.equal((await (await one.post("home")).json()).due, 0);
   assert.equal((await one.fromYoutube(page, message)).added, true);
   assert.equal(one.updates(), 1);
-  const two = await launch();
+  const two = launch();
   assert.deepEqual(await two.fromYoutube(page, message), { added: false });
   assert.equal(two.updates(), 1);
   const { id, note, due } = await (await two.post("today")).json();
@@ -52,12 +57,12 @@ test("desktop library starts empty and retains cards, binary media and ratings a
   assert.deepEqual([...await (await two.post("media?name=" + note.image)).bytes()], [0, 255]);
   const grade = await two.post("rate", JSON.stringify({ id, revision: 0, rating: 3 }));
   assert.ok(grade.ok);
-  const three = await launch();
+  const three = launch();
   assert.equal((await (await three.post("home")).json()).reviewed, 1);
 });
 
 test("the isolated browser can only save captures from its current YouTube video", async t => {
-  const app = await fixture(t)();
+  const app = fixture(t)();
   for (const other of ["https://example.org/", "https://www.youtube.com.example.org", "file:///"]) {
     assert.equal(youtubePage(other), false);
     assert.ok((await app.fromYoutube(other, message)).error);
@@ -73,7 +78,7 @@ test("the isolated browser can only save captures from its current YouTube video
 });
 
 test("YouTube sign-in pages can navigate without access to captions, cards or vocabulary", async t => {
-  const app = await fixture(t)();
+  const app = fixture(t)();
   assert.equal(allowedPage(page), true);
   assert.equal(accountOrigin(page), "");
   for (const host of ["accounts.google.com", "accounts.youtube.com", "consent.youtube.com"]) {
@@ -92,20 +97,19 @@ test("YouTube sign-in pages can navigate without access to captions, cards or vo
   assert.equal(app.updates(), 0);
 });
 
-test("Migaku vocabulary import accepts Japanese entries and preserves existing word status", async t => {
+test("YouTube sees the hosted vocabulary and its existing word status", async t => {
   const launch = fixture(t);
-  const app = await launch();
+  const app = launch();
   const item = { dictForm: "朝", secondary: "あさ", knownStatus: "KNOWN", language: "ja" };
   assert.equal(app.importVocabulary({ WordList: [item, { ...item, del: 1 }, { ...item, language: "en" }] }), 1);
   assert.equal(app.importVocabulary([{ ...item, knownStatus: "UNKNOWN" }]), 0);
-  const { words } = await (await launch()).fromYoutube(page, { kind: "words" });
-  assert.equal(words.length, 1);
-  assert.equal(words[0].status, "KNOWN");
+  const { words } = await launch().fromYoutube(page, { kind: "words" });
+  assert.deepEqual(words, [{ word: "朝", reading: "あさ", status: "KNOWN" }]);
 });
 
 test("only the original YouTube video can undo a new card and the removal survives restart", async t => {
   const launch = fixture(t);
-  const app = await launch();
+  const app = launch();
   const { receipt } = await app.fromYoutube(page, message);
   const undo = { kind: "undoCreation", source: message.card.origin.source, receipt };
   const other = "https://www.youtube.com/watch?v=abcdef12345";
@@ -116,24 +120,144 @@ test("only the original YouTube video can undo a new card and the removal surviv
   assert.deepEqual(await app.fromYoutube(page, undo), { removed: true });
   assert.equal(app.updates(), 2);
   assert.deepEqual(await app.fromYoutube(page, undo), { removed: false });
-  const reopened = await launch();
+  const reopened = launch();
   assert.equal((await (await reopened.post("home")).json()).due, 0);
   assert.equal((await reopened.fromYoutube(page, message)).added, true);
 });
 
-test("dictionary history and repeated opens persist without creating desktop cards", async t => {
+test("web and desktop share dictionary searches and repeated opens without creating cards", async t => {
   const launch = fixture(t);
-  const app = await launch();
+  const app = launch();
   const search = { id: "search", session: "session", kind: "dictionarySearch", at: 1, query: "雨" };
-  assert.ok((await app.post("events", JSON.stringify([search]))).ok);
+  assert.ok((await app.webPost("events", JSON.stringify([search]))).ok);
   for (let i = 0; i < 2; i++) {
     const row = { id: "word" + i, session: "session", at: 2 + i, kind: "dictionaryOpen", lemma: "雨", reading: "あめ" };
     assert.ok((await app.post("events", JSON.stringify([row]))).ok);
   }
-  const reloaded = await launch();
+  const reloaded = launch();
   const history = await (await reloaded.post("dictionary")).json();
+  assert.deepEqual(history, await (await app.webPost("dictionary")).json());
   assert.equal(history.queries[0].query, "雨");
   assert.equal(history.words[0].opens, 2);
   assert.equal((await (await reloaded.post("home")).json()).due, 0);
   assert.deepEqual(await (await reloaded.post("words")).json(), []);
+});
+
+test("only library POSTs reach the host, with local media and credentials kept separate", async () => {
+  let calls = 0;
+  const session = {
+    fetch(url, { headers, body }) {
+      calls++;
+      assert.equal(url, "https://fluffest.com/api/media?name=a%20b");
+      assert.deepEqual([...headers], [["origin", "https://fluffest.com"]]);
+      assert.equal(body, null);
+      return new Response("bytes", { headers: { "Set-Cookie": "hidden", "Content-Type": "image/jpeg" } });
+    },
+  };
+  const app = desktopService({
+    api: hostedLibrary(session, assert.fail, assert.fail), media: { handle: () => new Response("local") },
+  });
+  const post = path => app.handle(new Request(libraryOrigin + path, {
+    method: "POST", headers: { Cookie: "ignored", Authorization: "ignored", Origin: "https://example.org" },
+  }));
+  for (const path of ["/auth", "/api/admin", "//example.org/api/home", "/desktop"]) {
+    assert.equal((await post(path)).status, 404);
+  }
+  assert.equal(await (await post("/__mining/open")).text(), "local");
+  const response = await post("/api/media?name=a%20b");
+  assert.equal(await response.text(), "bytes");
+  assert.equal(response.headers.get("Content-Type"), "image/jpeg");
+  assert.equal(response.headers.has("Set-Cookie"), false);
+  assert.equal(calls, 1);
+});
+
+test("expired concurrent study and mining requests share one login and only retry explicit 401s", async () => {
+  let prompts = 0;
+  let signedIn = false;
+  let writes = 0;
+  const session = {
+    async fetch(url, { body }) {
+      if (!signedIn) return new Response(null, { status: 401 });
+      if (url.endsWith("/api/create")) {
+        assert.equal(new TextDecoder().decode(body), "saved");
+        writes++;
+        return new Response(null, { status: 503 });
+      }
+      return Response.json({ due: 1 });
+    },
+  };
+  const api = hostedLibrary(session, async () => {
+    prompts++;
+    await new Promise(resolve => setImmediate(resolve));
+    signedIn = true;
+  }, assert.fail);
+  const post = path => api(new Request(libraryOrigin + path, { method: "POST", body: "saved" }));
+  const [home, create] = await Promise.all([post("/api/home"), post("/api/create")]);
+  assert.equal(prompts, 1);
+  assert.deepEqual(await home.json(), { due: 1 });
+  assert.equal(create.status, 503);
+  assert.equal(writes, 1);
+});
+
+test("logout clears only the study session even when it has already expired", async () => {
+  const calls = [];
+  const api = hostedLibrary({
+    fetch: () => new Response(null, { status: 401 }),
+    clearStorageData: options => calls.push(options),
+  }, assert.fail, () => calls.push("closed"));
+  assert.equal((await api(new Request(libraryOrigin + "/logout", { method: "POST" }))).status, 204);
+  assert.deepEqual(calls, [{ storages: ["cookies"] }, "closed"]);
+});
+
+test("browser login returns one assertion to the requesting app over a temporary loopback port", async () => {
+  const challenge = "a".repeat(43);
+  const replies = [];
+  const session = {
+    cookies: { flushStore() { replies.push("saved"); } },
+    fetch(url, { body }) {
+      assert.equal(url, "https://fluffest.com/auth");
+      replies.push(JSON.parse(body));
+      return Response.json({ challenge });
+    },
+  };
+  const link = Promise.withResolvers();
+  const login = browserLogin(session, async url => link.resolve(url), AbortSignal.timeout(4000));
+  const url = new URL(await link.promise);
+  assert.equal(url.origin + url.pathname, "https://fluffest.com/desktop");
+  const [port, state, value] = url.hash.slice(1).split(".");
+  assert.equal(value, challenge);
+  const origin = "http://127.0.0.1:" + port;
+  const send = (path, source) => fetch(origin + "/finish/" + path, {
+    method: "POST", headers: { Origin: source }, body: JSON.stringify({ id: "sample" }),
+  });
+  assert.equal((await fetch(origin + "/other")).status, 404);
+  assert.equal((await fetch(origin + "/" + state)).status, 200);
+  assert.equal((await send(state, "https://example.org")).status, 404);
+  assert.equal((await send("wrong", origin)).status, 404);
+  assert.equal((await send(state, origin)).status, 204);
+  await login;
+  assert.deepEqual(replies, [{}, { response: { id: "sample" } }, "saved"]);
+  await assert.rejects(send(state, origin));
+});
+
+test("a cancelled login closes the callback", async () => {
+  const controller = new AbortController();
+  const link = Promise.withResolvers();
+  const login = browserLogin({
+    fetch: () => Response.json({ challenge: "b".repeat(43) }),
+  }, async url => link.resolve(url), controller.signal);
+  const [port, state] = new URL(await link.promise).hash.slice(1).split(".");
+  controller.abort();
+  await assert.rejects(login, { name: "AbortError" });
+  await assert.rejects(fetch("http://127.0.0.1:" + port + "/" + state));
+});
+
+test("network failures never report success or retry a write", async () => {
+  let attempts = 0;
+  const api = hostedLibrary({
+    fetch() { attempts++; throw new Error("Offline"); },
+  }, assert.fail, assert.fail);
+  const app = desktopService({ api, notify: assert.fail });
+  await assert.rejects(app.fromYoutube(page, message), /Offline/);
+  assert.equal(attempts, 1);
 });

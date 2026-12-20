@@ -30,7 +30,7 @@ interface Actions {
   examples: (term: string, reading: string) => Promise<Insight>;
   stats: () => void;
   refresh: () => void;
-  logout: (() => void) | undefined;
+  logout: () => void;
   shake: ((enable: boolean) => Promise<boolean>) | undefined;
   pronounce: (name: string, report: (message: string) => void) => void;
   enabled: boolean | null;
@@ -75,11 +75,11 @@ export function Menu({ actions }: { actions: Actions }) {
             <span className="ml-auto text-neutral-400">{shake === null ? "" : shake ? "オン" : "オフ"}</span>
           </DropdownMenuItem>
         )}
-        {actions.logout && <DropdownMenuSeparator />}
-        {actions.logout && <DropdownMenuItem onSelect={actions.logout} className="text-red-300">
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={actions.logout} className="text-red-300">
           <SignOutIcon />
           ログアウト
-        </DropdownMenuItem>}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

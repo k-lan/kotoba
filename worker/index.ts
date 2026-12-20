@@ -25,6 +25,7 @@ async function route(request: Request, {DB,MEDIA,ASSETS}: Env) {
       return authenticate(request, DB);
     }
   } else if (request.method !== "GET" && request.method !== "HEAD") return new Response(null,{status:405});
+  if (path === "/desktop" && request.method === "GET") return asset("/login.html");
   if (path === "/login.js") return asset(path);
   const page = path === "/" || path === "/review" || path === "/mine";
   if (!await session(request, DB)) {
