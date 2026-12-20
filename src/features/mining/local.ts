@@ -54,11 +54,6 @@ async function request(route: string, signal: AbortSignal, file?: File) {
   return response;
 }
 
-export async function youtubeCaptions(id: string): Promise<Cue[]> {
-  const response = await request("captions/" + id, AbortSignal.timeout(35000));
-  return response.json();
-}
-
 export type Video = File | { id: string; start: number };
 
 export async function openVideo(video: Video, signal: AbortSignal) {

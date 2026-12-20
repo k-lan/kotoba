@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { liveCaptions } from "../src/extension/captions.ts";
-import { changePanel } from "../src/extension/menu.ts";
-import { shortcut } from "../src/extension/keys.ts";
-import { decode } from "../src/extension/bridge.ts";
+import { liveCaptions } from "../src/youtube/captions.ts";
+import { changePanel } from "../src/youtube/menu.ts";
+import { shortcut } from "../src/youtube/keys.ts";
+import { decode } from "../src/youtube/bridge.ts";
 import { youtubeOrigin } from "../src/features/mining/model.ts";
 
 test("video controls preserve navigation and distinct quick-save and preview actions", () => {
@@ -36,7 +36,7 @@ test("YouTube rolling captions keep their onset, finalize at a change and forget
   assert.equal(timeline.update("朝", 1).previous, undefined);
 });
 
-test("the extension preserves binary attachments and records only the selected video and final times", async () => {
+test("the desktop YouTube player preserves binary attachments and records only the selected video and final times", async () => {
   const file = decode({ type: "audio/webm", data: "AP+A" });
   assert.equal(file.type, "audio/webm");
   assert.deepEqual([...new Uint8Array(await file.arrayBuffer())], [0, 255, 128]);

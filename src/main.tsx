@@ -16,7 +16,7 @@ import { DesktopBar } from "./features/desktop/index.ts";
 import { Button, Dialog, HomePanel, Login, Lookup, Menu, Select } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
 import { createCard, undoCreation, interval, mediaQuery, loadStats, statsQuery, useStudy } from "./features/study/index.ts";
-import { loadDictionary, annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
+import { loadDictionary, type Hit, annotator, progressQuery, Words, wordsQuery } from "./features/vocabulary/index.ts";
 
 const client = new QueryClient({
   defaultOptions: {
@@ -45,7 +45,7 @@ function useShell() {
   const reviewing = useRouterState({ select: (s) => s.location.pathname === "/review" });
   const study = useStudy(reviewing);
   const [dialog, open] = useState<"words" | "statistics">();
-  const [dictionary, showDictionary] = useState<string>();
+  const [dictionary, showDictionary] = useState<{ term: string; hit?: Hit }>();
   const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
   function observe(kind: string, data: object) {
     const card = reviewing && !dialog && dictionary === undefined ? study.card : undefined;
@@ -100,7 +100,7 @@ function useShell() {
     },
     dictionary: (term: string) => {
       dismiss();
-      showDictionary(term);
+      showDictionary({ term });
     },
     stats: () => open("statistics"),
     refresh: study.refresh,
@@ -164,6 +164,7 @@ function Shell() {
             </Suspense>
           ) : (
             <Words
+              openEntry={(term, hit) => page.showDictionary({ term, hit })}
               Select={Select}
               lookup={lookup}
               play={actions.pronounce}
@@ -177,7 +178,7 @@ function Shell() {
       {page.dictionary !== undefined && (
         <Dialog id="dictionary" title="辞書" close={() => page.showDictionary(undefined)}>
           <Suspense fallback={<p>読み込み中…</p>}>
-            <Dictionary card={reviewing && !dialog ? study.card?.id : undefined} Select={Select} initial={page.dictionary} session={session} clean={cleanText}
+            <Dictionary card={reviewing && !dialog ? study.card?.id : undefined} Select={Select} initial={page.dictionary.term} initialHit={page.dictionary.hit} session={session} clean={cleanText}
               source={dialog ? "vocabulary" : reviewing ? "review" : "home"} />
           </Suspense>
         </Dialog>

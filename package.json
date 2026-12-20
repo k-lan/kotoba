@@ -8,13 +8,12 @@
     "desktop:bundle": "vite build && node tools/desktop/build.mjs",
     "desktop": "pnpm desktop:bundle && electron dist-desktop/stage",
     "desktop:build": "pnpm desktop:bundle && node tools/desktop/package.mjs",
-    "extension": "node tools/build-extension.mjs",
     "mine": "node tools/mining/host.mjs",
     "invite": "node tools/invite.mjs",
     "typecheck": "tsc --noEmit && tsc -p worker && tsc -p worker/login.json",
     "rules": "node tools/rules.mjs",
     "test": "node --test tests/*.test.mjs",
-    "build": "pnpm typecheck && vite build && node tools/build-worker.mjs && pnpm extension && node tools/desktop/build.mjs",
+    "build": "pnpm typecheck && vite build && node tools/build-worker.mjs && node tools/desktop/build.mjs",
     "check": "pnpm rules && pnpm test && pnpm build && cf build --mode release && cf deploy --prebuilt --dry-run"
   },
   "devDependencies": {
@@ -25,7 +24,6 @@
     "@langle/ja-en": "2026.1209.1",
     "@resvg/resvg-js": "2.6.2",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/chrome": "^0.3.10",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "cf": "1.2.0",

@@ -34,7 +34,8 @@ async function vocabulary() {
     fields: [normalize(word.word), normalize(word.reading)],
     status: label(word.status),
   }));
-  return { words, index };
+  const bySpelling = new Map(index.map(({ fields, word }) => [fields.join("\n"), word]));
+  return { words, index, bySpelling };
 }
 
 export const wordsQuery = queryOptions({

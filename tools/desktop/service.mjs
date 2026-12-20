@@ -3,7 +3,7 @@ import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { fetchCaptions } from "../mining/youtube.mjs";
-import { attachments } from "../../src/extension/bridge.ts";
+import { attachments } from "../../src/youtube/bridge.ts";
 import { cardForm } from "../../src/features/study/index.ts";
 import { libraryOrigin, trusted, youtubePage } from "./policy.mjs";
 

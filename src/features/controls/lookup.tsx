@@ -98,7 +98,7 @@ export function Lookup({
             className="grid min-w-0 gap-2.5 wrap-anywhere"
             lang="ja"
           >
-            <div className="font-serif text-2xl">
+            <div className="text-2xl">
               {useShirabe && term ? (
                 <a
                   onClick={() => actions.track("dictionary", detail)}
@@ -191,7 +191,7 @@ export function Lookup({
                 {info.examples.map((e) => (
                   <p
                     key={e.sentence}
-                    className="border-t border-white/10 pt-2 font-serif text-lg wrap-anywhere"
+                    className="border-t border-white/10 pt-2 text-lg wrap-anywhere"
                   >
                     {e.sentence}
                   </p>

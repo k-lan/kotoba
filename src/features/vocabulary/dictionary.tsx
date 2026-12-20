@@ -11,6 +11,7 @@ type Props = {
   card: string | undefined;
   Select: SelectControl;
   initial: string;
+  initialHit: Hit | undefined;
   session: string;
   source: string;
   clean: (text: string) => string;
@@ -28,14 +29,14 @@ const muted = "py-4 text-center text-sm text-neutral-400";
 const retry = "my-2 text-sm text-red-200 underline";
 const tabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 
-export default function Dictionary({ card, Select, initial, session, source, clean }: Props) {
+export default function Dictionary({ card, Select, initial, initialHit, session, source, clean }: Props) {
   const { history, save, record } = useActivity(session, source, card);
   const [text, type] = useState(initial);
   const [query, setQuery] = useState(initial);
   const [tab, select] = useState("検索履歴");
   const [section, browse] = useState("頻出語");
   const [limit, extend] = useState(40);
-  const [stack, navigate] = useState<Hit[]>([]);
+  const [stack, navigate] = useState<Hit[]>(initialHit ? [initialHit] : []);
   const current = stack.at(-1);
   const [commonOnly, filter] = useState(false);
   const [pending, wait] = useState(false);
@@ -57,12 +58,12 @@ export default function Dictionary({ card, Select, initial, session, source, cle
   const [failed, fail] = useState(false);
   const [revision, update] = useState(0);
   const mount = useCallback(() => {
-    if (initial) record([{ kind: "dictionarySearch", source, query: initial }]);
+    if (initial && !initialHit) record([{ kind: "dictionarySearch", source, query: initial }]);
     return () => {
       window.clearTimeout(timer.current);
       request.current++;
     };
-  }, [initial, record, source]);
+  }, [initial, initialHit, record, source]);
   const terms = useQuery({
     queryKey: ["jmdictSearch", query],
     queryFn: () => search(query),
@@ -177,8 +178,9 @@ export default function Dictionary({ card, Select, initial, session, source, cle
         onSubmit={(event) => {
           event.preventDefault();
           if (composing.current) return;
-          if (!pending && text.trim() === query && !current && visible[0] && query) choose(visible[0], "enter", 1);
-          else submit(text, source);
+          if (!pending && text.trim() === query && !current && visible[0] && query) {
+            if (!terms.data?.some((hit) => hit.surface)) choose(visible[0], "enter", 1);
+          } else submit(text, source);
         }}
       >
         <button
@@ -401,7 +403,7 @@ export default function Dictionary({ card, Select, initial, session, source, cle
                           onClick={() => void follow(w.lemma, w.reading)}
                         >
                           <span className="min-w-0 flex-1 wrap-anywhere">
-                            <span className="font-serif text-lg">{w.lemma}</span>{" "}
+                            <span className="text-lg">{w.lemma}</span>{" "}
                             <span className="text-sm text-neutral-400">{w.reading !== w.lemma && w.reading}</span>
                             <span className="block text-xs text-neutral-400">
                               辞書 {w.opens}回 · 参照 {w.lookups}回
@@ -426,7 +428,7 @@ export default function Dictionary({ card, Select, initial, session, source, cle
           </>
         )}
       </div>
-      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-white/8 pt-2 text-xs text-neutral-400 max-[390px]:text-[11px]">
+      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-white/8 pt-1 text-[0.625rem] leading-4 text-neutral-400 [&>a]:min-w-6 [&>a]:py-1">
         <a href="https://www.edrdg.org/edrdg/licence.html" target="_blank" rel="noreferrer">
           JMdict © EDRDG · CC BY-SA 4.0
         </a>

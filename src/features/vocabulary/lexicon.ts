@@ -4,6 +4,7 @@ import {
   findByMeaning,
   findInflected,
   loadCommonWords,
+  readText,
   wordsWithKanji,
   type Word as JishoWord,
 } from "@johnmorrisdotca/jisho/words";
@@ -12,7 +13,7 @@ import { loadExamples } from "@johnmorrisdotca/jisho/examples";
 
 export type Word = Pick<JishoWord, "id" | "written" | "reading" | "forms" | "kinds" | "common" | "meaning">;
 export { referenceOf };
-export type Hit = { word: Word; path: readonly string[] };
+export type Hit = { word: Word; path: readonly string[]; surface?: string };
 const options = { mode: "unfiltered", limit: 20 } satisfies Parameters<typeof findByMeaning>[1];
 
 export function unique(hits: Hit[]) {
@@ -25,9 +26,7 @@ export function unique(hits: Hit[]) {
   });
 }
 
-export async function search(text: string): Promise<Hit[]> {
-  const query = text.normalize("NFKC").trim();
-  if (!query || query.length > 100) return [];
+async function exact(query: string): Promise<Hit[]> {
   const obligation = query.replace(/(なきゃ|なくちゃ)$/, "ない");
   const [matches, english, contracted] = await Promise.all([
     findInflected(query, { ...options, romaji: true }),
@@ -44,6 +43,39 @@ export async function search(text: string): Promise<Hit[]> {
   const direct = (word: JishoWord) =>
     word.senses[0]?.glosses[0]?.toLowerCase().replace(/^to /, "") === query.toLowerCase();
   return unique([...meanings.filter((h) => direct(h.word)), ...matches, ...short, ...meanings]);
+}
+
+const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+
+function separateParticles(text: string) {
+  return Array.from(segmenter.segment(text), ({ segment, index }) =>
+    index > 0 && index + segment.length < text.length && /^[をがはにへとでのも]$/.test(segment)
+      ? " " + segment + " "
+      : segment,
+  ).join("");
+}
+
+async function readPart(text: string): Promise<Hit[]> {
+  if (/^[ぁ-ゖ]{2,}$|(?:なきゃ|なくちゃ)$/.test(text)) {
+    const [hit] = await exact(text);
+    if (hit) return [{ ...hit, surface: text }];
+  }
+  const { tokens } = await readText(text, options);
+  return tokens.flatMap(({ word, text, path }) => (word ? [{ word, path, surface: text }] : []));
+}
+
+export async function search(text: string): Promise<Hit[]> {
+  const query = text.normalize("NFKC").trim();
+  if (!query || query.length > 100) return [];
+  const matches = await exact(query);
+  if (!/[ぁ-ヿ\p{Script=Han}]/u.test(query) || query.length < 2) return matches;
+  if (matches.length && !/\p{Script=Han}/u.test(query)) return matches;
+  const spaced = separateParticles(query);
+  if (matches.length && spaced === query) return matches;
+  const chunks = spaced.split(/[\s\p{P}]+/u).filter(Boolean);
+  const parts = (await Promise.all(chunks.map(readPart))).flat();
+  if (parts.length < 2 && chunks.length === 1 && chunks[0] === query) return matches;
+  return unique([...matches, ...parts]);
 }
 
 type Headword = [number, string, string, string[], string, boolean, string, number];

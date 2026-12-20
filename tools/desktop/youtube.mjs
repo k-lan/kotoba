@@ -1,5 +1,5 @@
 import { ipcRenderer } from "electron";
-import { startYoutube } from "../../src/extension/youtube.tsx";
+import { startYoutube } from "../../src/youtube/youtube.tsx";
 
 if (location.origin === "https://www.youtube.com" && process.isMainFrame) {
   window.addEventListener("DOMContentLoaded", () => {
