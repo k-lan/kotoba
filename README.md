@@ -38,6 +38,8 @@ Use **辞書** (the book icon on small screens) on Home or during review. The bo
 
 Tap a result for its senses, other spellings, readings, related words and example sentences where available. Open **英訳** under an example to reveal the translation. Your own matching examples and grades are separate. Conjugations, shortened forms and example furigana are generated and can be inaccurate, especially for irregular verbs. Words sharing kanji may have different meanings.
 
+Paste a Japanese sentence or several words into **辞書** or **単語帳**. For example, **統計を見る** gives **統計**, **を** and **見る** in order. The list keeps a matching expression and shows each distinct word once. Inflected forms link to the dictionary entry. Word boundaries and readings are estimates. In **単語帳**, matching study records remain accessible beside the results. Looking up a sentence records the query and individual word activity without adding words to your collection.
+
 ### History and vocabulary evidence
 
 **検索履歴** repeats past queries, even those with no results. **最近見た単語** and **回数順** show recent and frequent words, including words outside the collection. Counts separate dictionary entry opens, quick lookups from study or mining, and clicks on external dictionary links. Only activity inside Kotoba can be recorded. Searches made directly in Shirabe are unavailable.

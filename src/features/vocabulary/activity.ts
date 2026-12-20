@@ -29,11 +29,15 @@ export type RecordActivity = (events: Observation[]) => void;
 const historyKey = ["learning", "dictionary"];
 
 export function useActivity(session: string, origin: string, card: string | undefined) {
-  const client = useQueryClient();
   const history = useQuery({
     queryKey: historyKey,
     queryFn: () => post<History>("dictionary", {}),
   });
+  return { history, ...useRecorder(session, origin, card) };
+}
+
+export function useRecorder(session: string, origin: string, card?: string) {
+  const client = useQueryClient();
   const save = useMutation({
     retry: 2,
     mutationFn: async (rows: { id: string; kind: string }[]) => {
@@ -70,7 +74,7 @@ export function useActivity(session: string, origin: string, card: string | unde
     },
     [mutate, session, origin, card],
   );
-  return { history, record, save };
+  return { record, save };
 }
 
 export function useViews(hits: readonly { word: Word }[], query: string, source: string, record: RecordActivity) {

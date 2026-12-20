@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { definition, exampleCredit, forms, referenceOf, related, type Hit } from "./lexicon.ts";
@@ -46,16 +46,25 @@ type ListProps = {
   choose: (hit: Hit, source: string, rank: number) => void;
 };
 
-export function Results({ hits, query, source, record, choose }: ListProps) {
+export function Results({
+  hits,
+  query,
+  source,
+  record,
+  choose,
+  extra,
+}: ListProps & {
+  extra?: (hit: Hit) => ReactNode;
+}) {
   const observe = useViews(hits, query, source, record);
   return (
     <ul className="divide-y divide-white/8" ref={observe}>
       {hits.map((hit, i) => {
         const { word, path } = hit;
         return (
-          <li key={word.id + "/" + word.reading} data-rank={i + 1}>
+          <li key={word.id + "/" + word.reading} data-rank={i + 1} className="flex items-center">
             <button
-              className="flex w-full items-center gap-2 rounded-xl px-1 py-3 text-left hover:bg-white/5"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-3 text-left hover:bg-white/5"
               onClick={() => choose(hit, source, i + 1)}
             >
               <span className="min-w-0 flex-1 wrap-anywhere">
@@ -68,7 +77,7 @@ export function Results({ hits, query, source, record, choose }: ListProps) {
                 </span>
                 {path.length > 0 && (
                   <span className="mt-1 block text-xs text-emerald-200">
-                    {query} · {path.join(" + ")}
+                    {hit.surface ?? query} · {path.join(" + ")}
                   </span>
                 )}
                 <span lang="en" className="mt-1 block text-sm text-neutral-300">
@@ -77,6 +86,7 @@ export function Results({ hits, query, source, record, choose }: ListProps) {
               </span>
               <CaretRightIcon className="text-neutral-500" />
             </button>
+            {extra?.(hit)}
           </li>
         );
       })}
@@ -84,7 +94,10 @@ export function Results({ hits, query, source, record, choose }: ListProps) {
   );
 }
 
-type Insight = { examples: { sentence: string }[]; history: { skill: string; passed: number; total: number }[] };
+type Insight = {
+  examples: { sentence: string }[];
+  history: { skill: string; passed: number; total: number }[];
+};
 
 export function DictionaryEntry({
   hit,
@@ -126,9 +139,9 @@ export function DictionaryEntry({
     [word, query, record],
   );
   const entry = details.data?.entry;
-  const variants = [...new Set([...(entry?.forms ?? []), ...(entry?.readings ?? [])].map((f) => f.text))].filter(
-    (text) => text !== written && text !== reading,
-  );
+  const variants = [
+    ...new Set([...(entry?.forms ?? []), ...(entry?.readings ?? [])].map((f) => f.text)),
+  ].filter((text) => text !== written && text !== reading);
   const conjugations = forms(word);
   const senses = entry?.senses.filter(
     (s) =>
@@ -163,7 +176,7 @@ export function DictionaryEntry({
       </div>
       {path.length > 0 && (
         <p className="mb-2 text-sm text-emerald-200">
-          {query} · {path.join(" + ")}
+          {hit.surface ?? query} · {path.join(" + ")}
         </p>
       )}
       {totals && (
@@ -248,7 +261,9 @@ export function DictionaryEntry({
                 className="text-sm"
                 onToggle={(event) => {
                   if (event.currentTarget.open)
-                    record([{ kind: "dictionaryExample", source: "tatoeba", word, query, example: e.credit.id }]);
+                    record([
+                      { kind: "dictionaryExample", source: "tatoeba", word, query, example: e.credit.id },
+                    ]);
                 }}
               >
                 <summary className="cursor-pointer py-1 text-emerald-200">英訳</summary>

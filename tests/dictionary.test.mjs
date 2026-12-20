@@ -24,6 +24,29 @@ test("JMdict resolves English, romaji, folded kana, readings, inflections and co
   assert.equal(Object.fromEntries(forms((await search("勉強"))[0].word))["丁寧"], "勉強します");
 });
 
+test("Japanese sentences return clickable words and particles in order with the original inflected form", async () => {
+  const sentence = await search("統計を見る");
+  assert.deepEqual(sentence.map(({ word }) => [word.written, word.reading]), [
+    ["統計", "とうけい"], ["を", "を"], ["見る", "みる"],
+  ]);
+  assert.match(sentence[1].word.meaning, /direct object/);
+  const past = await search("統計を見た。");
+  assert.deepEqual(past.map((h) => h.word.id), sentence.map((h) => h.word.id));
+  assert.equal(past[2].surface, "見た");
+  assert.deepEqual(past[2].path, ["past"]);
+  assert.deepEqual((await search("私は寿司を食べました。")).map((h) => h.word.written), ["私", "は", "寿司", "を", "食べる"]);
+});
+
+test("separated terms, repeats and expressions retain distinct entries without fragmenting single words", async () => {
+  const written = async (q) => (await search(q)).map((h) => h.word.written);
+  assert.deepEqual(await written("猫　犬、猫 雨"), ["猫", "犬", "雨"]);
+  assert.deepEqual(await written("魚を食べなきゃ"), ["魚", "を", "食べる"]);
+  assert.deepEqual(await written("飲んじゃった 食べちゃった"), ["飲む", "食べる"]);
+  assert.deepEqual(await written("雨が降る"), ["雨が降る", "雨", "が", "降る"]);
+  assert.deepEqual(await written("けがれる"), ["汚れる"]);
+  assert.deepEqual(await written("食べ"), []);
+});
+
 test("prefix matches include uncommon words and alternate spellings", () => {
   assert.equal(pageFor("ｱﾒ"), pageFor("あめ"));
   const data = [[1, "雨空", "あまぞら", ["雨空", "雨ぞら"], "", false, "rainy sky", 100000]];

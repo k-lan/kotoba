@@ -11,6 +11,7 @@ type Props = {
   card: string | undefined;
   Select: SelectControl;
   initial: string;
+  initialHit: Hit | undefined;
   session: string;
   source: string;
   clean: (text: string) => string;
@@ -28,14 +29,14 @@ const muted = "py-4 text-center text-sm text-neutral-400";
 const retry = "my-2 text-sm text-red-200 underline";
 const tabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 
-export default function Dictionary({ card, Select, initial, session, source, clean }: Props) {
+export default function Dictionary({ card, Select, initial, initialHit, session, source, clean }: Props) {
   const { history, save, record } = useActivity(session, source, card);
   const [text, type] = useState(initial);
   const [query, setQuery] = useState(initial);
   const [tab, select] = useState("検索履歴");
   const [section, browse] = useState("頻出語");
   const [limit, extend] = useState(40);
-  const [stack, navigate] = useState<Hit[]>([]);
+  const [stack, navigate] = useState<Hit[]>(initialHit ? [initialHit] : []);
   const current = stack.at(-1);
   const [commonOnly, filter] = useState(false);
   const [pending, wait] = useState(false);
@@ -57,12 +58,12 @@ export default function Dictionary({ card, Select, initial, session, source, cle
   const [failed, fail] = useState(false);
   const [revision, update] = useState(0);
   const mount = useCallback(() => {
-    if (initial) record([{ kind: "dictionarySearch", source, query: initial }]);
+    if (initial && !initialHit) record([{ kind: "dictionarySearch", source, query: initial }]);
     return () => {
       window.clearTimeout(timer.current);
       request.current++;
     };
-  }, [initial, record, source]);
+  }, [initial, initialHit, record, source]);
   const terms = useQuery({
     queryKey: ["jmdictSearch", query],
     queryFn: () => search(query),
@@ -177,8 +178,9 @@ export default function Dictionary({ card, Select, initial, session, source, cle
         onSubmit={(event) => {
           event.preventDefault();
           if (composing.current) return;
-          if (!pending && text.trim() === query && !current && visible[0] && query) choose(visible[0], "enter", 1);
-          else submit(text, source);
+          if (!pending && text.trim() === query && !current && visible[0] && query) {
+            if (!terms.data?.some((hit) => hit.surface)) choose(visible[0], "enter", 1);
+          } else submit(text, source);
         }}
       >
         <button
