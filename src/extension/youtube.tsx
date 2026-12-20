@@ -91,5 +91,5 @@ export function startYoutube(send: (message: Request) => Promise<Reply>) {
   document.addEventListener("yt-navigate-finish", sync);
   document.addEventListener("loadedmetadata", sync, true);
   sync();
-  return { toggle: () => command("toggle"), refresh: () => client.invalidateQueries({ queryKey: ["words"] }) };
+  return { toggle: () => command("toggle") };
 }

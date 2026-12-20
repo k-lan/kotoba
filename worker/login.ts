@@ -13,7 +13,30 @@ async function send(body: unknown) {
   return response;
 }
 
-if (button && message) {
+if (button && message && location.pathname === "/desktop") {
+  const [port, state, challenge] = candidate.split(".");
+  if (port && /^\d{4,5}$/.test(port) && +port >= 1024 && +port <= 65535 &&
+    state && /^[a-f0-9-]{36}$/.test(state) && challenge && /^[\w-]{43}$/.test(challenge)) {
+    button.disabled = false;
+    button.textContent = "復習アプリにログイン";
+    message.textContent = "このMacの復習アプリでログインを開始した場合のみ続けてください。";
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const response = await startAuthentication({
+          optionsJSON: { challenge, rpId: location.hostname, userVerification: "required" },
+        });
+        location.replace("http://127.0.0.1:" + port + "/" + state + "#" + encodeURIComponent(JSON.stringify(response)));
+      } catch {
+        message.textContent = "登録済みのパスキーでもう一度お試しください。";
+        button.disabled = false;
+      }
+    };
+  } else {
+    button.hidden = true;
+    message.textContent = "復習アプリからログインしてください。";
+  }
+} else if (button && message) {
   let invite = "";
   if (/^[a-f0-9]{64}$/.test(candidate)) {
     const valid = await send({ check: candidate }).then(() => true, () => false);

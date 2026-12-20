@@ -6,6 +6,8 @@ type Action = "open" | "study" | "youtube" | "back" | "forward" | "reload" | "to
 
 declare global {
   interface Desktop {
+    login: () => Promise<boolean>;
+    onLogin: (listener: () => void) => () => void;
     navigate: (action: Action, value?: string) => void;
     listen: (update: (state: State) => void) => () => void;
   }

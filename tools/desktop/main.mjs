@@ -1,10 +1,10 @@
-import { app, dialog, BrowserWindow, Menu, WebContentsView, net, protocol, session, ipcMain, shell } from "electron";
+import { app, BrowserWindow, Menu, WebContentsView, net, protocol, session, ipcMain, shell } from "electron";
 import { join, delimiter } from "node:path";
 import { pathToFileURL } from "node:url";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { desktopMedia } from "./media.mjs";
+import { browserLogin, hostedLibrary } from "./hosted.mjs";
 import { desktopService } from "./service.mjs";
 import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubeOrigin, youtubePage } from "./policy.mjs";
 
@@ -33,8 +33,7 @@ function restrict(contents, allowed) {
 }
 
 function start() {
-  const data = app.getPath("userData");
-  mkdirSync(data, { recursive: true });
+  mkdirSync(app.getPath("userData"), { recursive: true });
   const temp = mkdtempSync(join(app.getPath("temp"), "kotoba-"));
   const media = desktopMedia(temp, (path, request) =>
     net.fetch(pathToFileURL(path).href, { headers: request.headers, signal: request.signal }));
@@ -45,18 +44,32 @@ function start() {
     webPreferences: { ...settings, preload: join(__dirname, "local.cjs") },
   });
   const local = win.webContents;
+  const study = session.fromPartition("persist:study");
+  let login;
+  let attempt;
+  function signIn() {
+    navigate("study");
+    login = Promise.withResolvers();
+    local.send("sign-in");
+    return login.promise;
+  }
+  function signedOut() {
+    navigate("study");
+    browser?.webContents.close();
+    browser = undefined;
+  }
   const service = desktopService({
-    root: __dirname, data, temp, media, notify: () => local.send("created"),
+    root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: () => local.send("created"),
   });
   app.once("will-quit", () => {
-    service.close();
+    attempt?.abort();
     rmSync(temp, { recursive: true, force: true });
   });
   restrict(local, trusted);
   session.defaultSession.protocol.handle("kotoba", request =>
     service.handle(request).catch(() => new Response("処理できませんでした。", { status: 400 })));
   const remote = session.fromPartition("persist:youtube");
-  for (const partition of [session.defaultSession, remote]) {
+  for (const partition of [session.defaultSession, study, remote]) {
     partition.setPermissionRequestHandler((_, permission, callback) => callback(permission === "fullscreen"));
     partition.setPermissionCheckHandler((_, permission) => permission === "fullscreen");
     partition.on("will-download", event => event.preventDefault());
@@ -96,6 +109,7 @@ function start() {
   }
 
   function navigate(action, value) {
+    if (login) return;
     if (action === "external") {
       void shell.openExternal(youtubeOrigin);
       return;
@@ -123,6 +137,24 @@ function start() {
   function isLocal(event) {
     return event.sender === local && event.senderFrame === local.mainFrame && trusted(event.senderFrame.url);
   }
+  ipcMain.handle("login", async event => {
+    if (!isLocal(event) || !login) return false;
+    attempt?.abort();
+    const controller = new AbortController();
+    attempt = controller;
+    try {
+      await browserLogin(study, url => shell.openExternal(url), AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]));
+      if (attempt !== controller || controller.signal.aborted) return false;
+      attempt = undefined;
+      login.resolve();
+      login = undefined;
+      win.show();
+      win.focus();
+      return true;
+    } catch {
+      return false;
+    }
+  });
   ipcMain.on("navigate", (event, action, value) => {
     if (isLocal(event)) navigate(action, value);
   });
@@ -139,31 +171,9 @@ function start() {
       return { error: "字幕またはカードを処理できませんでした。" };
     }
   });
-  async function importWords() {
-    const { filePaths } = await dialog.showOpenDialog(win, {
-      title: "Migakuの単語帳を読み込む", filters: [{ name: "Migaku", extensions: ["json"] }],
-      properties: ["openFile"],
-    });
-    const file = filePaths[0];
-    if (!file) return;
-    try {
-      if ((await stat(file)).size > 32 * 1024 ** 2) throw new Error("Oversized import");
-      const count = service.importVocabulary(JSON.parse(await readFile(file, "utf8")));
-      local.send("vocabulary");
-      browser?.webContents.send("vocabulary");
-      await dialog.showMessageBox(win, { message: count + "語を追加しました。", detail: "登録済みの単語は変更していません。" });
-    } catch {
-      await dialog.showMessageBox(win, { type: "error", message: "32MB以内のMigaku単語帳（JSON）を選択してください。" });
-    }
-  }
-
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { role: "appMenu" },
-    { label: "ファイル", submenu: [
-      { label: "Migakuの単語帳を読み込む…", click: importWords },
-      { label: "ライブラリをFinderで表示", click: () => shell.showItemInFolder(join(data, "library.sqlite")) },
-      { type: "separator" }, { role: "close" },
-    ] },
+    { label: "ファイル", submenu: [{ role: "close" }] },
     { role: "editMenu" },
     { label: "表示", submenu: [
       { label: "学習", accelerator: "CmdOrCtrl+1", click: () => navigate("study") },
@@ -181,6 +191,7 @@ function start() {
     app.quit();
   });
   app.on("second-instance", () => { win.show(); win.focus(); });
+  local.on("did-finish-load", () => { if (login) local.send("sign-in"); });
   void win.loadURL(libraryOrigin + "/");
 }
 

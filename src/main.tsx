@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, createContext, useContext, useState } from "react";
+import { lazy, Suspense, useMemo, createContext, useContext, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -22,10 +22,6 @@ const client = new QueryClient({
     queries: { retry: false, refetchOnWindowFocus: false },
     mutations: { retry: false, networkMode: "always" },
   },
-});
-if (window.kotoba) window.addEventListener("kotoba-vocabulary", () => {
-  void client.invalidateQueries({ queryKey: wordsQuery.queryKey });
-  void client.invalidateQueries({ queryKey: progressQuery.queryKey });
 });
 const root = createRootRoute({ component: Shell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
@@ -100,7 +96,7 @@ function useShell() {
     },
     stats: () => open("statistics"),
     refresh: study.refresh,
-    logout: window.kotoba ? undefined : study.logout,
+    logout: study.logout,
     shake,
     pronounce: (name: string, report: (text: string) => void) =>
       pronounce(client.fetchQuery(mediaQuery(name)), report),
@@ -389,6 +385,46 @@ function Stats() {
   );
 }
 
+function Login({ desktop }: { desktop: Desktop }) {
+  const [message, status] = useState("");
+  const latest = useRef(0);
+  async function login(dialog: HTMLDialogElement) {
+    const attempt = ++latest.current;
+    status("ブラウザでパスキーを確認してください。");
+    const signedIn = await desktop.login();
+    if (attempt !== latest.current) return;
+    if (signedIn) {
+      dialog.close();
+      status("");
+    } else {
+      status("ログインできませんでした。もう一度お試しください。");
+    }
+  }
+  return (
+    <dialog
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-neutral-950 text-center text-white open:grid open:place-content-center"
+      onCancel={e => e.preventDefault()}
+      ref={dialog => {
+        if (!dialog) return;
+        const show = () => {
+          if (!dialog.open) dialog.showModal();
+          for (const player of document.querySelectorAll("video,audio")) {
+            if (player instanceof HTMLMediaElement) player.pause();
+          }
+        };
+        return desktop.onLogin(show);
+      }}
+    >
+      <div className="fixed inset-x-0 top-0 h-14 [-webkit-app-region:drag]" />
+      <p role="status" className="mb-6 text-neutral-300">{message || "fluffest.com のパスキーでログインしてください。"}</p>
+      <Button variant="default" size="lg" className="mx-auto" onClick={e => {
+        const dialog = e.currentTarget.closest("dialog");
+        if (dialog) void login(dialog);
+      }}>{message ? "もう一度ブラウザを開く" : "ブラウザでログイン"}</Button>
+    </dialog>
+  );
+}
+
 const app = document.getElementById("app");
 if (!app) throw new Error("画面を開けませんでした。");
 window.addEventListener("pagehide", silence);
@@ -399,6 +435,7 @@ void client.prefetchQuery(wordsQuery).then(() => client.prefetchQuery(progressQu
 void client.prefetchQuery(statsQuery);
 createRoot(app).render(
   <QueryClientProvider client={client}>
+    {window.kotoba && <Login desktop={window.kotoba} />}
     <RouterProvider router={router} />
   </QueryClientProvider>,
 );

@@ -1,7 +1,6 @@
 import { findEntry } from "../../src/features/mining/dictionary.ts";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
-import { library } from "../local-study.mjs";
 import { fetchCaptions } from "../mining/youtube.mjs";
 import { attachments } from "../../src/extension/bridge.ts";
 import { cardForm } from "../../src/features/study/index.ts";
@@ -19,20 +18,13 @@ async function asset(root, path) {
   } });
 }
 
-export function desktopService({ root, data, temp, media, notify }) {
-  const store = library(join(data, "library.sqlite"), join(root, "migrations"));
+export function desktopService({ root, api, temp, media, notify }) {
   async function handle(request) {
     if (!trusted(request.url)) return new Response(null, { status: 403 });
     const path = new URL(request.url).pathname;
     if (path.startsWith("/__mining/")) return media.handle(request);
     if (request.method === "GET") return asset(root, path);
-    if (path === "/api/create" && request.method === "POST") {
-      const body = await request.arrayBuffer();
-      const headers = new Headers(request.headers);
-      headers.set("Content-Length", String(body.byteLength));
-      request = new Request(request.url, { method: "POST", headers, body });
-    }
-    return await store.handle(request) ?? new Response(null, { status: 404 });
+    return api(request);
   }
 
   async function fromYoutube(url, message) {
@@ -43,7 +35,9 @@ export function desktopService({ root, data, temp, media, notify }) {
     }
     if (message?.kind === "words") {
       const response = await handle(new Request(libraryOrigin + "/api/words", { method: "POST" }));
-      return { words: await response.json() };
+      if (!response.ok) return { error: "単語帳を取得できませんでした。" };
+      const words = await response.json();
+      return { words: words.map(({ word, reading, status }) => ({ word, reading, status })) };
     }
     if (id && message?.kind === "captions" && message.id === id) {
       const cues = await fetchCaptions(id, temp, AbortSignal.timeout(35000));
@@ -53,6 +47,7 @@ export function desktopService({ root, data, temp, media, notify }) {
       const body = JSON.stringify({ receipt: message.receipt, source: message.source });
       const response = await handle(new Request(libraryOrigin + "/api/create/undo", { method: "POST", body }));
       if (response.ok) notify();
+      if (!response.ok && response.status !== 409) return { error: "保存を取り消せませんでした。" };
       return { removed: response.ok };
     }
     if (id && message?.kind === "save" && message.card?.origin?.source === "youtube:" + id &&
@@ -67,5 +62,5 @@ export function desktopService({ root, data, temp, media, notify }) {
     }
     return { error: "動画と選択範囲を確認してください。" };
   }
-  return { handle, fromYoutube, close: store.close, importVocabulary: store.importVocabulary };
+  return { handle, fromYoutube };
 }

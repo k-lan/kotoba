@@ -20,11 +20,13 @@ The React entry point composes features through their public index files. TanSta
 
 Run `pnpm desktop` for development. Run `pnpm desktop:build` on macOS to package and ad-hoc sign a build for the current CPU. On Apple Silicon, open `dist-desktop/復習-darwin-arm64/復習.app`. The bundle is for local use. It has no Developer ID signature, notarization or updater.
 
-The desktop app starts with an empty, persistent SQLite library. Cards, recordings, screenshots, imported vocabulary and reviews stay on this Mac. The hosted collection and development sample deck are separate. Use **ファイル → ライブラリをFinderで表示** to locate the database. Quit the app before copying the file for a backup. **ファイル → Migakuの単語帳を読み込む…** imports Japanese vocabulary from a Migaku JSON export without replacing existing entries.
+Both the development and packaged desktop apps use the live library at `https://fluffest.com`. Use `pnpm dev` in a browser for the synthetic deck. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. The app leaves any previous `library.sqlite` untouched and never uploads it.
+
+Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 
 - **⌘1** returns to study. Use **＋ 例文を追加** for cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
 - **⌘2** opens YouTube. Search or paste a video link in the top bar. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the toolbar for mining controls. No extension, separate browser tab or helper server is needed. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザでYouTubeを開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
-- The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves app assets and APIs on a private protocol, with a separate sandboxed view for YouTube.
+- The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves bundled assets and local video on a private protocol. It forwards only approved study requests. YouTube runs in a separate sandboxed view.
 
 ## Undo a new card
 
