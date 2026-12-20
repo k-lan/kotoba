@@ -270,7 +270,7 @@ export function DictionaryEntry({
                 <p lang="en">{e.english}</p>
               </details>
               <a
-                className="text-xs text-neutral-400"
+                className="inline-block py-1 text-[0.625rem] leading-4 text-neutral-400"
                 target="_blank"
                 rel="noreferrer"
                 href={"https://tatoeba.org/en/sentences/show/" + e.credit.id}

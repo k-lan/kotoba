@@ -428,7 +428,7 @@ export default function Dictionary({ card, Select, initial, initialHit, session,
           </>
         )}
       </div>
-      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-white/8 pt-2 text-xs text-neutral-400 max-[390px]:text-[11px]">
+      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-white/8 pt-1 text-[0.625rem] leading-4 text-neutral-400 [&>a]:min-w-6 [&>a]:py-1">
         <a href="https://www.edrdg.org/edrdg/licence.html" target="_blank" rel="noreferrer">
           JMdict © EDRDG · CC BY-SA 4.0
         </a>

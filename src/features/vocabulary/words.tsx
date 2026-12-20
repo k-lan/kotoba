@@ -182,7 +182,7 @@ export function Words({
               </button>
             )}
             <a
-              className="mt-3 block text-xs text-neutral-400"
+              className="mt-2 block py-1 text-[0.625rem] leading-4 text-neutral-400"
               href="/assets/heads/credits.txt"
               target="_blank"
               rel="noreferrer"
