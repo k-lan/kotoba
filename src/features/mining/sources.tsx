@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { ArrowRightIcon, FilmStripIcon, PencilSimpleIcon, YoutubeLogoIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
+import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
+import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
 import { Button, Input } from "../../ui.tsx";
 import { youtubeLink } from "./youtube.ts";
 

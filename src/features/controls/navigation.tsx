@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import { BookOpenIcon, FilmStripIcon, StackIcon } from "@phosphor-icons/react";
+import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
+import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
+import { StackIcon } from "@phosphor-icons/react/Stack";
 import { Link } from "@tanstack/react-router";
 import { NavigationMenu } from "radix-ui";
 

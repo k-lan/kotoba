@@ -1,12 +1,10 @@
 import { useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import {
-  CaretDownIcon,
-  CaretRightIcon,
-  FilmStripIcon,
-  PencilSimpleIcon,
-  YoutubeLogoIcon,
-} from "@phosphor-icons/react";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
+import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
+import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
 import { api, type CardPage, type SavedCard } from "../../contracts.ts";
 import { Button } from "../../ui.tsx";
 import { mediaQuery, post } from "./queries.ts";

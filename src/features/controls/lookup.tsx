@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { BookOpenIcon, SpeakerHighIcon } from "@phosphor-icons/react";
+import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
+import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import { Button, WordPopover } from "../../ui.tsx";
 
 interface Insight {

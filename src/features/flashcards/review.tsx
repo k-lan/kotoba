@@ -1,12 +1,10 @@
 import { annotated, type Analysis } from "./language.ts";
 import { useRef, useState, type ReactNode } from "react";
-import {
-  ArrowUUpLeftIcon,
-  CaretLeftIcon,
-  PencilSimpleIcon,
-  ArrowClockwiseIcon,
-  WaveformIcon,
-} from "@phosphor-icons/react";
+import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
+import { WaveformIcon } from "@phosphor-icons/react/Waveform";
 import { alignWords, cleanText, definitionParts } from "./definition.ts";
 import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { PlayIcon } from "@phosphor-icons/react";
+import { PlayIcon } from "@phosphor-icons/react/Play";
 
 function imageSource(file: File) {
   return (element: HTMLImageElement) => {

@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
-import { CaretLeftIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { Sources } from "./sources.tsx";
 import { Button } from "../../ui.tsx";
 import { useCards } from "./cards.tsx";

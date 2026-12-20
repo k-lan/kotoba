@@ -1,4 +1,5 @@
-import { ArrowRightIcon, ChartBarIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { ChartBarIcon } from "@phosphor-icons/react/ChartBar";
 import { Button } from "../../ui.tsx";
 
 interface Props {

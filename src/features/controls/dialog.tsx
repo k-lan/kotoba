@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { XIcon } from "@phosphor-icons/react";
+import { XIcon } from "@phosphor-icons/react/X";
 import { Panel } from "../../ui.tsx";
 
 export function Dialog({

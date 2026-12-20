@@ -1,7 +1,8 @@
 import { api } from "../../contracts.ts";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CaretLeftIcon, SpeakerHighIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import type { Word } from "./data.ts";
 import {
   detail,

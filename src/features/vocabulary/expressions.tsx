@@ -2,7 +2,14 @@ import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input } from "../../ui.tsx";
 import { label, normalize, wordsQuery } from "./data.ts";
-import { BookmarkSimpleIcon, CaretDownIcon, FileArrowUpIcon, MagnifyingGlassIcon, PlusIcon, SparkleIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { FileArrowUpIcon } from "@phosphor-icons/react/FileArrowUp";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
+import { TrashIcon } from "@phosphor-icons/react/Trash";
+import { XIcon } from "@phosphor-icons/react/X";
 import { directory, expressionsQuery, key, post, type Entry, type Term } from "./directory.ts";
 
 const styleLabels = {casual:"タメ口",polite:"丁寧語",alternative:"別の言い方"};

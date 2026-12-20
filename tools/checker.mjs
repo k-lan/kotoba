@@ -107,7 +107,10 @@ export function createChecker() {
                 : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))
             ))
               fail("Feature boundary " + path);
-          } else if (!dependencies.get(file)?.includes(path)) fail("Unapproved dependency " + path);
+          } else {
+            const dependency = /^@phosphor-icons\/react\/[A-Z]\w*$/.test(path) ? "@phosphor-icons/react" : path;
+            if (!dependencies.get(file)?.includes(dependency)) fail("Unapproved dependency " + path);
+          }
         }
       }
       for (const child of node.getChildren(source)) inspect(child);

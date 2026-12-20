@@ -1,5 +1,10 @@
 import { useCallback, useState } from "react";
-import { ArrowClockwiseIcon, ArrowSquareOutIcon, CaretLeftIcon, CaretRightIcon, LockSimpleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 
 type State = { visible: boolean; account: string; url: string; back: boolean; forward: boolean; loading: boolean };
 type Action = "open" | "study" | "youtube" | "back" | "forward" | "reload" | "toggle" | "external";

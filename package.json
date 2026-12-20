@@ -15,7 +15,7 @@
     "rules": "node tools/rules.mjs",
     "test": "node --test tests/*.test.mjs",
     "build": "pnpm typecheck && vite build && node tools/build-worker.mjs && node tools/desktop/build.mjs",
-    "check": "pnpm rules && pnpm test && pnpm build && cf build --mode release && cf deploy --prebuilt --dry-run"
+    "check": "node tools/check.mjs"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.0",

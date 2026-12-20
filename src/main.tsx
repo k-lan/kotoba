@@ -11,7 +11,7 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { BookOpenIcon } from "@phosphor-icons/react";
+import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { DesktopBar } from "./features/desktop/index.ts";
 import { Button } from "./ui.tsx";
 import { Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";

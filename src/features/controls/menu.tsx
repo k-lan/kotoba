@@ -1,11 +1,9 @@
-import {
-  ArrowClockwiseIcon,
-  ChartBarIcon,
-  DotsThreeIcon,
-  DeviceMobileIcon,
-  SignOutIcon,
-  SpeakerHighIcon,
-} from "@phosphor-icons/react";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
+import { ChartBarIcon } from "@phosphor-icons/react/ChartBar";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { DeviceMobileIcon } from "@phosphor-icons/react/DeviceMobile";
+import { SignOutIcon } from "@phosphor-icons/react/SignOut";
+import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import {
   Button,
   DropdownMenu,

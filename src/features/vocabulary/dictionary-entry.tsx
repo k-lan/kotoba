@@ -1,7 +1,8 @@
 import { api } from "../../contracts.ts";
 import { useCallback, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { definition, exampleCredit, forms, referenceOf, related, type Hit } from "./lexicon.ts";
 import { measureTime, useViews, type RecordActivity, type Totals } from "./activity.ts";
 import { post, seconds, skill } from "./learning.ts";

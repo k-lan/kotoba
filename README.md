@@ -155,7 +155,7 @@ The mining model uses seconds for cues, clip bounds and frame times. A source su
 
 ## Hosting
 
-Cloudflare Workers Builds watches `main`. It runs `pnpm check` and deploys the checked bundle with `pnpm exec cf deploy --prebuilt`. Cloudflare holds the deployment token. GitHub Actions runs the same checks on pushes and pull requests.
+Cloudflare Workers Builds watches `main`. It runs `node tools/check.mjs --web` and deploys with `./node_modules/.bin/cf deploy --prebuilt`. Rules, tests and all three TypeScript checks run concurrently with bundling and must all pass before deployment. Local `pnpm check` and GitHub Actions also stage the desktop app and verify a deployment dry run.
 
 The Worker uses the `AI`, `DB`, `MEDIA` and `ASSETS` bindings in `cloudflare.config.ts`. Apply schema migrations in order on a fresh database. Existing databases retain their migration history. Apply pending migrations through `migrations/0012_vocabulary.sql` before publishing this version. Undo records pending media deletions in the same D1 transaction as the card removal. If R2 is unavailable, subsequent card saves and undo attempts retry the queued packs. A replacement card gets a new pack key.
 
