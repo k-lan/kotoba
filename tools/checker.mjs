@@ -11,7 +11,7 @@ export function createChecker() {
     ["src/features/controls/home.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/controls/navigation.tsx", ["react", "@phosphor-icons/react", "@tanstack/react-router", "radix-ui"]],
     ["src/features/study/recent.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
-    ["src/features/mining/sources.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/mining/sources.tsx", ["@phosphor-icons/react"]],
     ["src/features/controls/login.tsx", ["react"]],
     ["src/features/study/stats.tsx", ["@tanstack/react-query"]],
     ["src/features/study/queries.ts", ["@tanstack/react-query"]],

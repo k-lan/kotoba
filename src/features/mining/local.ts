@@ -1,10 +1,9 @@
-import { clipOrigin, youtubeOrigin, type Clip, type Cue, type Source } from "./model.ts";
+import { clipOrigin, type Clip, type Cue, type Source } from "./model.ts";
 import { parseSubtitles } from "./subtitles.ts";
 
 type Track = { index: number; codec: string; language: string; title: string };
 type Info = {
   id: string;
-  title?: string;
   audio: Track[];
   subtitles: (Track & { cues?: Cue[] })[];
   duration: number;
@@ -34,10 +33,7 @@ export function label(t: Track) {
 }
 
 function endpoint(route: string) {
-  if (window.kotoba) return "/__mining/" + route;
-  if (location.origin === "https://fluffest.com") return "http://127.0.0.1:47183/" + route;
-  if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return "/__mining/" + route;
-  throw new Error("ローカルの動画ヘルパーに接続できません。");
+  return "/__mining/" + route;
 }
 
 async function request(route: string, signal: AbortSignal, file?: File) {
@@ -46,25 +42,15 @@ async function request(route: string, signal: AbortSignal, file?: File) {
     headers: { "X-Kotoba": "mining" }, body: file ?? null,
   }).catch(error => {
     if (signal.aborted) throw error;
-    throw new Error("このパソコンで pnpm mine を起動し、ローカル接続を許可してください。");
+    throw new Error("動画を読み込めません。");
   });
-  if (response.status === 404 || response.headers.get("content-type")?.includes("text/html"))
-    throw new Error("pnpm dev を起動し、localhost で開いてください。");
   if (!response.ok) throw new Error(await response.text());
   return response;
 }
 
-export type Video = File | { id: string; start: number };
-
-export async function openVideo(video: Video, signal: AbortSignal) {
-  let info: Info;
-  if (video instanceof File && window.kotoba) info = await window.kotoba.open(video);
-  else {
-    const response = video instanceof File
-      ? await request("open", signal, video)
-      : await request("youtube/" + video.id, signal);
-    info = await response.json();
-  }
+export async function openVideo(video: File, signal: AbortSignal) {
+  if (!window.kotoba) throw new Error("デスクトップアプリで開いてください。");
+  const info = await window.kotoba.open(video);
   const id = info.id;
   function close() {
     void fetch(endpoint("close/" + id), {
@@ -76,8 +62,7 @@ export async function openVideo(video: Video, signal: AbortSignal) {
   signal.addEventListener("abort", close, { once: true });
   return {
     info,
-    name: video instanceof File ? video.name : info.title ?? "YouTube",
-    start: video instanceof File || video.start >= info.duration ? 0 : video.start,
+    name: video.name,
     async lines(track: string, signal: AbortSignal) {
       const cues = info.subtitles.find(t => String(t.index) === track)?.cues;
       if (cues) return cues;
@@ -86,12 +71,8 @@ export async function openVideo(video: Video, signal: AbortSignal) {
     },
     async play(track: string, compatible: boolean, signal: AbortSignal) {
       const route = "play/" + id + "?track=" + track + (compatible ? "&compatible" : "");
-      const response = await request(route, signal);
-      if (window.kotoba) {
-        const url: string = await response.json();
-        return url;
-      }
-      return response.blob();
+      const url: string = await (await request(route, signal)).json();
+      return url;
     },
     source(track: string): Source {
       return {
@@ -106,8 +87,7 @@ export async function openVideo(video: Video, signal: AbortSignal) {
             return new File([blob], "sentence" + extension, { type: blob.type });
           }
           const [audio, image] = await Promise.all([extract("audio", ".mp3"), extract("image", ".jpg")]);
-          if (video instanceof File) return { audio, image, origin: clipOrigin("mkv", { start, end, frame }) };
-          return { audio, image, origin: youtubeOrigin(video.id, { start, end, frame }) };
+          return { audio, image, origin: clipOrigin("mkv", { start, end, frame }) };
         },
       };
     },

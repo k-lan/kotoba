@@ -11,14 +11,14 @@ const destinations = [
 
 export function Navigation({
   text,
+  mining,
   search,
-  submit,
   leave,
   children,
 }: {
   text: string;
+  mining: boolean;
   search: (text: string) => void;
-  submit: (text: string) => void;
   leave: () => void;
   children: ReactNode;
 }) {
@@ -29,7 +29,7 @@ export function Navigation({
     >
       <NavigationMenu.Root aria-label="メイン" className="min-w-0">
         <NavigationMenu.List data-slot="navigation-menu-list" className="flex items-center gap-1 sm:-ml-3">
-          {destinations.map(({ to, label, id }) => (
+          {destinations.filter(({ to }) => mining || to !== "/mine").map(({ to, label, id }) => (
             <NavigationMenu.Item key={to}>
               <NavigationMenu.Link asChild>
                 <Link
@@ -49,10 +49,7 @@ export function Navigation({
       <form
         role="search"
         className="flex h-11 min-w-0 items-center gap-2.5 rounded-full bg-surface px-4 text-subtle -outline-offset-[1.5px] outline-oak focus-within:outline-[1.5px] max-sm:order-last max-sm:col-span-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit(text);
-        }}
+        onSubmit={(event) => event.preventDefault()}
       >
         <MagnifyingGlassIcon aria-hidden size={17} className="shrink-0" />
         <input
@@ -60,7 +57,7 @@ export function Navigation({
           type="search"
           autoComplete="off"
           aria-label="検索"
-          placeholder="単語・文・YouTube のリンク"
+          placeholder="単語・文"
           maxLength={1000}
           value={text}
           onChange={(event) => search(event.target.value)}

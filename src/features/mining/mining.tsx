@@ -4,8 +4,7 @@ import { Sources } from "./sources.tsx";
 import { Button } from "../../ui.tsx";
 import { useCards } from "./cards.tsx";
 import { Player } from "./player.tsx";
-import { openVideo, type LocalVideo, type Video } from "./local.ts";
-import { youtubeLink } from "./youtube.ts";
+import { openVideo, type LocalVideo } from "./local.ts";
 import type { Annotate, Save, UndoCreation } from "./model.ts";
 
 interface Props {
@@ -13,11 +12,10 @@ interface Props {
   annotate: Annotate | undefined;
   save: Save;
   undo: UndoCreation;
-  link?: string;
   children: ReactNode;
 }
 
-export function Mining({ markWord, annotate, save, undo, link, children }: Props) {
+export function Mining({ markWord, annotate, save, undo, children }: Props) {
   const [movie, setMovie] = useState<LocalVideo>();
   const [external, setExternal] = useState<{ id: string; file: File }>();
   function attach(file?: File) {
@@ -31,8 +29,6 @@ export function Mining({ markWord, annotate, save, undo, link, children }: Props
   useEffect(function manageVideoSession() {
     const release = () => session.current?.abort();
     window.addEventListener("pagehide", release);
-    const video = link ? youtubeLink(link) : undefined;
-    if (video) void load(video);
     return () => {
       window.removeEventListener("pagehide", release);
       release();
@@ -59,7 +55,7 @@ export function Mining({ markWord, annotate, save, undo, link, children }: Props
     }
     void load(video, subs[0]);
   }
-  async function load(video: Video, subtitles?: File) {
+  async function load(video: File, subtitles?: File) {
     reset();
     session.current = new AbortController();
     const { signal } = session.current;
@@ -134,7 +130,6 @@ export function Mining({ markWord, annotate, save, undo, link, children }: Props
           <Sources
             choose={() => movieFile.current?.click()}
             write={() => edit("manual")}
-            open={(video) => void load(video)}
           />
           {children}
         </div>

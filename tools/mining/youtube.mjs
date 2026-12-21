@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);
-const picture = "bv[height<=720][vcodec^=avc1]";
-const format = [picture + "+ba[language^=ja]", picture + "+ba", "b[height<=720]", "bv[height<=720]+ba"];
 
 export function parseCaptions({ events }, automatic) {
   const cues = [];
@@ -48,15 +46,11 @@ export async function japaneseTrack(dir, hasManualJa) {
   return fallback;
 }
 
-export async function youtube(id, dir, signal, maxBytes) {
+export async function youtube(id, dir, signal) {
   if (!/^[\w-]{11}$/.test(id)) throw new Error("Invalid YouTube video ID");
-  const media = maxBytes ? [
-    "--max-filesize", String(maxBytes), "--abort-on-unavailable-fragments",
-    "--format", format.join("/"), "--merge-output-format", "mkv", "--remux-video", "mkv",
-  ] : ["--skip-download"];
   const { stdout } = await execute("yt-dlp", [
     "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist", "--no-progress",
-    "--js-runtimes", "node:" + process.execPath, ...media,
+    "--js-runtimes", "node:" + process.execPath, "--skip-download",
     "--match-filter", "live_status!=is_live & live_status!=is_upcoming & live_status!=post_live",
     "--write-subs", "--write-auto-subs", "--sub-langs", "ja.*", "--sub-format", "json3",
     "--extractor-args", "youtube:skip=translated_subs", "--ignore-errors",
@@ -64,11 +58,10 @@ export async function youtube(id, dir, signal, maxBytes) {
     "--print", "video:[%(.{title,language})j,%(subtitles.ja.0.ext&true|false)s]",
     "--", "https://www.youtube.com/watch?v=" + id,
   ], {
-    cwd: dir, signal, timeout: maxBytes ? 1800000 : 30000,
+    cwd: dir, signal, timeout: 30000,
     env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env,
   });
-  if (!stdout.trim() || (maxBytes && (await stat(join(dir, "video.mkv"))).size > maxBytes))
-    throw new Error("Missing or oversized video");
+  if (!stdout.trim()) throw new Error("Missing video");
   const [{ title, language }, hasManualJa] = JSON.parse(stdout);
   return { title, language, track: await japaneseTrack(dir, hasManualJa) };
 }

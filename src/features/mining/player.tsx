@@ -41,7 +41,7 @@ export function Player({ markWord, file, external, annotate, busy, choose, close
   const [group, setGroup] = useState<Group>();
   const [cursor, highlight] = useState(() => locate([], 0));
   const [stopped, pin] = useState(-1);
-  const position = useRef(file.start);
+  const position = useRef(0);
   const video = useRef<HTMLVideoElement | null>(null);
   const seek = useRef<HTMLInputElement | null>(null);
   const once = useRef<{ index: number; end: number } | null>(null);
@@ -104,14 +104,12 @@ export function Player({ markWord, file, external, annotate, busy, choose, close
   const bindVideo = useCallback((node: HTMLVideoElement) => {
     if (!playback.data) return;
     video.current = node;
-    const url = typeof playback.data === "string" ? playback.data : URL.createObjectURL(playback.data);
-    node.src = url;
+    node.src = playback.data;
     node.currentTime = position.current;
     return () => {
       position.current = node.currentTime;
       node.pause();
       video.current = null;
-      if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     };
   }, [playback.data]);
 
@@ -252,7 +250,7 @@ export function Player({ markWord, file, external, annotate, busy, choose, close
           <Icon name={playing ? "pause" : "play"} />
         </button>
         <input id="seek" ref={seek} type="range" aria-label="再生位置" min={0} max={info.duration} step={0.1}
-          defaultValue={file.start} disabled={!playback.data} onInput={event => {
+          defaultValue={0} disabled={!playback.data} onInput={event => {
             const node = video.current;
             if (!node) return;
             once.current = null;

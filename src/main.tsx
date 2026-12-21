@@ -7,6 +7,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Navigate,
   Outlet,
   RouterProvider,
   useBlocker,
@@ -41,6 +42,7 @@ import {
 const theme = localStorage.getItem("theme");
 if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
 
+const canMine = !!window.kotoba;
 const client = new QueryClient({
   defaultOptions: {
     queries: { retry: false, refetchOnWindowFocus: false },
@@ -55,15 +57,7 @@ const Week = lazy(loadWeek);
 const Dictionary = lazy(loadDictionary);
 const RecentCards = lazy(loadRecentCards);
 const Mining = lazy(() => import("./features/mining/index.ts"));
-const mining = createRoute({
-  getParentRoute: () => root,
-  path: "/mine",
-  validateSearch: (search: Record<string, unknown>) => {
-    const link = search["link"];
-    return { link: typeof link === "string" ? link : undefined };
-  },
-  component: Mine,
-});
+const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
 const words = createRoute({
   getParentRoute: () => root,
   path: "/words",
@@ -240,17 +234,12 @@ function Shell() {
         {!reviewing && (
           <Navigation
             text={page.search}
+            mining={canMine}
             leave={() => page.setSearch("")}
             search={(text) => {
               page.setSearch(text);
               if (router.state.location.pathname !== "/words" || router.state.location.search.tab)
                 void router.navigate({ to: "/words", search: { tab: undefined } });
-            }}
-            submit={(text) => {
-              if (!/(^|\/\/|\.)(youtube\.com|youtu\.be)\//i.test(text)) return;
-              page.setSearch("");
-              if (window.kotoba) window.kotoba.navigate("open", text.trim());
-              else void router.navigate({ to: "/mine", search: { link: text.trim() } });
             }}
           >
             <Menu actions={actions} />
@@ -357,8 +346,8 @@ async function refreshWords() {
 
 function Mine() {
   const { study } = usePage();
-  const { link } = mining.useSearch();
   const annotate = useCaptionAnnotator();
+  if (!canMine) return <Navigate to="/" replace />;
   return (
     <Suspense
       fallback={
@@ -371,7 +360,6 @@ function Mine() {
       }
     >
       <Mining
-        {...(link ? { link } : {})}
         annotate={annotate}
         markWord={async mark => {
           const result = await fetch(api.wordChoice, { method: "POST", body: JSON.stringify(mark) });

@@ -9,7 +9,6 @@
     "desktop:bundle": "vite build && node tools/desktop/build.mjs",
     "desktop": "pnpm desktop:bundle && electron .build/desktop/stage",
     "desktop:build": "pnpm desktop:bundle && node tools/desktop/package.mjs",
-    "mine": "node tools/mining/host.mjs",
     "invite": "node tools/invite.mjs",
     "typecheck": "tsc --noEmit && tsc -p worker && tsc -p worker/login.json",
     "rules": "node tools/rules.mjs",

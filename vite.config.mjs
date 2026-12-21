@@ -1,6 +1,5 @@
 import { dictionary, dictionaryPieces } from "./tools/dictionary.mjs";
 import tailwindcss from "@tailwindcss/vite";
-import { miningServer } from "./tools/mining/server.mjs";
 
 export default async ({mode, command}) => {
   if (mode === "release") {
@@ -15,10 +14,7 @@ export default async ({mode, command}) => {
     plugins: [tailwindcss(), dictionary(), dictionaryPieces(), {name:"dev-study",apply:"serve",async configureServer(server) {
       const { devStudy } = await import("./tools/dev/study.mjs");
       devStudy(server);
-    }},
-      {name:"local-mining",apply:"serve",configureServer:server => {
-        server.middlewares.use("/__mining", miningServer(server.httpServer));
-      }}],
+    }}],
     server: {
       fs: {
         deny: [

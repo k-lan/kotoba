@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { groupCue, locate, markLine, recentClip, timing, validate } from "../src/features/mining/model.ts";
 import { parseSubtitles, readSubtitles, synchronize } from "../src/features/mining/subtitles.ts";
 import { preferred } from "../src/features/mining/local.ts";
-import { allowed } from "../tools/mining/server.mjs";
 
 test("SRT and WebVTT preserve multiline Japanese and sort by start time", async () => {
   const source = "\uFEFFWEBVTT\r\n\r\nlate\r\n00:03.100 --> 00:04.250 align:start\r\n次\r\n\r\n" +
@@ -59,17 +58,6 @@ test("prefer Japanese dialogue over dubs, commentary and signs, then untagged te
   assert.equal(preferred([track(1, "", "ASS"), track(2, "", "SRT", "subrip")], false), "2");
 });
 
-test("local media requests require the local peer, matching origin and custom header", () => {
-  const headers = { host: "localhost:5173", origin: "http://localhost:5173", "x-kotoba": "mining" };
-  const req = { headers, method: "POST", socket: { remoteAddress: "::1" } };
-  assert.ok(allowed(req));
-  assert.ok(!allowed({ ...req, socket: { remoteAddress: "192.0.2.1" } }));
-  assert.ok(!allowed({ ...req, method: "GET" }));
-  for (const change of [{ origin: "http://localhost:3000" }, { "x-kotoba": "" },
-    { host: "example.org", origin: "http://example.org" }])
-    assert.ok(!allowed({ ...req, headers: { ...headers, ...change } }));
-});
-
 test("underline Japanese missing from vocabulary or marked unknown, respecting compounds and readings", async () => {
   const { annotator } = await import("../src/features/vocabulary/annotate.ts");
   const annotate = annotator([
@@ -81,17 +69,6 @@ test("underline Japanese missing from vocabulary or marked unknown, respecting c
   const tokens = annotate(text);
   assert.equal(tokens.map(t => t.text).join(""), text);
   assert.deepEqual(tokens.filter(t => t.unknown).map(t => t.text), ["猫", "傘"]);
-});
-
-test("the hosted helper accepts only the configured origin and local endpoint", () => {
-  const site = "https://example.org";
-  const headers = { host: "127.0.0.1:47183", origin: site, "x-kotoba": "mining" };
-  const req = { headers, method: "POST", socket: { remoteAddress: "127.0.0.1" } };
-  assert.ok(allowed(req, site));
-  assert.ok(allowed({ ...req, method: "OPTIONS" }, site));
-  assert.ok(!allowed(req, "https://other.example.org"));
-  assert.ok(!allowed({ ...req, headers: { ...headers, host: "localhost:5173" } }, site));
-  assert.ok(!allowed(req));
 });
 
 test("navigation keeps both neighbors during gaps and restores overlapping dialogue", () => {

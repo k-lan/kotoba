@@ -1,15 +1,12 @@
-import { useState } from "react";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
-import { Button, Input } from "../../ui.tsx";
-import { youtubeLink } from "./youtube.ts";
+import { Button } from "../../ui.tsx";
 
 interface Props {
   choose: () => void;
   write: () => void;
-  open: (video: { id: string; start: number }) => void;
 }
 
 const source =
@@ -22,89 +19,29 @@ const arrow = (
   />
 );
 
-export function Sources({ choose, write, open }: Props) {
-  const desktop = window.kotoba;
-  const hosted = !desktop && location.hostname === "fluffest.com";
-  const phone = hosted && matchMedia("(pointer: coarse) and (max-width: 960px)").matches;
-  const [expanded, expand] = useState(false);
-  const [link, setLink] = useState("");
-  const [invalid, mark] = useState(false);
+export function Sources({ choose, write }: Props) {
   return (
     <section aria-labelledby="sourceHeading">
       <h1 id="sourceHeading" className="sr-only">
         例文を集める
       </h1>
-      {hosted && (
-        <p className="mb-4 text-sm leading-6 text-subtle">
-          {phone
-            ? "YouTube や動画ファイルからの作成はパソコンでご利用ください。"
-            : "動画からの作成にはデスクトップアプリ、またはローカルヘルパー（pnpm mine）が必要です。"}
-        </p>
-      )}
-      {!phone && (
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
-          <Button
-            id="watch"
-            className={source}
-            aria-expanded={desktop ? undefined : expanded}
-            onClick={() => (desktop ? desktop.navigate("youtube") : expand(!expanded))}
-          >
-            <span className={heading}>
-              <YoutubeLogoIcon size={32} />
-              {arrow}
-            </span>
-            <span className="text-lg font-semibold text-ink">YouTube</span>
-          </Button>
-          <Button id="chooseMovie" className={source} onClick={choose}>
-            <span className={heading}>
-              <FilmStripIcon size={32} />
-              {arrow}
-            </span>
-            <span className="text-lg font-semibold text-ink">動画ファイル</span>
-          </Button>
-        </div>
-      )}
-      {expanded && (
-        <form
-          id="youtube"
-          className="mt-4 space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const video = youtubeLink(link);
-            if (video) open(video);
-            else mark(true);
-          }}
-        >
-          <label htmlFor="youtubeLink" className="sr-only">
-            YouTube のリンク
-          </label>
-          <div className="flex gap-2">
-            <Input
-              id="youtubeLink"
-              autoFocus
-              inputMode="url"
-              autoComplete="off"
-              value={link}
-              aria-invalid={invalid}
-              onChange={(event) => {
-                setLink(event.target.value);
-                mark(false);
-              }}
-              placeholder="YouTube のリンクを貼り付け"
-            />
-            <Button type="submit" variant="default" disabled={!link.trim()}>
-              開く
-            </Button>
-          </div>
-          {invalid && <p role="alert">YouTube の動画リンクを入力してください。</p>}
-        </form>
-      )}
-      <Button
-        id="writeCard"
-        variant={phone ? "default" : "ghost"}
-        className={phone ? "min-h-12 w-full" : "mt-3 -ml-3 px-3 text-sm text-subtle"}
-        onClick={write}
-      >
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
+        <Button id="watch" className={source} onClick={() => window.kotoba?.navigate("youtube")}>
+          <span className={heading}>
+            <YoutubeLogoIcon size={32} />
+            {arrow}
+          </span>
+          <span className="text-xl font-semibold">YouTube</span>
+        </Button>
+        <Button id="chooseMovie" className={source} onClick={choose}>
+          <span className={heading}>
+            <FilmStripIcon size={32} />
+            {arrow}
+          </span>
+          <span className="text-xl font-semibold">動画ファイル</span>
+        </Button>
+      </div>
+      <Button id="writeCard" variant="ghost" className="mt-3 -ml-3 px-3 text-sm text-subtle" onClick={write}>
         <PencilSimpleIcon size={18} />
         手入力でカードを作る
       </Button>
