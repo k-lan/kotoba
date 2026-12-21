@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from "react";
+import { useWindowKey } from "../../ui.tsx";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { undoWindowMs, type Creation } from "../../contracts.ts";
 import { timing, validate, type Save, type Selection, type UndoCreation } from "./model.ts";
@@ -12,9 +13,11 @@ export function useCards(save: Save, undo: UndoCreation) {
   const timer = useRef<number>(0);
   const [history, setHistory] = useState<(Creation & { until: number })[]>([]);
   const last = history.at(-1);
-  const mount = useCallback(() => () => {
-    pending.current?.abort();
-    clearTimeout(timer.current);
+  useEffect(function manageCapture() {
+    return () => {
+      pending.current?.abort();
+      clearTimeout(timer.current);
+    };
   }, []);
   function notify(text: typeof message, duration = 2500) {
     report(text);
@@ -51,19 +54,15 @@ export function useCards(save: Save, undo: UndoCreation) {
     }
     removal.mutate(last);
   }
-  function shortcuts() {
+  useWindowKey(event => {
     if (editing || busy || !last) return;
-    function key(event: KeyboardEvent) {
-      if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.repeat ||
-        event.shiftKey || event.altKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" ||
-        (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]"))) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      undoLast();
-    }
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }
+    if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.repeat ||
+      event.shiftKey || event.altKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" ||
+      (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]"))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    undoLast();
+  }, true);
   const status = typeof message === "string" ? message : <>
     カードを保存しました。
     {last?.receipt === message.saved &&
@@ -84,7 +83,8 @@ export function useCards(save: Save, undo: UndoCreation) {
       validate(clip, source.duration);
       const media = await source.capture(clip, signal);
       signal.throwIfAborted();
-      close(await save({ ja: cue.text.trim(), target, definition: "", checkTarget: true, ...media }));
+      const result = await save({ ja: cue.text.trim(), target, definition: "", checkTarget: true, ...media });
+      if (!signal.aborted) close(result);
     } catch (error) {
       if (!signal.aborted) report(error instanceof Error ? error.message : String(error));
     } finally {
@@ -94,5 +94,5 @@ export function useCards(save: Save, undo: UndoCreation) {
   }
   const editor = editing && <Editor selection={editing === "manual" ? undefined : editing} save={save} close={close} />;
   const notice = removal.isPending ? "保存を取り消し中…" : capturing ? "カードを保存中…" : status;
-  return { editing, edit, capturing, busy, notice, report, mount, mine, editor, shortcuts };
+  return { editing, edit, capturing, busy, notice, report, mine, editor };
 }

@@ -18,6 +18,8 @@ pnpm dev
 pnpm check
 ```
 
+Use `useEffect` only to synchronize with external systems such as playback, browser events and timers. Register each named effect in `externalEffects` in `tools/checker.mjs`. Derive values during render, handle user actions in event handlers and use React Query for data fetching.
+
 Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required.
 
 The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, tests and the production bundle.

@@ -1,5 +1,6 @@
 import type { MarkWord } from "../contracts.ts";
-import { useCallback, useRef, useState } from "react";
+import { useWindowKey } from "../ui.tsx";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useMeaning, splitWords, type Lookup, locate, readSubtitles, recentClip, useCards, type Annotate, type Cue, type Save, type UndoCreation } from "../features/mining/index.ts";
 import { streamingSource } from "./capture.ts";
@@ -27,7 +28,7 @@ type Props = {
 
 export function Overlay({ host, video, player, id, active, connect, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
-  const { editor, capturing, busy, notice: cardNotice, shortcuts, report, mount, mine } = useCards(save, undo);
+  const { editor, capturing, busy, notice: cardNotice, report, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
   const [generated, setGenerated] = useState<Cue[]>();
   const [generating, setGenerating] = useState(false);
@@ -80,8 +81,10 @@ export function Overlay({ host, video, player, id, active, connect, lookup, mark
       setGenerating(false);
     }
   }
-  const follow = useCallback(() => {
-    if (editor || capturing) return;
+  const paused = !!editor || capturing;
+  const clearMeaning = useEffectEvent(meaning.clear);
+  useEffect(function followCaptions() {
+    if (paused) return;
     let index = -1;
     let pinned = false;
     function reset() {
@@ -125,13 +128,14 @@ export function Overlay({ host, video, player, id, active, connect, lookup, mark
     update();
     const timer = window.setInterval(update, 80);
     video.addEventListener("seeking", reset);
-    video.addEventListener("play", meaning.clear);
+    const clear = () => clearMeaning();
+    video.addEventListener("play", clear);
     return () => {
       clearInterval(timer);
       video.removeEventListener("seeking", reset);
-      video.removeEventListener("play", meaning.clear);
+      video.removeEventListener("play", clear);
     };
-  }, [lines, video, player, active, automatic, secondary, !!editor, capturing]);
+  }, [lines, video, player, active, automatic, secondary, paused]);
 
   async function select(cue?: Cue, target = "", preview = false) {
     if (!active() || !Number.isFinite(video.duration) || !video.duration || busy || editor) return;
@@ -156,37 +160,37 @@ export function Overlay({ host, video, player, id, active, connect, lookup, mark
     void video.play().catch(() => {});
   }
 
-  function controls(container: HTMLDivElement) {
-    function key(event: KeyboardEvent) {
-      if (!active() || !event.isTrusted || editor) return;
-      if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]")) return;
-      if (!busy && meaning.shortcut(event, container)) return;
-      const action = shortcut(event);
-      if (!action || (action === "copy" && !line)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (busy || event.repeat) return;
-      const target = meaning.picked?.cue === line ? meaning.picked?.text ?? "" : "";
-      switch (action) {
-        case "save": void select(line, target); break;
-        case "edit": void select(line, target, true); break;
-        case "secondary": translate(!secondary); break;
-        case "hide": meaning.clear(); hide(!hidden); break;
-        case "previous": jump(previous); break;
-        case "replay": jump(line ?? previous); break;
-        case "next": if (lines) jump(lines[locate(lines, line?.start ?? video.currentTime).next]); break;
-        case "menu": command("toggle"); break;
-        case "browser": command("transcript"); break;
-        case "copy": if (line) void navigator.clipboard.writeText(line.text).catch(() => report("コピーできません。"));
-      }
+  const workspace = useRef<HTMLDivElement>(null);
+  useWindowKey(event => {
+    const container = workspace.current;
+    if (!container) return;
+    if (!active() || !event.isTrusted || editor) return;
+    if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]")) return;
+    if (!busy && meaning.shortcut(event, container)) return;
+    const action = shortcut(event);
+    if (!action || (action === "copy" && !line)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (busy || event.repeat) return;
+    const target = meaning.picked?.cue === line ? meaning.picked?.text ?? "" : "";
+    switch (action) {
+      case "save": void select(line, target); break;
+      case "edit": void select(line, target, true); break;
+      case "secondary": translate(!secondary); break;
+      case "hide": meaning.clear(); hide(!hidden); break;
+      case "previous": jump(previous); break;
+      case "replay": jump(line ?? previous); break;
+      case "next": if (lines) jump(lines[locate(lines, line?.start ?? video.currentTime).next]); break;
+      case "menu": command("toggle"); break;
+      case "browser": command("transcript"); break;
+      case "copy": if (line) void navigator.clipboard.writeText(line.text).catch(() => report("コピーできません。"));
     }
-    window.addEventListener("keydown", key, true);
-    host.toggleAttribute("data-caption", hidden || !!line || !!lines?.length);
-    return () => {
-      window.removeEventListener("keydown", key, true);
-      host.removeAttribute("data-caption");
-    };
-  }
+  }, true);
+  const hideNativeCaptions = hidden || !!line || !!lines?.length;
+  useEffect(function syncNativeCaptions() {
+    host.toggleAttribute("data-caption", hideNativeCaptions);
+    return () => host.removeAttribute("data-caption");
+  }, [host, hideNativeCaptions]);
 
   async function subtitles(input: HTMLInputElement) {
     const chosen = input.files?.[0];
@@ -204,11 +208,8 @@ export function Overlay({ host, video, player, id, active, connect, lookup, mark
   const hint = words.error?.message ||
     (!line && !lines?.length && (subs.isFetching ? "日本語字幕を取得中…" : "YouTubeで字幕をオンにするか、字幕を追加してください。"));
   const notice = cardNotice || (open && hint);
-  return <div ref={controls} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
+  return <div ref={workspace} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onKeyUp={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
-    <span hidden ref={mount} />
-    <span hidden ref={shortcuts} />
-    <span hidden ref={follow} />
     <div id="dock" data-menu={panel.menu}>
       <button id="launcher" aria-label="字幕とカード" title="字幕とカード (Shift+G)"
         aria-controls="tools" inert={panel.menu !== "compact"} onClick={() => command("toggle")}>

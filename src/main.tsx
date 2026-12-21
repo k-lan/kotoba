@@ -1,5 +1,5 @@
 import { api } from "./contracts.ts";
-import { lazy, Suspense, useMemo, createContext, useContext, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, createContext, useContext, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -15,7 +15,7 @@ import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { DesktopBar } from "./features/desktop/index.ts";
 import { Button, LoadingRows } from "./ui.tsx";
 import { Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";
-import { Review, cleanText, enableShake, prepareAudio, pronounce, silence } from "./features/flashcards/index.ts";
+import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
   undoCreation,
@@ -112,6 +112,25 @@ function useShell() {
   }
   const [wordFirst, setWordFirst] = useState(() => localStorage.getItem("reviewPrompt") === "word");
   const [enabled, toggle] = useState<boolean | null>(false);
+  const onShake = useEffectEvent(() => {
+    if (study.last && performance.now() - study.last.at < 15000 && !document.querySelector(".editing")) study.undo();
+  });
+  useEffect(function watchReviewMotion() {
+    if (!enabled || !reviewing) return;
+    return listenForShake(() => onShake());
+  }, [enabled, reviewing]);
+
+  const onCreation = useEffectEvent(study.refresh);
+  useEffect(function listenForStudyChanges() {
+    const refresh = () => onCreation();
+    window.addEventListener("kotoba-word-marked", refreshWords);
+    window.addEventListener("kotoba-card-created", refresh);
+    return () => {
+      window.removeEventListener("kotoba-word-marked", refreshWords);
+      window.removeEventListener("kotoba-card-created", refresh);
+    };
+  }, []);
+
   const actions = {
     track,
     examples: (term: string, reading: string) => {
@@ -139,7 +158,7 @@ function useShell() {
     stats: () => open("statistics"),
     refresh: study.refresh,
     logout: study.logout,
-    shake,
+    requestShake,
     pronounce: (name: string, report: (text: string) => void) =>
       pronounce(client.fetchQuery(mediaQuery(name)), report),
     enabled,
@@ -165,11 +184,6 @@ function useShell() {
   };
 }
 
-const shake = enableShake(() => {
-  if (location.pathname === "/review" && !document.querySelector(".editing"))
-    window.dispatchEvent(new Event("review-undo"));
-});
-
 function Shell() {
   const page = useShell();
   const { dialog, open, word, dismiss, actions, study, reviewing } = page;
@@ -192,19 +206,6 @@ function Shell() {
             ? "max-w-230"
             : "pb-[env(safe-area-inset-bottom)] has-[#workspace]:[&>#navigation]:hidden")
         }
-        ref={() => {
-          const onShake = () => {
-            if (reviewing && study.last && performance.now() - study.last.at < 15000) study.undo();
-          };
-          window.addEventListener("review-undo", onShake);
-          window.addEventListener("kotoba-word-marked", refreshWords);
-          window.addEventListener("kotoba-card-created", study.refresh);
-          return () => {
-            window.removeEventListener("review-undo", onShake);
-            window.removeEventListener("kotoba-word-marked", refreshWords);
-            window.removeEventListener("kotoba-card-created", study.refresh);
-          };
-        }}
       >
         <p
           role="status"

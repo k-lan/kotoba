@@ -1,5 +1,6 @@
 import type { MarkWord } from "../../contracts.ts";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useWindowKey } from "../../ui.tsx";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { label, preferred, type LocalVideo } from "./local.ts";
 import { clock, locate, pausedCue, recentClip, type Annotate, type Selection } from "./model.ts";
@@ -96,7 +97,7 @@ export function Player({ markWord, file, external, annotate, choose, mine }: Pro
       if (url.startsWith("blob:")) URL.revokeObjectURL(url);
     };
   }, [playback.data]);
-  const bindText = useCallback(() => {
+  useEffect(function syncSubtitleTrack() {
     if (!track) return;
     track.mode = "showing";
     pin(-1);
@@ -142,30 +143,29 @@ export function Player({ markWord, file, external, annotate, choose, mine }: Pro
     const following = lines.slice(index < 0 ? at.next : index + 1);
     mine({ source: file.source(audio), cue, following, time, target }, preview);
   }
-  function keys(container: HTMLDivElement) {
-    function handle(event: KeyboardEvent) {
-      if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-        (event.target instanceof Element && event.target.matches("input,select,textarea"))) return;
-      if (meaning.shortcut(event, container)) return;
-      const key = event.key.toLowerCase();
-      if ((key === "q" || key === "m" || key === "e") && !event.repeat) {
-        const picked = meaning.picked;
-        select(picked?.cue, picked?.text ?? "", key === "e" || event.shiftKey);
-      }
-      else if (key === "r") jump(current, true);
-      else if (event.target === video.current) return;
-      else if (key === "arrowleft") jump(previous);
-      else if (key === "arrowright") jump(next);
-      else return;
-      event.preventDefault();
+  const workspace = useRef<HTMLDivElement>(null);
+  useWindowKey(event => {
+    const container = workspace.current;
+    if (!container) return;
+    if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+      (event.target instanceof Element && event.target.matches("input,select,textarea"))) return;
+    if (meaning.shortcut(event, container)) return;
+    const key = event.key.toLowerCase();
+    if ((key === "q" || key === "m" || key === "e") && !event.repeat) {
+      const picked = meaning.picked;
+      select(picked?.cue, picked?.text ?? "", key === "e" || event.shiftKey);
     }
-    window.addEventListener("keydown", handle);
-    return () => window.removeEventListener("keydown", handle);
-  }
+    else if (key === "r") jump(current, true);
+    else if (event.target === video.current) return;
+    else if (key === "arrowleft") jump(previous);
+    else if (key === "arrowright") jump(next);
+    else return;
+    event.preventDefault();
+  });
 
   const term = search.trim().toLowerCase();
   const noResults = term && !lines.some(line => line.text.toLowerCase().includes(term));
-  return <div id="workspace" ref={keys}>
+  return <div id="workspace" ref={workspace}>
     <div className="mine-player">
       {playback.data ? <video id="movie" ref={bindVideo} controls playsInline
         onError={() => fail(true)}
@@ -211,7 +211,7 @@ export function Player({ markWord, file, external, annotate, choose, mine }: Pro
         <label><input type="checkbox" checked={compatible} onChange={e => { fail(false); setTrack(undefined); convert(e.target.checked); }} />互換モード</label>
       </div>
     </div>
-    <div id="transcript" ref={bindText}>
+    <div id="transcript">
       <input id="findLine" type="search" placeholder="字幕を検索" value={search} onChange={e => filter(e.target.value)} />
       <div id="lines">
         {lines.map((line, i) => line.text.toLowerCase().includes(term) &&

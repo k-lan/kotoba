@@ -1,5 +1,6 @@
 import { annotated, type Analysis } from "./language.ts";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useWindowKey } from "../../ui.tsx";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
@@ -91,7 +92,7 @@ export function Review({
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
   const pointer = useRef<PointerEvent | undefined>(undefined);
   const listening = !wordFirst && !!(audio || audioPending);
-  const { wave, slider, progress, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip } =
+  const { wave, slider, progress, seek, timer, attempt, shown, status, mount, manualPlay, flip } =
     useAttempt(!!note, audio, listening, observe);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
@@ -151,9 +152,19 @@ export function Review({
       setError(reason instanceof Error ? reason.message : "保存できませんでした。");
     }
   }
-  const bind = interactions({
-    pointer, editing: !!draft, saving, shown, flip, rate, save, cancel: () => setDraft(undefined), undo, back, manualPlay,
+  const editing = !!draft;
+  const { bind, key, outside } = interactions({
+    pointer, editing, saving, shown, flip, rate, save, cancel: () => setDraft(undefined), undo, back, manualPlay,
   });
+
+  useWindowKey(key);
+  const onOutside = useEffectEvent(outside);
+  useEffect(function listenForOutsideSave() {
+    if (!editing) return;
+    const click = (event: MouseEvent) => onOutside(event);
+    document.addEventListener("click", click, true);
+    return () => document.removeEventListener("click", click, true);
+  }, [editing]);
 
   return (
     <div className="contents" ref={bind}>
@@ -232,7 +243,6 @@ export function Review({
               </h1>
             )}
             <div
-              ref={autoplay}
               hidden={!shown}
               id="context"
               className="ui-enter flex w-full flex-col items-center gap-3 md:flex-row md:gap-6"

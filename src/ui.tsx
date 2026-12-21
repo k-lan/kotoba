@@ -1,5 +1,6 @@
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { useEffect, useEffectEvent } from "react";
 import type * as React from "react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -11,6 +12,15 @@ import {
   Select as SelectPrimitive,
   DropdownMenu as DropdownMenuPrimitive,
 } from "radix-ui";
+
+export function useWindowKey(handler: (event: KeyboardEvent) => void, capture = false) {
+  const onKey = useEffectEvent(handler);
+  useEffect(function listenForKeys() {
+    const key = (event: KeyboardEvent) => onKey(event);
+    window.addEventListener("keydown", key, capture);
+    return () => window.removeEventListener("keydown", key, capture);
+  }, [capture]);
+}
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

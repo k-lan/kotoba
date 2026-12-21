@@ -29,9 +29,19 @@ export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => 
   article.onclick = finish;
 }
 
-export function enableShake(undo: () => void) {
-  if (typeof DeviceMotionEvent === "undefined" || !navigator.maxTouchPoints) return;
+async function requestMotion() {
+  try {
+    if ("requestPermission" in DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function")
+      return await DeviceMotionEvent.requestPermission() === "granted";
+    return true;
+  } catch {
+    return false;
+  }
+}
 
+export const requestShake = typeof DeviceMotionEvent !== "undefined" && navigator.maxTouchPoints ? requestMotion : undefined;
+
+export function listenForShake(undo: () => void) {
   let previous = 0;
   let last = -Infinity;
   function motion(event: DeviceMotionEvent) {
@@ -51,17 +61,6 @@ export function enableShake(undo: () => void) {
       undo();
     }
   }
-  return async (enable: boolean) => {
-    if (enable) {
-      try {
-        if ("requestPermission" in DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function"
-          && await DeviceMotionEvent.requestPermission() !== "granted") throw new Error();
-      } catch {
-        return false;
-      }
-      last = -Infinity;
-      window.addEventListener("devicemotion", motion);
-    } else window.removeEventListener("devicemotion", motion);
-    return true;
-  };
+  window.addEventListener("devicemotion", motion);
+  return () => window.removeEventListener("devicemotion", motion);
 }

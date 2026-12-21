@@ -141,17 +141,15 @@ test("both halves reveal, then grade across the midpoint, leaving controls and s
     if (before < 3) assert.equal(events.length, before + 1);
     article.onclick({...event,timeStamp:220});
   }
-  const cleanup = interactions({...bindings, shown:false})(root);
+  interactions({...bindings, shown:false}).bind(root);
   tap(15);
   tap(160,false,false,"mouse");
   tap(305,false,false,"pen");
   tap(15,true);
   tap(305,false,true);
-  cleanup();
-  const finish = interactions({...bindings, shown:true})(root);
+  interactions({...bindings, shown:true}).bind(root);
   for (const x of [15,159,160,305]) tap(x);
   tap(159,true);
-  finish();
   assert.deepEqual(events, ["flip","flip","flip",0,0,2,2]);
 });
 
@@ -173,4 +171,55 @@ test("the audio envelope follows loudness at 24 frames per second and handles si
   assert.equal(values.length,24);
   assert.deepEqual([...values.slice(0,4)], [0,0.5,1,0]);
   assert.equal(envelope(new Float32Array(1),8000)[0],0);
+});
+
+test("shake detection ignores single peaks and stops on cleanup", async t => {
+  const { listenForShake } = await import("../src/features/flashcards/gestures.ts");
+  const target = new EventTarget();
+  globalThis.window = target;
+  globalThis.document = { hidden: false, querySelector: () => null };
+  t.after(() => { delete globalThis.window; delete globalThis.document; });
+  let undos = 0;
+  const stop = listenForShake(() => undos++);
+  function peak(time) {
+    for (const x of [10, 30]) {
+      const event = new Event("devicemotion");
+      Object.defineProperty(event, "timeStamp", { value: time });
+      event.accelerationIncludingGravity = { x, y: 0, z: 0 };
+      target.dispatchEvent(event);
+    }
+  }
+  peak(100);
+  assert.equal(undos, 0);
+  peak(300);
+  assert.equal(undos, 1);
+  stop();
+  peak(3000);
+  peak(3200);
+  assert.equal(undos, 1);
+});
+
+test("review shortcuts follow the active side and leave editing and dialogs alone", async t => {
+  const { interactions } = await import("../src/features/flashcards/interactions.ts");
+  const events = [];
+  let dialog = false;
+  globalThis.document = { querySelector: () => dialog };
+  globalThis.HTMLButtonElement = class {};
+  globalThis.HTMLElement = class {};
+  t.after(() => { delete globalThis.document; delete globalThis.HTMLButtonElement; delete globalThis.HTMLElement; });
+  function press(key, state = {}) {
+    interactions({
+      flip: () => events.push("flip"), rate: index => events.push(index), manualPlay: () => events.push("play"),
+      cancel: () => events.push("cancel"), ...state,
+    }).key({ key, code: key === " " ? "Space" : key, preventDefault() {} });
+  }
+  press(" ");
+  press(" ", { shown: true });
+  press("r");
+  press("r", { editing: true });
+  press("Escape", { editing: true });
+  press("r", { saving: true });
+  dialog = true;
+  press(" ");
+  assert.deepEqual(events, ["flip", 2, "play", "cancel"]);
 });

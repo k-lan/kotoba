@@ -1,5 +1,5 @@
 import type { MarkWord } from "../../contracts.ts";
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { Sources } from "./sources.tsx";
 import { Button } from "../../ui.tsx";
@@ -22,12 +22,12 @@ export function Mining({ markWord, annotate, save, undo, children }: Props) {
   function attach(file?: File) {
     setExternal(file && { file, id: crypto.randomUUID() });
   }
-  const { editing, edit, busy, notice, shortcuts, report, mount: cards, mine, editor } = useCards(save, undo);
+  const { editing, edit, busy, notice, report, mine, editor } = useCards(save, undo);
   const [opening, wait] = useState(false);
   const session = useRef<AbortController | null>(null);
   const movieFile = useRef<HTMLInputElement>(null);
   const subtitleFile = useRef<HTMLInputElement>(null);
-  const mount = useCallback(() => {
+  useEffect(function manageVideoSession() {
     const release = () => session.current?.abort();
     window.addEventListener("pagehide", release);
     return () => {
@@ -80,7 +80,6 @@ export function Mining({ markWord, annotate, save, undo, children }: Props) {
     <div
       id="mining"
       aria-busy={busy}
-      ref={mount}
       className="w-full min-h-0 flex-1 overflow-auto px-4 pb-6 sm:px-6"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -140,9 +139,7 @@ export function Mining({ markWord, annotate, save, undo, children }: Props) {
           {children}
         </div>
       )}
-      <span hidden ref={shortcuts} />
       <p
-        ref={cards}
         role="status"
         id="mineStatus"
         className="mx-auto mt-4 max-w-[792px] text-sm text-subtle empty:hidden"

@@ -50,3 +50,19 @@ test("the YouTube player uses public features and keeps its bridge private", () 
   assert.throws(() => check("src/youtube/youtube.tsx", 'import "../features/mining/editor.tsx"'), /boundary/);
   assert.throws(() => check(feature, 'import "../../youtube/bridge.ts"'), /boundary/);
 });
+
+test("only reviewed external effects can run in their owning module", () => {
+  const check = createChecker();
+  const file = "src/features/flashcards/attempt.ts";
+  const effect = 'useEffect(function autoplayCard() { play(); }, [play]);';
+  check(file, 'import { useEffect } from "react";' + effect);
+  assert.throws(() => check(feature, effect), /No useEffect/);
+  for (const source of [
+    'import { useEffect as effect } from "react";',
+    'useEffect(() => setValue(input), [input]);',
+    'useEffect(function load() { fetch(url); }, [url]);',
+    'useEffect(autoplayCard, [play]);',
+    'React.useEffect(function autoplayCard() {}, []);',
+    effect + effect,
+  ]) assert.throws(() => check(file, source), /No useEffect/);
+});
