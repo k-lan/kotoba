@@ -3,7 +3,6 @@ import { useWindowKey } from "../../ui.tsx";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
-import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { alignWords, cleanText, definitionParts, editableDefinition } from "./definition.ts";
 import { trackPosition } from "./gestures.ts";
@@ -36,7 +35,7 @@ interface Props {
   back: () => void;
   edit: (after: Fields) => Promise<void>;
   lookup: Lookup;
-  children: ReactNode;
+  children: (edit: { begin: () => void; disabled: boolean } | undefined) => ReactNode;
 }
 
 function Sentence({
@@ -228,12 +227,7 @@ export function Review({
         >
           <span className="max-[420px]:sr-only">残り</span>{due}枚
         </span>
-        {shown && (
-          <Button id="edit" size="icon" className="ui-enter" onClick={begin} disabled={!canEdit} aria-label="カードを編集">
-            <PencilSimpleIcon size={21} />
-          </Button>
-        )}
-        {children}
+        {children(shown ? { begin, disabled: !canEdit } : undefined)}
       </header>
       {loading && (
         <div className="m-auto grid w-2/3 max-w-80 justify-items-center gap-4" role="status" aria-label="読み込み中">

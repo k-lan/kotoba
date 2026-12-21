@@ -1,10 +1,13 @@
+import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
+import { ListBulletsIcon } from "@phosphor-icons/react/ListBullets";
+import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { ChartBarIcon } from "@phosphor-icons/react/ChartBar";
 import { EqualsIcon } from "@phosphor-icons/react/Equals";
 import { DeviceMobileIcon } from "@phosphor-icons/react/DeviceMobile";
 import { SignOutIcon } from "@phosphor-icons/react/SignOut";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Button,
   DropdownMenu,
@@ -27,7 +30,14 @@ interface Actions {
   toggle: (value: boolean | null) => void;
 }
 
-export function Menu({ actions }: { actions: Actions }) {
+interface ReviewTools {
+  edit: { begin: () => void; disabled: boolean } | undefined;
+  dictionary: () => void;
+  words: () => void;
+}
+
+export function Menu({ actions, review }: { actions: Actions; review?: ReviewTools }) {
+  const editAfterClose = useRef(false);
   const { enabled: shake, toggle: setShake, requestShake } = actions;
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "system");
   function choose(next: string) {
@@ -50,9 +60,33 @@ export function Menu({ actions }: { actions: Actions }) {
       <DropdownMenuContent
         align="end"
         collisionPadding={12}
-        onCloseAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (editAfterClose.current) {
+            editAfterClose.current = false;
+            review?.edit?.begin();
+          }
+        }}
         className="w-60 p-1.5 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:gap-3"
       >
+        {review && (
+          <>
+            {review.edit && (
+              <DropdownMenuItem id="edit" onSelect={() => { editAfterClose.current = true; }} disabled={review.edit.disabled}>
+                <PencilSimpleIcon />
+                カードを編集
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem id="openDictionary" onSelect={review.dictionary}>
+              <BookOpenIcon />
+              辞書
+            </DropdownMenuItem>
+            <DropdownMenuItem id="vocab" onSelect={review.words}>
+              <ListBulletsIcon />
+              単語帳
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuItem id="statsButton" onSelect={actions.stats}>
           <ChartBarIcon />
           統計

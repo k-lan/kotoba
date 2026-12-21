@@ -13,9 +13,8 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { Button, LoadingRows } from "./ui.tsx";
+import { LoadingRows } from "./ui.tsx";
 import { Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
@@ -319,27 +318,6 @@ function Language() {
   );
 }
 
-function Tools() {
-  const { actions, open } = usePage();
-  return (
-    <>
-      <Button
-        id="openDictionary"
-        aria-label="辞書"
-        className="gap-1.5 px-3 max-[420px]:size-11 max-[420px]:p-0"
-        onClick={() => actions.dictionary("")}
-      >
-        <BookOpenIcon size={19} />
-        <span className="max-[420px]:hidden">辞書</span>
-      </Button>
-      <Button className="px-3 max-[360px]:px-2" id="vocab" onClick={() => open("words")}>
-        単語
-      </Button>
-      <Menu actions={actions} />
-    </>
-  );
-}
-
 async function refreshWords() {
   await Promise.all([wordsQuery, progressQuery].map(query => client.invalidateQueries({ queryKey: query.queryKey })));
 }
@@ -419,7 +397,7 @@ function Home() {
 }
 
 function Study() {
-  const { study, lookup, observe, actions } = usePage();
+  const { study, lookup, observe, actions, open } = usePage();
   const { card, last, undo } = study;
   const back = () => {
     if (router.history.canGoBack()) router.history.back();
@@ -450,7 +428,7 @@ function Study() {
       edit={study.edit}
       lookup={lookup}
     >
-      <Tools />
+      {edit => <Menu actions={actions} review={{ edit, dictionary: () => actions.dictionary(""), words: () => open("words") }} />}
     </Review>
     {last && (last.rating === 0 || last.rating === 2) && performance.now() - last.at < 650 && (
       <svg key={last.at} className={last.rating === 2 ? "grade-feedback correct" : "grade-feedback"} viewBox="0 0 24 24" role="img"
