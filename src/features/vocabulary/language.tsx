@@ -11,27 +11,29 @@ export function LanguagePage({
   children,
   session,
   clean,
+  lookup,
 }: {
   view: string | undefined;
   change: (view: string) => void;
   children: ReactNode;
   session: string;
   clean: (text: string) => string;
+  lookup: (detail: readonly string[], anchor: HTMLElement) => void;
 }) {
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-[calc(var(--container-page)+3rem)] flex-1 flex-col px-4 pt-4 pb-3 sm:px-6 sm:pt-10 compact:pt-0">
-      {view && (
+      {view === "dictionary" && (
         <div className="flex items-center gap-3 pb-3">
-          <Button size="icon" aria-label="ことばに戻る" onClick={() => change("")}>
+          <Button size="icon" aria-label="単語帳に戻る" onClick={() => change("")}>
             <CaretLeftIcon size={18} />
           </Button>
-          <h1 className="text-lg font-semibold">{view === "expressions" ? "言えなかった表現" : "辞書"}</h1>
+          <h1 className="text-lg font-semibold">辞書</h1>
         </div>
       )}
       <div key={view} className="ui-enter -mx-1 min-h-0 flex-1 overflow-auto px-1 pb-1">
         {view === "expressions" ? (
           <Suspense fallback={<LoadingRows />}>
-            <Expressions />
+            <Expressions leave={() => change("")} lookup={lookup} />
           </Suspense>
         ) : view === "dictionary" ? (
           <Suspense fallback={<LoadingRows />}>

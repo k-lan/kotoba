@@ -303,7 +303,7 @@ function Vocabulary({ browse }: { browse?: (view: string) => void }) {
 }
 
 function Language() {
-  const { dismiss } = usePage();
+  const { dismiss, lookup } = usePage();
   const { tab } = words.useSearch();
   function change(next: string) {
     dismiss();
@@ -313,7 +313,7 @@ function Language() {
     });
   }
   return (
-    <LanguagePage view={tab} change={change} session={session} clean={cleanText}>
+    <LanguagePage view={tab} change={change} session={session} clean={cleanText} lookup={lookup}>
       <Vocabulary browse={change} />
     </LanguagePage>
   );

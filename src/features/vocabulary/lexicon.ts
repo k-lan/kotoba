@@ -64,6 +64,17 @@ async function readPart(text: string): Promise<Hit[]> {
   return tokens.flatMap(({ word, text, path }) => (word ? [{ word, path, surface: text }] : []));
 }
 
+export async function readSentence(text: string) {
+  const { tokens } = await readText(text, options);
+  return tokens.map(({ text, word }) => ({
+    text,
+    detail:
+      word && !/^[ぁ-ゖ]$/.test(text)
+        ? [text, word.reading, "", "", "", word.written === text ? "" : word.written]
+        : undefined,
+  }));
+}
+
 export async function search(text: string): Promise<Hit[]> {
   const query = text.normalize("NFKC").trim();
   if (!query || query.length > 100) return [];
