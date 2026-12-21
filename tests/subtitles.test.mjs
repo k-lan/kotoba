@@ -31,6 +31,33 @@ test("short answers, dependent clauses and natural pauses survive inaccurate mod
   }
 });
 
+test("punctuation prefixed to a timed number ends the preceding sentence even on cache hits", () => {
+  const timed = [
+    { text: "明日は休みです", start: 0, end: 1.4 },
+    { text: "。3", start: 1.9, end: 2.1 },
+    { text: "日後に会おう。", start: 2.1, end: 3.5 },
+  ];
+  const cues = groupWords(timed, 4);
+  assert.deepEqual(cues.map(c => c.text), ["明日は休みです。", "3日後に会おう。"]);
+  assert.ok(cues[0].end < 1.9 && cues[1].start <= 1.9);
+  assert.equal(timed[1].text, "。3");
+  assert.deepEqual(groupWords(timed, 4, new Set([1])), cues);
+});
+
+test("hesitations do not strand a verb or a particle, and long sentences split at a comma", () => {
+  const timed = [
+    ["会えると", 0, 1], ["思います。", 1.72, 2.4],
+    ["明日", 3, 3.4], ["の、", 4.43, 4.8], ["予定です。", 6.6, 7.4],
+    ["先週駅前でとても安い果物を買ったんです", 8, 11], ["けど、", 11, 11.4],
+    ["もう全部食べてしまったので", 11.4, 14.5], ["明日また買いに行こうと思っています。", 14.5, 17],
+  ].map(([text, start, end]) => ({ text, start, end }));
+  const cues = groupWords(timed, 18);
+  assert.deepEqual(cues.map(c => c.text), [
+    "会えると思います。", "明日の、", "予定です。",
+    "先週駅前でとても安い果物を買ったんですけど、", "もう全部食べてしまったので明日また買いに行こうと思っています。",
+  ]);
+});
+
 test("speaker changes, overlapping speech, pauses, quotations and malformed times", () => {
   const line = [
     { text: "「本当？", start: 1, end: 2, speaker: 1 },

@@ -85,7 +85,7 @@ export async function youtubeAudio(id, root, duration, signal) {
       "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist", "--no-progress",
       "--js-runtimes", "node:" + process.execPath, "--abort-on-unavailable-fragments",
       "--match-filter", "duration <= 7140 & live_status!=is_live & live_status!=is_upcoming & live_status!=post_live",
-      "--max-filesize", "256M", "--format", "ba[language^=ja]/ba[language=?ja]/ba[language=und]",
+      "--max-filesize", "256M", "--format", "ba[language^=ja]/ba[language=?ja]/ba[language=und]/ba",
       "--output", "source.%(ext)s", "--print", "after_move:filepath", "--no-simulate",
       "--", "https://www.youtube.com/watch?v=" + id,
     ], {
