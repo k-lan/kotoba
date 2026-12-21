@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { replay, silence } from "./audio.ts";
+import { audioVisibility, replay, silence } from "./audio.ts";
 import { attachTimer, reviewTimer } from "./timer.ts";
 
 export function useAttempt(
@@ -49,8 +49,20 @@ export function useAttempt(
   }, [audio, attempt, progress]);
   useEffect(function autoplayCard() {
     if (!active) return;
-    if (!document.hidden && (shown || listening)) play();
-    return silence;
+    if (!shown && !listening) return;
+    if (!document.hidden) play();
+    let pending = document.hidden;
+    const change = () => {
+      if (!document.hidden && pending) {
+        pending = false;
+        play();
+      } else audioVisibility();
+    };
+    document.addEventListener("visibilitychange", change);
+    return () => {
+      document.removeEventListener("visibilitychange", change);
+      silence();
+    };
   }, [active, play, shown, listening]);
 
   function seek(position: number) {

@@ -8,7 +8,7 @@ export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => 
     cancel();
     if (document.querySelector('[data-slot="word-popover"]')) return;
     if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
-    if (!event.target.closest("button, a, input, select, textarea")) pointer.current = event;
+    if (!event.target.closest("button, a, input, select, textarea, [data-playback]")) pointer.current = event;
   };
   article.onpointermove = event => {
     if (pointer.current && Math.hypot(event.clientX-pointer.current.clientX, event.clientY-pointer.current.clientY) > 12) cancel();

@@ -69,3 +69,66 @@ test("preloaded audio finds newly mounted bars and a late end cannot undo a seek
   await play(0.3);
   assert.equal(progress, 0.3);
 });
+
+test("returning to a review restarts only interrupted audio and escapes a stuck Safari resume", async t => {
+  const { audioVisibility, replay, silence } = await import("../src/features/flashcards/audio.ts?foreground");
+  const calls = [];
+  let state = "running";
+  let unblock;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  Object.defineProperty(navigator, "userActivation", { configurable:true, value:{isActive:true} });
+  globalThis.document = {hidden:false};
+  globalThis.AudioContext = class {
+    get state() { return state; }
+    currentTime = 0;
+    resume() { return new Promise(resolve => { unblock = resolve; }); }
+    async close() { calls.push("close"); }
+    async decodeAudioData() {
+      return {duration:2, getChannelData:()=>new Float32Array(8000),sampleRate:8000};
+    }
+    createBufferSource() {
+      return { connect() {}, disconnect() {}, start() { calls.push("start"); }, stop() { calls.push("stop"); } };
+    }
+  };
+  globalThis.Audio = class {
+    async play() { calls.push("fallback"); }
+    pause() {}
+    removeAttribute() {}
+  };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  t.after(() => {
+    silence();
+    delete navigator.userActivation;
+    for (const key of ["AudioContext","Audio","document","requestAnimationFrame","cancelAnimationFrame"]) delete globalThis[key];
+  });
+  const file = new File(["clip"], "clip.wav");
+  const play = () => replay(file, () => {}, {wave:{current:null},started() {},progress() {},position:0});
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  function visible(value) {
+    document.hidden = !value;
+    audioVisibility();
+  }
+  play();
+  await flush();
+  visible(false);
+  visible(true);
+  await flush();
+  assert.deepEqual(calls, ["start","stop","start"]);
+  silence();
+  visible(false);
+  visible(true);
+  await flush();
+  assert.deepEqual(calls, ["start","stop","start","stop"]);
+  state = "interrupted";
+  play();
+  t.mock.timers.tick(800);
+  state = "running";
+  unblock();
+  await flush();
+  assert.deepEqual(calls.slice(4), ["close","fallback"]);
+  play();
+  await flush();
+  t.mock.timers.tick(800);
+  assert.deepEqual(calls.slice(6), ["start","stop","close","fallback"]);
+});

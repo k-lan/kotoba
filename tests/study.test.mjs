@@ -40,6 +40,16 @@ test("unmarked definitions and edited sentences keep their visible text", async 
   assert.deepEqual(alignWords("この本だ。",tokens),["この",book,"だ。"]);
 });
 
+test("review and edit keep definition breaks and separate joined dictionary entries", async () => {
+  const { definitionParts, editableDefinition } = await import("../src/features/flashcards/definition.ts");
+  const raw = "朝 ★★・ morning・ early (time)夜 (よる) ★★★・ night";
+  const expected = "朝 ★★\n・ morning\n・ early (time)\n夜 (よる) ★★★\n・ night";
+  assert.deepEqual(definitionParts(raw), [expected]);
+  assert.equal(editableDefinition(expected), expected);
+  assert.equal(editableDefinition("一\r\n\r\n二<br>三・four"), "一\n\n二\n三・four");
+  assert.deepEqual(definitionParts("a\n\n朝[あさ]<br/>b"), ["a\n\n", {word:"朝",reading:"あさ"}, "\nb"]);
+});
+
 test("vocabulary shares pending work and retries failed preloads", async t => {
   const {QueryClient} = await import("@tanstack/react-query");
   const {wordsQuery} = await import("../src/features/vocabulary/data.ts");

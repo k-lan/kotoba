@@ -5,7 +5,7 @@ import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
-import { alignWords, cleanText, definitionParts } from "./definition.ts";
+import { alignWords, cleanText, definitionParts, editableDefinition } from "./definition.ts";
 import { trackPosition } from "./gestures.ts";
 import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
@@ -120,7 +120,7 @@ export function Review({
     setDraft({
       ja: cleanText(note.ja),
       target: cleanText(target),
-      definition: cleanText(definition),
+      definition: editableDefinition(definition),
     });
   }
   async function save() {
@@ -132,13 +132,13 @@ export function Review({
     if (
       draft.ja.trim() === cleanText(note.ja) &&
       draft.target.trim() === cleanText(target) &&
-      draft.definition.trim() === cleanText(definition)
+      draft.definition.trim() === editableDefinition(definition)
     ) {
       setDraft(undefined);
       return;
     }
     const field = (key: keyof Fields) =>
-      draft[key].trim() === cleanText(note[key]) ? note[key] : draft[key].trim();
+      draft[key].trim() === (key === "definition" ? editableDefinition(note[key]) : cleanText(note[key])) ? note[key] : draft[key].trim();
     const values = { ja: field("ja"), target: field("target"), definition: field("definition") };
     setDraft(undefined);
     if (values.ja === note.ja && values.target === note.target && values.definition === note.definition)

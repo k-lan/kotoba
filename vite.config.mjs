@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { Resvg } from "@resvg/resvg-js";
 import { dictionary, dictionaryPieces } from "./tools/dictionary.mjs";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -6,9 +8,13 @@ export default async ({mode, command}) => {
     const { cloudflare } = await import("@cloudflare/vite-plugin");
     return {plugins:[cloudflare()],publicDir:".build/web"};
   }
+  const icon = new Resvg(await readFile("tools/desktop/icon.svg"), { fitTo: { mode: "width", value: 128 } });
   return {
     root: "src",
-    define: { DICTIONARY_OFFLINE: JSON.stringify(command === "build") },
+    define: {
+      DICTIONARY_OFFLINE: JSON.stringify(command === "build"),
+      REVIEW_ICON: JSON.stringify(icon.render().asPng().toString("base64")),
+    },
     optimizeDeps: { exclude: ["@johnmorrisdotca/jisho"] },
     build: { reportCompressedSize:false, outDir:"../.build/web",emptyOutDir:true },
     plugins: [tailwindcss(), dictionary(), dictionaryPieces(), {name:"dev-study",apply:"serve",async configureServer(server) {

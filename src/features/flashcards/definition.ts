@@ -9,12 +9,24 @@ export function cleanText(text: string) {
     .trim();
 }
 
+function definitionLines(text: string) {
+  const lines = text
+    .replace(/[{}]/g, "")
+    .replace(/\r\n?|\u2028|\u2029|<br\s*\/?>/gi, "\n")
+    .trim();
+  if (!lines.includes("★")) return lines;
+  return lines
+    .replace(/(?<=[a-zA-Z.)])[ \t]*(?=[一-龯々ぁ-ゖァ-ヺー]+[ \t]*(?:[（(][ぁ-ゖァ-ヺー]+[）)][ \t]*)?★)/gu, "\n")
+    .replace(/(\S)[ \t]*([・·])(?=[ \t]*[a-zA-Z])/g, "$1\n$2");
+}
+
+export function editableDefinition(text: string) {
+  return definitionLines(text).replace(annotation, "");
+}
+
 export function definitionParts(text: string) {
   const parts: (string | { word: string; reading: string })[] = [];
-  const normalized = text
-    .replace(/[{}]/g, "")
-    .replace(/ *\n[ \t\n]*/g, "\n")
-    .trim();
+  const normalized = definitionLines(text);
   let start = 0;
   for (const match of normalized.matchAll(/([一-龯々]+)\[([ぁ-ゖァ-ヺー]+)(?:[,;][^\]\n]*)?\]/gu)) {
     parts.push(normalized.slice(start, match.index).replace(annotation, ""));

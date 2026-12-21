@@ -1,5 +1,21 @@
 import { spectrum, waveform } from "./wave.ts";
 
+declare const REVIEW_ICON: string;
+
+function showArtwork() {
+  if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined" || navigator.mediaSession.metadata) return;
+  try {
+    const bytes = Uint8Array.from(atob(REVIEW_ICON), char => char.charCodeAt(0));
+    const src = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: "復習",
+      artwork: [{ src, sizes: "128x128", type: "image/png" }],
+    });
+  } catch {
+    return;
+  }
+}
+
 type Playback = {
   started: () => void;
   wave: { current: HTMLElement | null };
@@ -12,6 +28,22 @@ const clips = new WeakMap<File, Promise<Clip>>();
 let context: AudioContext | undefined;
 let player: HTMLAudioElement | undefined;
 let cancel = () => {};
+let restart: (() => void) | undefined;
+
+export function audioVisibility() {
+  if (document.hidden) {
+    const interrupted = restart;
+    silence();
+    restart = interrupted;
+    player = undefined;
+  } else if (restart) {
+    const resume = restart;
+    restart = undefined;
+    resume();
+  } else if (context) {
+    prepareAudio();
+  }
+}
 
 export function prepareAudio() {
   if (typeof AudioContext === "undefined") return;
@@ -39,6 +71,7 @@ function decode(file: File, audio: AudioContext) {
 }
 
 export function silence() {
+  restart = undefined;
   cancel();
   cancel = () => {};
 }
@@ -48,12 +81,15 @@ export function replay(file: File | undefined, report: (text: string) => void, c
   if (!file) return report("音声がありません。");
   report("");
   if (controls?.position === 1) return controls.progress(1);
+  if (controls) restart = () => replay(file, report, controls);
   let active = true;
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
   let frame = 0;
   let release = () => {};
   let wave: ReturnType<typeof waveform>;
   cancel = () => {
     active = false;
+    clearTimeout(watchdog);
     cancelAnimationFrame(frame);
     release();
     wave?.reset();
@@ -66,6 +102,7 @@ export function replay(file: File | undefined, report: (text: string) => void, c
   function animate(clock: { currentTime: number; duration: number }, levels?: Float32Array) {
     if (!active || !controls) return;
     controls.started();
+    showArtwork();
     wave = waveform(controls.wave.current, levels);
     const tick = () => {
       const { currentTime, duration } = clock;
@@ -76,8 +113,11 @@ export function replay(file: File | undefined, report: (text: string) => void, c
     tick();
   }
 
+  let fallback = false;
   const native = () => {
-    if (!active) return;
+    if (!active || fallback) return;
+    fallback = true;
+    clearTimeout(watchdog);
     const media = player ??= new Audio();
     const url = URL.createObjectURL(file);
     media.src = url;
@@ -103,8 +143,21 @@ export function replay(file: File | undefined, report: (text: string) => void, c
   const playback = controls && prepareAudio();
   if (!playback || !controls) return native();
   const { audio, ready } = playback;
+  function recover() {
+    if (!active || fallback) return;
+    cancelAnimationFrame(frame);
+    release();
+    wave?.reset();
+    if (context === audio) {
+      context = undefined;
+      void audio.close().catch(() => {});
+    }
+    native();
+  }
+  if (ready) watchdog = setTimeout(recover, 750);
   void Promise.all([decode(file, audio), ready]).then(([{ buffer, levels }]) => {
-    if (!active) return;
+    if (!active || fallback) return;
+    clearTimeout(watchdog);
     if (audio.state !== "running") return native();
     const source = audio.createBufferSource();
     source.buffer = buffer;
@@ -118,6 +171,9 @@ export function replay(file: File | undefined, report: (text: string) => void, c
     const offset = controls.position * buffer.duration;
     const start = audio.currentTime;
     source.start(start, offset);
+    watchdog = setTimeout(() => {
+      if (audio.currentTime === start) recover();
+    }, 750);
     animate({
       duration: buffer.duration,
       get currentTime() { return offset + (audio.currentTime - start); },
