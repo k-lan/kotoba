@@ -371,3 +371,29 @@ test("YouTube and web marks change vocabulary without grading or creating cards"
   assert.equal((await webPost("words/choice", JSON.stringify({ ...mark, word:"!!" }))).status,400);
   assert.deepEqual(await data("today"), original);
 });
+
+test("speech readiness stays behind the hosted session and only returns status", async t => {
+  assert.equal((await fixture(t)().post("speech?ready")).status, 503);
+  const { post } = fixture(t, { modelConfig: { AZURE_SPEECH_KEY: "synthetic", AZURE_SPEECH_REGION: "westus" } })();
+  const response = await post("speech?ready");
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), "");
+  assert.equal((await post("speech", "wrong type")).status, 415);
+});
+
+test("subtitle grouping accepts only ordered end indices and never lets the model rewrite speech", async t => {
+  const outputs = ["[1,2]", "[2,1,2]", "[1]", "新しい字幕", "[0,2]"];
+  const AI = {
+    async run(model, input) {
+      assert.equal(model, "@cf/qwen/qwen3.8-27b");
+      assert.equal(input.messages[1].content, "1 そうだね\n2 ~行こう");
+      return { choices: [{ finish_reason: "stop", message: { content: outputs.shift() } }] };
+    },
+  };
+  const { post } = fixture(t, { modelConfig: { AI } })();
+  const body = JSON.stringify(["そうだね", "~行こう"]);
+  assert.deepEqual(await (await post("subtitle-breaks", body)).json(), [1, 2]);
+  for (let n = 0; n < 4; n++) assert.equal((await post("subtitle-breaks", body)).status, 502);
+  for (const bad of [null, [], [7], ["a".repeat(129)], Array(321).fill("文")])
+    assert.equal((await post("subtitle-breaks", JSON.stringify(bad))).status, 400);
+});
