@@ -13,12 +13,12 @@ interface Props {
 }
 
 const source =
-  "group min-h-32 flex-1 flex-col items-start gap-1.5 rounded-2xl border border-white/10 px-5 py-5 text-left transition-colors hover:border-mint/35 hover:bg-white/8 sm:min-h-42 sm:px-7";
-const heading = "mb-2 flex w-full items-center justify-between text-mint sm:mb-4";
+  "group min-h-28 flex-1 flex-col items-start gap-1.5 rounded-panel bg-surface px-5 py-5 text-left hover:bg-track motion-safe:enabled:active:scale-[.99] sm:min-h-36 sm:px-7";
+const heading = "mb-2 flex w-full items-center justify-between text-oak sm:mb-4";
 const arrow = (
   <ArrowRightIcon
     size={22}
-    className="text-subtle transition-transform group-hover:translate-x-1 group-hover:text-mint"
+    className="text-subtle transition-transform group-hover:translate-x-1 group-hover:text-oak"
   />
 );
 
@@ -31,7 +31,7 @@ export function Sources({ choose, write, open }: Props) {
   const [invalid, mark] = useState(false);
   return (
     <section aria-labelledby="sourceHeading">
-      <h1 id="sourceHeading" className="mb-5 text-2xl font-semibold sm:mb-7 sm:text-[28px]">
+      <h1 id="sourceHeading" className="sr-only">
         例文を集める
       </h1>
       {hosted && (
@@ -47,25 +47,20 @@ export function Sources({ choose, write, open }: Props) {
             id="watch"
             className={source}
             aria-expanded={desktop ? undefined : expanded}
-            title={desktop ? "⌘2" : undefined}
             onClick={() => (desktop ? desktop.navigate("youtube") : expand(!expanded))}
           >
             <span className={heading}>
               <YoutubeLogoIcon size={32} />
               {arrow}
             </span>
-            <span className="text-xl font-semibold">YouTube</span>
-            <span className="text-sm text-subtle">
-              {desktop ? "動画を探す・リンクを開く" : "動画のリンクを開く"}
-            </span>
+            <span className="text-lg font-semibold text-ink">YouTube</span>
           </Button>
           <Button id="chooseMovie" className={source} onClick={choose}>
             <span className={heading}>
               <FilmStripIcon size={32} />
               {arrow}
             </span>
-            <span className="text-xl font-semibold">動画ファイル</span>
-            <span className="text-sm text-subtle">MKV と外部字幕を開く</span>
+            <span className="text-lg font-semibold text-ink">動画ファイル</span>
           </Button>
         </div>
       )}
@@ -80,8 +75,8 @@ export function Sources({ choose, write, open }: Props) {
             else mark(true);
           }}
         >
-          <label htmlFor="youtubeLink" className="text-sm text-subtle">
-            動画全体をこのパソコンに一時保存します。
+          <label htmlFor="youtubeLink" className="sr-only">
+            YouTube のリンク
           </label>
           <div className="flex gap-2">
             <Input

@@ -1,14 +1,18 @@
 const keys = new Map([
   ["a", "previous"], ["arrowleft", "previous"], ["d", "next"], ["arrowright", "next"],
   ["s", "replay"], ["arrowdown", "replay"], ["w", "hide"], ["arrowup", "hide"],
-  ["g", "browser"], ["c", "copy"], ["q", "save"], ["e", "edit"],
+  ["g", "browser"], ["c", "copy"], ["q", "save"], ["e", "edit"], ["l", "group"],
 ]);
 
-export function shortcut(event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing">) {
+export function shortcut(
+  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing">,
+  local = false,
+) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
-  const action = keys.get(event.key.toLowerCase());
+  const key = event.key.toLowerCase();
+  if (local && key === "f" && !event.shiftKey) return "fullscreen";
+  const action = keys.get(key);
   if (event.shiftKey) {
-    if (action === "hide") return "secondary";
     if (action === "browser") return "menu";
     return;
   }

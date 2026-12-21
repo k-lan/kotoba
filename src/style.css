@@ -7,16 +7,43 @@
 @source "./main.tsx";
 @source "./ui.tsx";
 
-@theme {
+@theme inline {
   --default-transition-duration: 180ms;
   --default-transition-timing-function: var(--ease-out);
   --font-card: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "MS PMincho", Georgia, serif;
-  --color-canvas: #000000;
-  --color-surface: #171a18;
-  --color-subtle: #a3aca6;
-  --color-mint: #a2e4c2;
-  --color-selected: #293b32;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-subtle: var(--subtle);
+  --color-oak: var(--oak);
+  --color-on-oak: var(--on-oak);
+  --color-oak-soft: var(--oak-soft);
+  --color-track: var(--track);
+  --color-leaf: var(--leaf);
+  --color-danger: var(--danger);
+  --color-destructive: var(--danger);
+  --radius-inner: 10px;
+  --radius-panel: 12px;
+  --container-page: 56.25rem;
 }
+
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#ffffff, #141311);
+  --surface: light-dark(#f4efe7, #211f1c);
+  --raised: light-dark(#ffffff, #262320);
+  --ink: light-dark(#111111, #f4f0ea);
+  --subtle: light-dark(#6b6b6b, #a39c91);
+  --oak: light-dark(#946e3d, #c9a77c);
+  --on-oak: light-dark(#ffffff, #141311);
+  --oak-soft: light-dark(#d9c3a3, #6b5840);
+  --track: light-dark(#e6d9c6, #3a352f);
+  --leaf: light-dark(#2f5d3f, #6fa57e);
+  --danger: light-dark(#b3261e, #f2a7a0);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 @custom-variant compact {
   @media (min-width: 540px) and (max-height: 500px) {
@@ -26,10 +53,38 @@
 
 @layer base {
   button {
-    @apply cursor-pointer touch-manipulation transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 motion-safe:enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 motion-reduce:transition-none;
+    @apply cursor-pointer touch-manipulation transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oak disabled:cursor-default disabled:opacity-35 motion-reduce:transition-none;
   }
-  button:enabled:not([data-slot="button"]) {
-    @apply hover:brightness-125;
+  details > summary {
+    @apply flex cursor-pointer list-none items-center gap-1.5 transition-colors hover:text-ink;
+  }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before {
+    content: "";
+    width: .45em;
+    height: .45em;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(-45deg);
+    transition: transform var(--default-transition-duration) var(--default-transition-timing-function);
+  }
+  details[open] > summary::before { transform: translateY(-25%) rotate(45deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+    details::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: block-size var(--default-transition-duration) var(--default-transition-timing-function),
+        opacity var(--default-transition-duration) var(--default-transition-timing-function),
+        content-visibility var(--default-transition-duration) allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
   }
 }
 
@@ -38,9 +93,6 @@
 #desktop + main::before { content: ""; position: fixed; inset: 0 0 auto; height: 56px; pointer-events: none; }
 #desktop + main header:not(#navigation) { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); }
 #desktop + main #navigation { padding-left: 92px; }
-@media (min-width: 640px) {
-  #desktop + main #navigation { padding-right: 92px; }
-}
 #desktop + main:has(#workspace) { padding-top: 44px; }
 #desktop:not([hidden]) + main { display: none; }
 
@@ -52,8 +104,16 @@
   }
 }
 
+@utility ui-exit {
+  @media (prefers-reduced-motion: no-preference) {
+    @apply animate-out fade-out;
+    animation-duration: var(--default-transition-duration);
+    animation-timing-function: var(--default-transition-timing-function);
+  }
+}
+
 @utility skeleton {
-  @apply rounded-full bg-white/10 motion-safe:animate-pulse;
+  @apply rounded-full bg-ink/10 motion-safe:animate-pulse;
 }
 
 .review-toolbar {

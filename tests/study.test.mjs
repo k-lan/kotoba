@@ -164,13 +164,20 @@ test("mining numbers leave modified shortcuts and composition alone", async () =
   assert.equal(markable("♪"), false);
 });
 
-test("the audio envelope follows loudness at 24 frames per second and handles silence", async () => {
-  const { envelope } = await import("../src/features/flashcards/wave.ts");
-  const samples = new Float32Array(240);
-  samples.fill(0.25,10,20);
-  samples.fill(-1,20,30);
-  const values = envelope(samples,240);
-  assert.equal(values.length,24);
-  assert.deepEqual([...values.slice(0,4)], [0,0.5,1,0]);
-  assert.equal(envelope(new Float32Array(1),8000)[0],0);
+test("the six listening bars follow frequency bands from low to high and stay flat in silence", async () => {
+  const { spectrum } = await import("../src/features/flashcards/wave.ts");
+  const rate = 8000;
+  const tone = hz => Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / rate));
+  const low = spectrum(tone(150), rate);
+  const high = spectrum(tone(3000), rate);
+  assert.equal(low.length, 25 * 6);
+  const frame = (values, at) => [...values.slice(at * 6, at * 6 + 6)];
+  assert.equal(frame(low, 12).indexOf(Math.max(...frame(low, 12))), 0);
+  assert.equal(frame(high, 12).indexOf(Math.max(...frame(high, 12))), 5);
+  assert.deepEqual(frame(low, 12).slice(2), [0, 0, 0, 0]);
+  assert.ok([...spectrum(new Float32Array(rate), rate)].every(value => value === 0));
+  const half = tone(600);
+  half.fill(0, rate / 2);
+  assert.ok(frame(spectrum(half, rate), 6).some(value => value > 0.5));
+  assert.deepEqual(frame(spectrum(half, rate), 20), [0, 0, 0, 0, 0, 0]);
 });

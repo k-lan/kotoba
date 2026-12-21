@@ -143,7 +143,7 @@ export function Editor({ selection, save, close }: Props) {
           <label>語義<textarea id="cardDefinition" value={definition} rows={2} placeholder="任意"
             onChange={e => define(e.target.value)} /></label>
           {write.error && <p role="alert">{write.error.message}</p>}
-          <button id="saveCard" className="primary" disabled={!ready} title="⌘ / Ctrl + Enter">
+          <button id="saveCard" className="primary" disabled={!ready}>
             {write.isPending ? "保存中…" : "カードを保存"}
           </button>
         </fieldset>

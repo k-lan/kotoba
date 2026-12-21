@@ -25,7 +25,7 @@ export function useCards(save: Save, undo: UndoCreation) {
     edit(undefined);
     if (!result) return;
     if (!result.added) {
-      if (result.existingTarget) return notify("「" + result.existingTarget + "」のカードがあります。別の例文は E で追加できます。", 5000);
+      if (result.existingTarget) return notify("「" + result.existingTarget + "」のカードがあります。", 5000);
       return notify("このカードは保存済みです。");
     }
     const receipt = result.receipt;
@@ -67,7 +67,7 @@ export function useCards(save: Save, undo: UndoCreation) {
   const status = typeof message === "string" ? message : <>
     カードを保存しました。
     {last?.receipt === message.saved &&
-      <button type="button" id="undoCreation" aria-keyshortcuts="Meta+Z Control+Z" title="⌘Z / Ctrl+Z"
+      <button type="button" id="undoCreation" aria-keyshortcuts="Meta+Z Control+Z"
         onClick={event => { event.stopPropagation(); undoLast(); }}>取り消す</button>}
   </>;
   async function mine(selection: Selection, preview = false) {

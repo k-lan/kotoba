@@ -47,8 +47,31 @@ export function recentClip(time: number, duration: number): Cue {
   return { start: Math.max(0, end - 5), end, text: "" };
 }
 
-export function pausedCue(lines: Cue[], time: number) {
-  return lines.findLastIndex(line => Math.abs(line.end - time) < boundaryTolerance);
+export type Group = { anchor: number; from: number; to: number };
+export const groupLimit = 5;
+
+export function markLine(group: Group | undefined, index: number): { group: Group | undefined; capped: boolean } {
+  if (index < 0) return { group, capped: false };
+  if (!group) return { group: { anchor: index, from: index, to: index }, capped: false };
+  if (index === group.from || index === group.to) {
+    if (group.from === group.to) return { group: undefined, capped: false };
+    const from = index === group.from ? group.from + 1 : group.from;
+    const to = index === group.from ? group.to : group.to - 1;
+    return { group: { anchor: Math.min(to, Math.max(from, group.anchor)), from, to }, capped: false };
+  }
+  const inside = index > group.from && index < group.to;
+  const from = inside ? Math.min(group.anchor, index) : Math.min(group.from, index);
+  const to = inside ? Math.max(group.anchor, index) : Math.max(group.to, index);
+  if (to - from + 1 > groupLimit) return { group, capped: true };
+  return { group: { anchor: group.anchor, from, to }, capped: false };
+}
+
+export function groupCue(lines: Cue[], group: Group): Cue | undefined {
+  const members = lines.slice(group.from, group.to + 1);
+  const first = members[0];
+  const last = members.at(-1);
+  if (!first || !last) return;
+  return { start: first.start, end: Math.max(first.end, last.end), text: members.map(line => line.text.trim()).join("\n") };
 }
 
 export function timing(cue: Cue, duration: number, time: number): Clip {

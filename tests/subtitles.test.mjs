@@ -149,12 +149,53 @@ test("cache avoids duplicate uploads and explicit refresh requires a new confirm
   assert.deepEqual(declined.calls, []);
 });
 
-test("failed Qwen requests fall back locally and retry from cached words", async t => {
+test("incomplete subtitles reopen locally until an explicit grouping retry succeeds", async t => {
   let attempt = 0;
-  const app = await fixture(t, { suggest: async () => ++attempt === 1 ? [] : [13] });
-  assert.equal((await app.request(request)).localGrouping, true);
-  assert.ok((await app.request(request)).cues);
+  const app = await fixture(t, { suggest: async () => ++attempt < 3 ? [] : [13] });
+  const fallback = await app.request(request);
+  assert.equal(fallback.localGrouping, true);
+  assert.deepEqual(await app.request(request), fallback);
+  assert.equal(attempt, 1);
+  const retry = { ...request, action: "regroup" };
+  assert.deepEqual(await app.request(retry), fallback);
+  assert.deepEqual(await app.request(request), fallback);
   assert.equal(attempt, 2);
+  const grouped = await app.request(retry);
+  assert.ok(grouped.cues);
+  assert.equal(grouped.localGrouping, undefined);
+  assert.deepEqual(await app.request(request), grouped);
+  assert.deepEqual(await app.request(retry), grouped);
+  assert.equal(attempt, 3);
+  assert.deepEqual(app.calls, ["audio", "speech"]);
+});
+
+test("grouping retry never starts a transcription when the cache is missing or mismatched", async t => {
+  const app = await fixture(t);
+  const retry = { ...request, action: "regroup" };
+  assert.match((await app.request(retry)).error, /文字起こし/);
+  assert.deepEqual(app.calls, []);
+  await app.request(request);
+  assert.match((await app.request({ ...retry, duration: 30 })).error, /文字起こし/);
+  assert.deepEqual(app.calls, ["audio", "speech", "group"]);
+});
+
+test("cancelling grouping leaves the saved words available without another request", async t => {
+  const ready = Promise.withResolvers();
+  let attempts = 0;
+  const app = await fixture(t, { suggest: async (parts, signal) => {
+    if (++attempts > 1) return [parts.length];
+    ready.resolve();
+    await new Promise(resolve => signal.addEventListener("abort", resolve));
+    signal.throwIfAborted();
+  } });
+  const pending = app.request(request);
+  await ready.promise;
+  await app.request({ id, action: "cancel" });
+  assert.match((await pending).error, /中止/);
+  const saved = await app.request(request);
+  assert.equal(saved.localGrouping, true);
+  assert.equal(saved.cues.map(c => c.text).join(""), words.map(w => w.text).join(""));
+  assert.equal(attempts, 1);
   assert.deepEqual(app.calls, ["audio", "speech"]);
 });
 

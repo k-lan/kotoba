@@ -25,16 +25,20 @@ import {
   loadStats,
   statsQuery,
   useStudy,
+  loadWeek,
 } from "./features/study/index.ts";
 import {
   loadDictionary,
-  LanguageTabs,
+  LanguagePage,
   type Hit,
   useCaptionAnnotator,
   progressQuery,
   Words,
   wordsQuery,
 } from "./features/vocabulary/index.ts";
+
+const theme = localStorage.getItem("theme");
+if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
 
 const client = new QueryClient({
   defaultOptions: {
@@ -46,15 +50,24 @@ const root = createRootRoute({ component: Shell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
 const Stats = lazy(loadStats);
+const Week = lazy(loadWeek);
 const Dictionary = lazy(loadDictionary);
 const RecentCards = lazy(loadRecentCards);
 const Mining = lazy(() => import("./features/mining/index.ts"));
-const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
+const mining = createRoute({
+  getParentRoute: () => root,
+  path: "/mine",
+  validateSearch: (search: Record<string, unknown>) => {
+    const link = search["link"];
+    return { link: typeof link === "string" ? link : undefined };
+  },
+  component: Mine,
+});
 const words = createRoute({
   getParentRoute: () => root,
   path: "/words",
   validateSearch: ({ tab }) => ({
-    tab: tab === "vocabulary" || tab === "expressions" || tab === "translate" ? tab : "dictionary",
+    tab: tab === "expressions" || tab === "dictionary" ? tab : undefined,
   }),
   component: Language,
 });
@@ -75,6 +88,7 @@ function useShell() {
   const reviewing = useRouterState({ select: (s) => s.location.pathname === "/review" });
   const study = useStudy(reviewing);
   const [dialog, open] = useState<"words" | "statistics">();
+  const [search, setSearch] = useState("");
   const [dictionary, showDictionary] = useState<{ term: string; hit?: Hit }>();
   const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
   function observe(kind: string, data: object) {
@@ -106,6 +120,10 @@ function useShell() {
   function dismiss() {
     silence();
     select(undefined);
+  }
+  function release(target: typeof word) {
+    silence();
+    select((current) => (current === target ? undefined : current));
   }
   const [wordFirst, setWordFirst] = useState(() => localStorage.getItem("reviewPrompt") === "word");
   const [enabled, toggle] = useState<boolean | null>(false);
@@ -148,6 +166,8 @@ function useShell() {
     },
   };
   return {
+    search,
+    setSearch,
     dictionary,
     showDictionary,
     observe,
@@ -157,6 +177,7 @@ function useShell() {
     word,
     lookup,
     dismiss,
+    release,
     actions,
     reviewing,
   };
@@ -169,7 +190,7 @@ const shake = enableShake(() => {
 
 function Shell() {
   const page = useShell();
-  const { dialog, open, word, dismiss, actions, study, reviewing } = page;
+  const { dialog, open, word, dismiss, release, actions, study, reviewing } = page;
   useBlocker({
     shouldBlockFn: () =>
       !!document.querySelector("article.editing, #editor[open], #mining[aria-busy=true]") || study.saving,
@@ -206,12 +227,26 @@ function Shell() {
         <p
           role="status"
           id="notice"
-          className="absolute top-16 z-10 rounded-full bg-neutral-900/90 px-4 py-2 text-center text-emerald-200 empty:hidden"
+          className="absolute top-16 z-10 rounded-full bg-surface px-4 py-2 text-center text-sm text-ink empty:hidden"
         >
           {study.error}
         </p>
         {!reviewing && (
-          <Navigation>
+          <Navigation
+            text={page.search}
+            leave={() => page.setSearch("")}
+            search={(text) => {
+              page.setSearch(text);
+              if (router.state.location.pathname !== "/words" || router.state.location.search.tab)
+                void router.navigate({ to: "/words", search: { tab: undefined } });
+            }}
+            submit={(text) => {
+              if (!/(^|\/\/|\.)(youtube\.com|youtu\.be)\//i.test(text)) return;
+              page.setSearch("");
+              if (window.kotoba) window.kotoba.navigate("open", text.trim());
+              else void router.navigate({ to: "/mine", search: { link: text.trim() } });
+            }}
+          >
             <Menu actions={actions} />
           </Navigation>
         )}
@@ -249,17 +284,19 @@ function Shell() {
           anchor={word.anchor}
           actions={actions}
           container={word.anchor.closest("#words") ?? document.body}
-          dismiss={dismiss}
+          dismiss={() => release(word)}
         />
       )}
     </StudyContext.Provider>
   );
 }
 
-function Vocabulary() {
-  const { showDictionary, lookup, actions } = usePage();
+function Vocabulary({ browse }: { browse?: (view: string) => void }) {
+  const { showDictionary, lookup, actions, search } = usePage();
   return (
     <Words
+      browse={browse}
+      {...(browse ? { query: search } : {})}
       openEntry={(term, hit) => showDictionary({ term, hit })}
       lookup={lookup}
       play={actions.pronounce}
@@ -275,12 +312,15 @@ function Language() {
   const { tab } = words.useSearch();
   function change(next: string) {
     dismiss();
-    void router.navigate({ to: "/words", search: { tab: next } });
+    void router.navigate({
+      to: "/words",
+      search: { tab: next === "expressions" || next === "dictionary" ? next : undefined },
+    });
   }
   return (
-    <LanguageTabs tab={tab} change={change} session={session} clean={cleanText}>
-      <Vocabulary />
-    </LanguageTabs>
+    <LanguagePage view={tab} change={change} session={session} clean={cleanText}>
+      <Vocabulary browse={change} />
+    </LanguagePage>
   );
 }
 
@@ -311,10 +351,21 @@ async function refreshWords() {
 
 function Mine() {
   const { study } = usePage();
+  const { link } = mining.useSearch();
   const annotate = useCaptionAnnotator();
   return (
-    <Suspense fallback={<div className="mx-auto w-full max-w-210"><LoadingRows /></div>}>
+    <Suspense
+      fallback={
+        <div role="status" aria-label="読み込み中…" className="w-full px-4 sm:px-6">
+          <div className="mx-auto grid max-w-page gap-3 pt-6 sm:grid-cols-2 sm:gap-5 sm:pt-14">
+            <span className="skeleton min-h-28 rounded-2xl sm:min-h-36" />
+            <span className="skeleton min-h-28 rounded-2xl sm:min-h-36" />
+          </div>
+        </div>
+      }
+    >
       <Mining
+        {...(link ? { link } : {})}
         annotate={annotate}
         markWord={async mark => {
           const result = await fetch(api.wordChoice, { method: "POST", body: JSON.stringify(mark) });
@@ -343,7 +394,6 @@ function Mine() {
 function Home() {
   const {
     study: { card, refresh, busy, error },
-    actions,
   } = usePage();
   function start() {
     if (card?.due === 0) {
@@ -357,9 +407,17 @@ function Home() {
       busy={busy}
       error={error}
       start={start}
-      stats={actions.stats}
       emptyAction={window.kotoba ? "例文を追加" : "復習リストを更新"}
-    />
+      week={
+        <Suspense fallback={<div className="h-[104px] w-[220px]" />}>
+          <Week />
+        </Suspense>
+      }
+    >
+      <Suspense fallback={null}>
+        <RecentCards />
+      </Suspense>
+    </HomePanel>
   );
 }
 
@@ -400,7 +458,7 @@ function Study() {
     {last && (last.rating === 0 || last.rating === 2) && performance.now() - last.at < 650 && (
       <svg key={last.at} className={last.rating === 2 ? "grade-feedback correct" : "grade-feedback"} viewBox="0 0 24 24" role="img"
         aria-label={last.rating === 2 ? "正解" : "もう一度"} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        {last.rating === 2 ? <path d="M4 12l5 5L20 6" stroke="#86efac" /> : <path d="M6 6l12 12M18 6L6 18" stroke="#fca5a5" />}
+        {last.rating === 2 ? <path d="M4 12l5 5L20 6" className="stroke-leaf" /> : <path d="M6 6l12 12M18 6L6 18" className="stroke-danger" />}
       </svg>
     )}
     </>

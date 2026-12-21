@@ -1,12 +1,12 @@
 import { api } from "../../contracts.ts";
 import { useState, type ReactNode } from "react";
+import { Button, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import type { Word } from "./data.ts";
 import {
   detail,
-  pill,
   post,
   record,
   seconds,
@@ -43,34 +43,63 @@ export function Entry({
   });
   const [tab, show] = useState("用例");
   const [message, report] = useState("");
+  const recall = data?.forecast.length
+    ? data.forecast.reduce((sum, f) => sum + f.recall, 0) / data.forecast.length
+    : undefined;
+  const level = recall === undefined ? undefined : Math.max(1, Math.min(5, Math.round(recall / 20)));
+  const voice = data?.contexts.find((c) => c.audio);
   return (
     <section>
       <div className="flex items-center gap-3">
-        <button
+        <Button
           aria-label="一覧に戻る"
-          className="grid size-11 place-items-center rounded-full bg-white/10"
+          size="icon"
           onClick={() => {
             access.stop();
             back();
           }}
         >
           <CaretLeftIcon size={20} />
-        </button>
-        <button
-          className="min-w-0 text-left wrap-anywhere"
+        </Button>
+        <Button
+          variant="row"
+          size="none"
+          className="min-w-0 shrink items-baseline px-2 py-1 wrap-anywhere"
           onClick={(e) => access.lookup(detail(word), e.currentTarget)}
         >
-          <strong className="text-3xl">{word.word}</strong>
-          <span className="ml-2 text-neutral-400">{word.reading !== word.word && word.reading}</span>
-        </button>
-        <small className="ml-auto shrink-0 text-emerald-200">{progress?.category(word.id)}</small>
+          <strong className="font-card text-5xl leading-tight font-semibold text-oak sm:text-6xl">{word.word}</strong>
+          <span className="ml-3 text-subtle">{word.reading !== word.word && word.reading}</span>
+        </Button>
+        {voice?.audio && (
+          <Button
+            aria-label="再生"
+            variant="default"
+            size="icon"
+            className="shrink-0"
+            onClick={() => {
+              if (voice.audio) access.play(voice.audio, report);
+            }}
+          >
+            <SpeakerHighIcon size={20} weight="fill" />
+          </Button>
+        )}
+        <span className="ml-auto flex shrink-0 flex-col items-end gap-2">
+          {level !== undefined && (
+            <span role="img" aria-label={"推定想起率 " + Math.round(recall ?? 0) + "%"} className="flex gap-1.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <span key={n} className={"size-2 rounded-full " + (n <= level ? "bg-leaf" : "bg-track")} />
+              ))}
+            </span>
+          )}
+          <small className="text-leaf">{progress?.category(word.id)}</small>
+        </span>
       </div>
       <div className="mt-3">{children}</div>
       {!data ? (
         <p className="my-5">{error ? "取得できませんでした" : "読み込み中…"}</p>
       ) : (
         <>
-          <div className="my-4 grid gap-2 rounded-2xl bg-white/5 p-4 text-sm">
+          <div className="my-4 grid gap-2 rounded-panel bg-surface p-4 text-sm">
             {data.skills.map((s) => (
               <div key={s.skill}>
                 <div className="flex justify-between">
@@ -79,44 +108,46 @@ export function Entry({
                     正解 {s.passed} / {s.total}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-neutral-400">
+                <p className="mt-1 text-xs text-subtle">
                   平均　表示まで {seconds(s.latency)}　評価まで {seconds(s.duration)}
                 </p>
               </div>
             ))}
             {data.forecast.map((f, i) => (
-              <p className="text-xs text-emerald-200" key={i}>
+              <p className="text-xs text-leaf" key={i}>
                 {skill(f.skill)} · 推定想起率 {f.recall}%　次回 {date(f.due)}
               </p>
             ))}
             {!data.skills.length && <span>復習記録なし</span>}
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-subtle">
               用例 {data.contexts.length}
               {data.contexts.length === 100 ? "+" : ""}　参照{" "}
               {data.actions.find((a) => a.kind === "lookup")?.total ?? 0}回　辞書 {data.actions.find((a) => a.kind === "dictionaryOpen")?.total ?? 0}回　遭遇{" "}
               {data.contexts.reduce((n, c) => n + c.exposures, 0)}回
             </p>
           </div>
-          <div className="mb-2 flex gap-2">
+          <ToggleGroup
+            type="single"
+            aria-label="表示"
+            value={tab}
+            className="mb-2 justify-start gap-1.5"
+            onValueChange={(t) => {
+              if (!t) return;
+              access.stop();
+              show(t);
+            }}
+          >
             {["用例", "履歴"].map((t) => (
-              <button
-                className={pill}
-                key={t}
-                aria-pressed={tab === t}
-                onClick={() => {
-                  access.stop();
-                  show(t);
-                }}
-              >
+              <ToggleGroupItem key={t} value={t}>
                 {t}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
-          <p role="status" className="text-xs text-neutral-400">
+          </ToggleGroup>
+          <p role="status" className="text-xs text-subtle">
             {message}
           </p>
           <div
-            className="max-h-[40dvh] divide-y divide-white/10 overflow-y-auto overscroll-contain"
+            className="-mx-1 max-h-[40dvh] divide-y divide-ink/10 overflow-y-auto overscroll-contain px-1"
             key={tab}
           >
             {tab === "用例" ? (
@@ -124,7 +155,7 @@ export function Entry({
                 data.contexts.map((c) => (
                   <div key={c.id} className="flex items-center gap-2 py-3">
                     <div className="min-w-0 flex-1">
-                      <p className="mb-1 truncate text-xs text-neutral-400">
+                      <p className="mb-1 truncate text-xs text-subtle">
                         {c.card ? (c.target ? "復習カード" : "関連カード") : c.source}
                         {c.speaker ? " · " + c.speaker : ""}
                         {c.start != null
@@ -134,12 +165,12 @@ export function Entry({
                             String(Math.floor(c.start / 1000) % 60).padStart(2, "0")
                           : ""}
                       </p>
-                      <p className="text-lg wrap-anywhere">{access.clean(c.sentence)}</p>
+                      <p className="font-card text-lg wrap-anywhere">{access.clean(c.sentence)}</p>
                     </div>
                     {c.audio && (
-                      <button
+                      <Button
                         aria-label="例文を再生"
-                        className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10"
+                        size="icon"
                         onClick={() => {
                           if (c.audio) access.play(c.audio, report);
                           void record(access.session, "examplePlay", {
@@ -149,7 +180,7 @@ export function Entry({
                         }}
                       >
                         <SpeakerHighIcon size={20} />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 ))
@@ -163,11 +194,11 @@ export function Entry({
                     <span>
                       {date(r.atMs)}　{skill(r.skill)}
                     </span>
-                    <span className={r.rating === 1 ? "text-red-300" : "text-emerald-200"}>
+                    <span className={r.rating === 1 ? "text-danger" : "text-leaf"}>
                       {grades[r.rating]}
                     </span>
                   </div>
-                  <div className="mt-1 text-xs text-neutral-400">
+                  <div className="mt-1 text-xs text-subtle">
                     表示 {seconds(r.reveal)}　評価 {seconds(r.duration)}　{r.hint ? "画像　" : ""}
                     {r.replays ? "再生 " + r.replays + "　" : ""}
                     {r.lookups ? "参照 " + r.lookups : ""}

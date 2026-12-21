@@ -85,5 +85,3 @@ export function seconds(ms: number | null) {
   return ms === null ? "—" : (ms / 1000).toFixed(1) + "秒";
 }
 export const skill = (value: string) => (value === "listening" ? "聞き取り" : "読解");
-export const pill =
-  "shrink-0 rounded-full bg-white/8 px-3.5 py-2 text-sm transition-colors hover:bg-white/15 aria-pressed:bg-emerald-200 aria-pressed:text-black disabled:opacity-40";

@@ -33,9 +33,9 @@ function Detail({ card }: { card: SavedCard }) {
   const clip = useMemo(() => preview(audio.data), [audio.data]);
   return (
     <div className="flex flex-col gap-3 px-2 pt-1 pb-5 text-sm sm:pl-10">
-      {card.target && <strong className="text-lg text-mint">{card.target}</strong>}
+      {card.target && <strong className="font-card text-xl font-medium text-oak">{card.target}</strong>}
       {card.definition && <p className="whitespace-pre-line wrap-anywhere">{card.definition}</p>}
-      {frame && <img className="max-h-48 max-w-full self-start rounded-xl" ref={frame} alt="カードの画像" />}
+      {frame && <img className="max-h-48 max-w-full self-start rounded-panel" ref={frame} alt="カードの画像" />}
       {clip && <audio controls className="max-w-full" ref={clip} />}
       {(image.error || audio.error) && <p role="alert">メディアを読み込めませんでした。</p>}
       <time className="text-subtle">{new Date(card.created).toLocaleString("ja-JP")}</time>
@@ -54,10 +54,11 @@ export default function RecentCards() {
     getNextPageParam: (page) => page.next,
   });
   const items = cards.data?.pages.flatMap((page) => page.items) ?? [];
+  if (!items.length && !cards.isError) return null;
   return (
-    <section aria-labelledby="recentHeading" className="mt-8 pb-6 sm:mt-12">
+    <section aria-labelledby="recentHeading" className="mt-12 pb-6 sm:mt-16">
       <div className="mb-2 flex min-h-11 items-center justify-between">
-        <h2 id="recentHeading" className="text-lg font-semibold">
+        <h2 id="recentHeading" className="text-sm text-subtle">
           最近追加したカード
         </h2>
         {items.length > 3 && (
@@ -68,11 +69,11 @@ export default function RecentCards() {
             onClick={() => expand(!expanded)}
           >
             {expanded ? "閉じる" : "すべて見る"}
-            <CaretRightIcon className={expanded ? "rotate-90" : ""} />
+            <CaretRightIcon className={"transition-transform " + (expanded ? "rotate-90" : "")} />
           </Button>
         )}
       </div>
-      <ul className="divide-y divide-white/10">
+      <ul className="divide-y divide-ink/10">
         {(expanded ? items : items.slice(0, 3)).map((card) => {
           const youtube = card.source.startsWith("youtube:");
           const Icon = youtube ? YoutubeLogoIcon : card.source === "mkv" ? FilmStripIcon : PencilSimpleIcon;
@@ -83,10 +84,10 @@ export default function RecentCards() {
                 variant="ghost"
                 aria-expanded={open}
                 onClick={() => select(open ? undefined : card.id)}
-                className="min-h-14 w-full justify-start gap-3 rounded-lg px-1 text-subtle sm:gap-4"
+                className="min-h-14 w-full justify-start gap-3 rounded-panel px-1 text-subtle motion-safe:enabled:active:scale-100 sm:gap-4"
               >
                 <Icon size={20} className="shrink-0" />
-                <span className="min-w-0 flex-1 text-left text-neutral-100">
+                <span className="min-w-0 flex-1 text-left font-card text-lg text-ink">
                   <span className={open ? "block py-2 whitespace-normal wrap-anywhere" : "block truncate"}>
                     {card.ja}
                   </span>
@@ -106,10 +107,6 @@ export default function RecentCards() {
         <Button variant="ghost" onClick={() => void cards.refetch()}>
           カードを再読み込み
         </Button>
-      ) : !items.length ? (
-        <p className="text-sm text-subtle">
-          {cards.isPending ? "読み込み中…" : "追加したカードがここに表示されます。"}
-        </p>
       ) : (
         expanded &&
         cards.hasNextPage && (

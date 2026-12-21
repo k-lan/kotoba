@@ -60,7 +60,7 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, pending, err
       {wordStates.map((status, i) => <button key={status} type="button" disabled={pending}
         aria-pressed={state === status} aria-keyshortcuts={String(i + 1)}
         onClick={() => mark({ word: text, reading, status })}>
-        <kbd>{i + 1}</kbd>{statusNames[status]}
+        {statusNames[status]}
       </button>)}
     </div>}
     {errorMessage && <small role="alert">{errorMessage}</small>}

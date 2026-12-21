@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { locate, pausedCue, recentClip, timing, validate } from "../src/features/mining/model.ts";
+import { groupCue, locate, markLine, recentClip, timing, validate } from "../src/features/mining/model.ts";
 import { parseSubtitles, readSubtitles, synchronize } from "../src/features/mining/subtitles.ts";
 import { preferred } from "../src/features/mining/local.ts";
 import { allowed } from "../tools/mining/server.mjs";
@@ -32,11 +32,22 @@ test("the displayed and captured intervals use the same offset without cumulativ
   }
 });
 
-test("auto-pause keeps the completed line at a shared subtitle boundary", () => {
-  const cues = [{ start: 0, end: 2, text: "朝" }, { start: 2, end: 3, text: "昼" }];
-  assert.equal(pausedCue(cues, 1.97), 0);
-  assert.equal(pausedCue(cues, 2.01), 0);
-  assert.equal(pausedCue(cues, 2.5), -1);
+test("line grouping extends a contiguous range, trims its ends, stops at five lines and joins the clip", () => {
+  const start = markLine(undefined, 4).group;
+  assert.deepEqual(start, { anchor: 4, from: 4, to: 4 });
+  assert.equal(markLine(start, 4).group, undefined);
+  const wide = markLine(start, 6).group;
+  assert.deepEqual(wide, { anchor: 4, from: 4, to: 6 });
+  assert.deepEqual(markLine(wide, 3).group, { anchor: 4, from: 3, to: 6 });
+  assert.deepEqual(markLine(wide, 5).group, { anchor: 4, from: 4, to: 5 });
+  assert.deepEqual(markLine(wide, 6).group, { anchor: 4, from: 4, to: 5 });
+  assert.deepEqual(markLine(wide, 4).group, { anchor: 5, from: 5, to: 6 });
+  assert.deepEqual(markLine(wide, 9), { group: wide, capped: true });
+  assert.equal(markLine(wide, 8).capped, false);
+  assert.deepEqual(markLine(start, -1), { group: start, capped: false });
+  const cues = [{ start: 0, end: 2, text: "朝 " }, { start: 2, end: 3, text: "昼" }, { start: 4, end: 6, text: "夜" }];
+  assert.deepEqual(groupCue(cues, { anchor: 0, from: 0, to: 1 }), { start: 0, end: 3, text: "朝\n昼" });
+  assert.equal(groupCue(cues, { anchor: 7, from: 7, to: 8 }), undefined);
 });
 
 test("prefer Japanese dialogue over dubs, commentary and signs, then untagged text", () => {

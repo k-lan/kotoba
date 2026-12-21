@@ -7,8 +7,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { commonWords, initials, loadPage, pageFor, prefixes, search, unique, type Hit } from "./lexicon.ts";
 import { DictionaryEntry, Results } from "./dictionary-entry.tsx";
 import { useActivity, type Totals } from "./activity.ts";
-import { pill } from "./learning.ts";
-import { LoadingRows, Select } from "../../ui.tsx";
+import { Button, LoadingRows, Select, Toggle, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 
 type Props = {
   card: string | undefined;
@@ -27,8 +26,7 @@ const date = (at: number) =>
     minute: "2-digit",
   });
 const clicks = (word: Totals) => word.lookups + word.opens + word.external;
-const muted = "py-4 text-center text-sm text-neutral-400";
-const retry = "my-2 text-sm text-red-200 underline";
+const muted = "py-4 text-center text-sm text-subtle";
 const tabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 
 function useDictionaryResults(query: string, tab: string, section: string, commonOnly: boolean, limit: number) {
@@ -99,6 +97,9 @@ export default function Dictionary({ card, initial, initialHit, session, source,
   }, []);
   const [failed, fail] = useState(false);
   const [revision, update] = useState(0);
+  const view = revision + "/" + tab + "/" + section + "/" + stack.length;
+  const views = useRef({ view, moved: false });
+  if (views.current.view !== view) views.current = { view, moved: true };
   const mount = useCallback(() => {
     if (initial && !initialHit) record([{ kind: "dictionarySearch", source, query: initial }]);
     return () => {
@@ -179,10 +180,10 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     }
   }
   return (
-    <div ref={mount} className="ui-enter flex h-full flex-col">
+    <div ref={mount} className="flex h-full flex-col">
       <form
         role="search"
-        className="flex items-center gap-1 rounded-2xl bg-surface px-1.5 [#dictionary_&]:bg-white/8 focus-within:ring-1 focus-within:ring-emerald-200/60"
+        className="flex items-center gap-1 rounded-full bg-surface px-1.5 focus-within:outline-[1.5px] focus-within:outline-oak"
         onSubmit={(event) => {
           event.preventDefault();
           if (composing.current) return;
@@ -191,13 +192,15 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           } else submit(text, source);
         }}
       >
-        <button
+        <Button
           type="submit"
           aria-label="検索"
-          className="grid size-10 shrink-0 place-items-center text-emerald-200"
+          variant="ghost"
+          size="icon"
+          className="size-10 text-oak"
         >
           <MagnifyingGlassIcon size={21} />
-        </button>
+        </Button>
         <input
           ref={input}
           autoFocus={!initial && matchMedia("(pointer: fine)").matches}
@@ -221,38 +224,43 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           onChange={(e) => edit(e.target.value)}
         />
         {(text || current) && (
-          <button
+          <Button
             type="button"
             aria-label="検索をクリア"
-            className="grid size-10 shrink-0 place-items-center"
+            variant="ghost"
+            size="icon"
+            className="size-10"
             onClick={() => {
               submit("", source);
               input.current?.focus();
             }}
           >
             <XIcon size={16} />
-          </button>
+          </Button>
         )}
       </form>
       {save.isError && (
-        <button className={retry} onClick={() => save.variables && save.mutate(save.variables)}>
+        <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => save.variables && save.mutate(save.variables)}>
           履歴の保存を再試行
-        </button>
+        </Button>
       )}
       {history.error && (
-        <button className={retry} onClick={() => void history.refetch()}>
+        <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void history.refetch()}>
           履歴を再取得
-        </button>
+        </Button>
       )}
       {failed && (
-        <p role="alert" className="text-red-200">
+        <p role="alert" className="text-danger">
           読み込めませんでした。もう一度選択してください。
         </p>
       )}
       <div
-        className="ui-enter mt-2 min-h-40 flex-1 [#dictionary_&]:min-h-20 [scrollbar-gutter:stable] overflow-y-auto overscroll-contain pr-1"
+        className={
+          (views.current.moved ? "ui-enter " : "") +
+          "mt-2 min-h-40 flex-1 [#dictionary_&]:min-h-20 [scrollbar-gutter:stable] -ml-1 overflow-y-auto overscroll-contain pr-1 pl-1"
+        }
         ref={viewport}
-        key={revision + "/" + tab + "/" + section + "/" + stack.length + "/" + commonOnly}
+        key={view}
       >
         {pending ? (
           <LoadingRows label="検索中…" />
@@ -269,11 +277,11 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           />
         ) : (
           <>
-            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 bg-canvas py-2 [#dictionary_&]:bg-neutral-900">
+            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 bg-canvas py-2 [#dictionary_&]:bg-raised">
               {query ? (
                 <>
-                  <button
-                    className={pill}
+                  <Button
+                    size="sm"
                     onClick={() => {
                       submit("", source);
                       select("検索履歴");
@@ -281,40 +289,44 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                     aria-label="履歴"
                   >
                     <ClockCounterClockwiseIcon size={18} />
-                  </button>
-                  <button
-                    className={pill}
-                    aria-pressed={commonOnly}
-                    onClick={() => {
+                  </Button>
+                  <Toggle
+                    pressed={commonOnly}
+                    onPressedChange={() => {
                       filter(!commonOnly);
                       extend(40);
+                      if (scroll.current) scroll.current.scrollTop = 0;
                     }}
                   >
                     頻出語のみ
-                  </button>
+                  </Toggle>
                 </>
               ) : (
-                tabs.map((t) => (
-                  <button
-                    key={t}
-                    className={pill + " !px-3 !text-xs"}
-                    aria-pressed={tab === t}
-                    onClick={() => {
-                      request.current++;
-                      select(t);
-                      extend(40);
-                    }}
-                  >
-                    {t}
-                  </button>
-                ))
+                <ToggleGroup
+                  type="single"
+                  aria-label="表示"
+                  value={tab}
+                  className="justify-start gap-1.5"
+                  onValueChange={(t) => {
+                    if (!t) return;
+                    request.current++;
+                    select(t);
+                    extend(40);
+                  }}
+                >
+                  {tabs.map((t) => (
+                    <ToggleGroupItem key={t} value={t} className="text-xs">
+                      {t}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
               )}
-              <span className="ml-auto text-xs text-neutral-400" role="status">
+              <span className="ml-auto text-xs text-subtle" role="status">
                 {count.toLocaleString()}件
               </span>
             </div>
             {browsing && (
-              <div className="flex items-center gap-2 py-1 text-sm text-neutral-400">
+              <div className="flex items-center gap-2 py-1 text-sm text-subtle">
                 <Select
                   label="読みの先頭"
                   value={section}
@@ -326,9 +338,9 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                   }}
                 />
                 {directory.error ? (
-                  <button className={retry} onClick={() => void directory.refetch()}>
+                  <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void directory.refetch()}>
                     五十音を再取得
-                  </button>
+                  </Button>
                 ) : byReading ? (
                   "「" + section + "」で始まる読み"
                 ) : (
@@ -339,19 +351,19 @@ export default function Dictionary({ card, initial, initialHit, session, source,
             {list ? (
               <>
                 {query && terms.error && (
-                  <button className={retry} onClick={() => void terms.refetch()}>
+                  <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void terms.refetch()}>
                     検索を再試行
-                  </button>
+                  </Button>
                 )}
                 {heads.error && (
-                  <button className={retry} onClick={() => void heads.refetch()}>
+                  <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void heads.refetch()}>
                     前方一致を再取得
-                  </button>
+                  </Button>
                 )}
                 {browsing && common.error && (
-                  <button className={retry} onClick={() => void common.refetch()}>
+                  <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void common.refetch()}>
                     頻出語を再取得
-                  </button>
+                  </Button>
                 )}
                 {(query && terms.isPending) || (browsing && (byReading ? heads.isPending : common.isPending)) ? (
                   <LoadingRows />
@@ -373,76 +385,71 @@ export default function Dictionary({ card, initial, initialHit, session, source,
               history.isPending && <LoadingRows />
             ) : !count ? (
               <div className="mt-12 text-center">
-                <ClockCounterClockwiseIcon className="mx-auto mb-3 text-neutral-500" size={32} />
-                <p className="text-sm text-neutral-400">
-                  {recent ? "検索した言葉がここに残ります" : "調べた単語がここに残ります"}
-                </p>
+                <ClockCounterClockwiseIcon className="mx-auto text-subtle" size={32} />
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {["食べちゃった", "あめ", "rain"].map((q) => (
-                    <button key={q} className={pill} onClick={() => submit(q, "suggestion")}>
+                    <Button key={q} size="sm" onClick={() => submit(q, "suggestion")}>
                       {q}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
             ) : (
-              <ul className="ui-enter divide-y divide-white/8">
+              <ul className="divide-y divide-ink/8">
                 {recent
                   ? searches.slice(0, limit).map((s) => (
                       <li key={s.query}>
-                        <button
-                          className="flex min-h-15 w-full items-center gap-3 px-1 text-left"
+                        <Button
+                          variant="row"
+                          size="none"
+                          className="min-h-15 w-full gap-3 px-1"
                           onClick={() => submit(s.query, "history")}
                         >
-                          <ClockCounterClockwiseIcon size={18} className="shrink-0 text-neutral-400" />
+                          <ClockCounterClockwiseIcon size={18} className="shrink-0 text-subtle" />
                           <span className="min-w-0 flex-1 wrap-anywhere">{s.query}</span>
-                          <span className="text-right text-xs text-neutral-400">
+                          <span className="text-right text-xs text-subtle">
                             {s.total}回<br />
                             {date(s.last)}
                           </span>
                           <ArrowUpRightIcon />
-                        </button>
+                        </Button>
                       </li>
                     ))
                   : past.slice(0, limit).map((w) => (
                       <li key={w.lemma + "/" + w.reading}>
-                        <button
-                          className="flex w-full items-center gap-2 px-1 py-3 text-left"
+                        <Button
+                          variant="row"
+                          size="none"
+                          className="w-full px-1 py-3"
                           onClick={() => void follow(w.lemma, w.reading)}
                         >
                           <span className="min-w-0 flex-1 wrap-anywhere">
-                            <span className="text-lg">{w.lemma}</span>{" "}
-                            <span className="text-sm text-neutral-400">{w.reading !== w.lemma && w.reading}</span>
-                            <span className="block text-xs text-neutral-400">
+                            <span className="font-card text-lg">{w.lemma}</span>{" "}
+                            <span className="text-sm text-subtle">{w.reading !== w.lemma && w.reading}</span>
+                            <span className="block text-xs text-subtle">
                               辞書 {w.opens}回 · 参照 {w.lookups}回
                               {w.external > 0 && " · 外部 " + w.external + "回"}
                             </span>
                           </span>
-                          <span className="text-right text-xs text-neutral-400">
-                            <strong className="text-emerald-200">{clicks(w)}回</strong>
+                          <span className="text-right text-xs text-subtle">
+                            <strong className="text-leaf">{clicks(w)}回</strong>
                             <br />
                             {date(w.last)}
                           </span>
-                        </button>
+                        </Button>
                       </li>
                     ))}
               </ul>
             )}
             {count > limit && (
-              <button className={pill + " my-2 w-full"} onClick={() => extend((n) => n + 40)}>
+              <Button size="sm" className="my-2 w-full" onClick={() => extend((n) => n + 40)}>
                 もっと見る
-              </button>
+              </Button>
             )}
           </>
         )}
       </div>
-      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-white/8 pt-1 text-[0.625rem] leading-4 text-neutral-400 [&>a]:min-w-6 [&>a]:py-1">
-        <a href="https://www.edrdg.org/edrdg/licence.html" target="_blank" rel="noreferrer">
-          JMdict © EDRDG · CC BY-SA 4.0
-        </a>
-        <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noreferrer">
-          Tatoeba · CC BY 2.0 FR
-        </a>
+      <footer className="mt-2 flex justify-end border-t border-ink/8 pt-1 text-[0.625rem] leading-4 text-subtle [&>a]:min-w-6 [&>a]:py-1 [&>a]:transition-colors [&>a]:hover:text-ink">
         <a href="/assets/heads/credits.txt" target="_blank" rel="noreferrer">
           出典
         </a>

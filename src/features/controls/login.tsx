@@ -18,7 +18,7 @@ export function Login({ desktop }: { desktop: Pick<Desktop, "login" | "onLogin">
   }
   return (
     <dialog
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-neutral-950 text-center text-white open:grid open:place-content-center"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-raised text-center text-ink open:grid open:place-content-center"
       onCancel={e => e.preventDefault()}
       ref={dialog => {
         if (!dialog) return;
@@ -32,7 +32,7 @@ export function Login({ desktop }: { desktop: Pick<Desktop, "login" | "onLogin">
       }}
     >
       <div className="fixed inset-x-0 top-0 h-14 [-webkit-app-region:drag]" />
-      <p role="status" className="mb-6 text-neutral-300">{message || "fluffest.com のパスキーでログインしてください。"}</p>
+      <p role="status" className="mb-6 text-subtle">{message || "fluffest.com のパスキーでログインしてください。"}</p>
       <Button variant="default" size="lg" className="mx-auto" onClick={e => {
         const dialog = e.currentTarget.closest("dialog");
         if (dialog) void login(dialog);

@@ -41,7 +41,7 @@ function Pitch({ reading, accent }: { reading: string; accent: string }) {
               return (
                 <span
                   key={i}
-                  className={high ? "border-t-2 border-emerald-300" : "border-b-2 border-emerald-300/50"}
+                  className={high ? "border-t-2 border-oak" : "border-b-2 border-oak/50"}
                 >
                   {part}
                 </span>
@@ -49,7 +49,7 @@ function Pitch({ reading, accent }: { reading: string; accent: string }) {
             })}
           </span>
           <span
-            className="rounded-md bg-emerald-300/10 px-1.5 font-sans text-xs text-emerald-200"
+            className="rounded-full bg-oak/10 px-2 font-sans text-xs text-oak"
             aria-label={"アクセント型 " + drop}
           >
             {drop}
@@ -114,18 +114,18 @@ export function Lookup({
               ) : (
                 word
               )}
-              {base && <span className="ml-3 text-lg text-neutral-400">{base}</span>}
+              {base && <span className="ml-3 text-lg text-subtle">{base}</span>}
             </div>
             {reading && (accent || reading !== word) && <Pitch reading={reading} accent={accent} />}
             {pos && (
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-subtle">
                 {pos}
                 {form && " · " + form}
                 {surfaceReading && surfaceReading !== reading && " · " + surfaceReading}
               </p>
             )}
             {message && (
-              <span role="status" className={loading ? "sr-only" : "ui-enter text-sm text-neutral-400"}>
+              <span role="status" className={loading ? "sr-only" : "ui-enter text-sm text-subtle"}>
                 {message}
               </span>
             )}
@@ -162,13 +162,13 @@ export function Lookup({
               rel="noopener noreferrer"
               title={dictionary + "で調べる"}
               aria-label={term + "を" + dictionary + "で調べる"}
-              className="order-last text-xs text-neutral-400 underline underline-offset-4"
+              className="order-last text-xs text-subtle underline underline-offset-4"
             >
               {dictionary} ↗
             </a>
           )}
           <Button
-            className="min-h-9 w-fit px-3 text-sm text-emerald-200"
+            className="min-h-9 w-fit px-3 text-sm text-oak"
             aria-expanded={!!info}
             disabled={info === "loading"}
             onClick={() => {
@@ -190,7 +190,7 @@ export function Lookup({
             ) : (
               <>
                 {info.history.map((h) => (
-                  <p key={h.skill} className="text-neutral-400">
+                  <p key={h.skill} className="text-subtle">
                     {h.skill === "listening" ? "聞き取り" : "読解"}　正解 {h.passed} / {h.total}
                   </p>
                 ))}
@@ -198,7 +198,7 @@ export function Lookup({
                 {info.examples.map((e) => (
                   <p
                     key={e.sentence}
-                    className="border-t border-white/10 pt-2 text-lg wrap-anywhere"
+                    className="border-t border-ink/10 pt-2 text-lg wrap-anywhere"
                   >
                     {e.sentence}
                   </p>

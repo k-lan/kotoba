@@ -1,11 +1,11 @@
 import type { MarkWord } from "../../contracts.ts";
 import { type ReactNode, useCallback, useRef, useState } from "react";
-import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { Sources } from "./sources.tsx";
 import { Button } from "../../ui.tsx";
 import { useCards } from "./cards.tsx";
 import { Player } from "./player.tsx";
 import { openVideo, type LocalVideo, type Video } from "./local.ts";
+import { youtubeLink } from "./youtube.ts";
 import type { Annotate, Save, UndoCreation } from "./model.ts";
 
 interface Props {
@@ -13,10 +13,11 @@ interface Props {
   annotate: Annotate | undefined;
   save: Save;
   undo: UndoCreation;
+  link?: string;
   children: ReactNode;
 }
 
-export function Mining({ markWord, annotate, save, undo, children }: Props) {
+export function Mining({ markWord, annotate, save, undo, link, children }: Props) {
   const [movie, setMovie] = useState<LocalVideo>();
   const [external, setExternal] = useState<{ id: string; file: File }>();
   function attach(file?: File) {
@@ -30,6 +31,8 @@ export function Mining({ markWord, annotate, save, undo, children }: Props) {
   const mount = useCallback(() => {
     const release = () => session.current?.abort();
     window.addEventListener("pagehide", release);
+    const video = link ? youtubeLink(link) : undefined;
+    if (video) void load(video);
     return () => {
       window.removeEventListener("pagehide", release);
       release();
@@ -107,18 +110,15 @@ export function Mining({ markWord, annotate, save, undo, children }: Props) {
       />
       {movie ? (
         <div id="playback">
-          <div className="mine-bar">
-            <Button id="exitMining" aria-label="動画を変更" disabled={busy} onClick={reset} size="icon">
-              <CaretLeftIcon size={18} />
-            </Button>
-            <h2>{movie.name}</h2>
-          </div>
           <Player
             key={movie.info.id}
             file={movie}
             external={external}
             annotate={annotate}
             markWord={markWord}
+            busy={busy}
+            close={reset}
+            report={report}
             choose={() => subtitleFile.current?.click()}
             mine={mine}
           />
@@ -131,7 +131,7 @@ export function Mining({ markWord, annotate, save, undo, children }: Props) {
           <Button onClick={reset}>キャンセル</Button>
         </div>
       ) : (
-        <div id="startMining" className="mx-auto max-w-[792px] pt-6 sm:pt-14">
+        <div id="startMining" className="mx-auto max-w-page pt-6 sm:pt-14">
           <Sources
             choose={() => movieFile.current?.click()}
             write={() => edit("manual")}
@@ -145,7 +145,7 @@ export function Mining({ markWord, annotate, save, undo, children }: Props) {
         ref={cards}
         role="status"
         id="mineStatus"
-        className="mx-auto mt-4 max-w-[792px] text-sm text-subtle empty:hidden"
+        className="mx-auto mt-4 max-w-page text-sm text-subtle empty:hidden"
       >
         {notice}
       </p>

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Input } from "../../ui.tsx";
+import { Button, Input, underline } from "../../ui.tsx";
 import { label, normalize, wordsQuery } from "./data.ts";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -14,8 +14,7 @@ import { directory, expressionsQuery, key, post, type Entry, type Term } from ".
 
 const styleLabels = {casual:"タメ口",polite:"丁寧語",alternative:"別の言い方"};
 const primary = "max-[350px]:px-2 text-sm";
-const muted = "min-h-11 px-2 text-sm text-neutral-300 hover:text-white";
-const field = "w-full rounded-xl bg-white/5 p-3 text-base outline-emerald-200 placeholder:text-neutral-500";
+const field = "w-full rounded-panel bg-surface p-3 text-base outline-oak placeholder:text-subtle";
 const date = new Intl.DateTimeFormat("ja-JP",{month:"short",day:"numeric"});
 
 function matches(entry:Entry, query:string) {
@@ -26,21 +25,20 @@ function matches(entry:Entry, query:string) {
 }
 
 function Composer({busy,save}:{busy:boolean;save:(form:HTMLFormElement,generate:boolean) => void}) {
-  return <form onSubmit={event => { event.preventDefault(); save(event.currentTarget,true); }} className="mb-4 grid gap-2 rounded-2xl border border-white/10 bg-black/20 p-3">
+  return <form onSubmit={event => { event.preventDefault(); save(event.currentTarget,true); }} className="mb-4 grid gap-2 rounded-panel bg-surface p-3">
     <fieldset disabled={busy} className="grid min-w-0 gap-2">
       <textarea name="english" required maxLength={1500} rows={2} lang="en" aria-label="言いたかったこと（英語）"
-        className="field-sizing-content min-h-18 w-full resize-none px-1 py-2 text-lg outline-emerald-200 placeholder:text-neutral-500"
+        className="field-sizing-content min-h-18 w-full resize-none px-1 py-2 text-lg outline-oak placeholder:text-subtle"
         placeholder="What did you want to say?"/>
       <Input name="context" maxLength={1000} aria-label="場面・相手" className={field} placeholder="場面・相手（任意）"/>
       <details>
-        <summary className="cursor-pointer px-1 py-2 text-sm text-subtle">手元の日本語を追加</summary>
+        <summary className="px-1 py-2 text-sm text-subtle">手元の日本語を追加</summary>
         <textarea name="notes" maxLength={2000} rows={2} aria-label="日本語のメモ" className={field} placeholder="一行に一つずつ"/>
       </details>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <button type="button" className={muted} onClick={e => { if (e.currentTarget.form) save(e.currentTarget.form,false); }}>保存のみ</button>
+        <Button variant="ghost" className="text-sm" onClick={e => { if (e.currentTarget.form) save(e.currentTarget.form,false); }}>保存のみ</Button>
         <Button type="submit" variant="default" className={primary}><SparkleIcon size={17}/>保存して提案を見る</Button>
       </div>
-      <p className="text-xs leading-relaxed text-subtle">提案を受け取るときだけ、このメモの内容を Claude（Anthropic） に送ります。</p>
     </fieldset>
   </form>;
 }
@@ -131,38 +129,38 @@ export default function Expressions() {
     const open = (expanded ?? visible[0]?.id) === entry.id;
     const {suggestions} = entry;
     return <li key={entry.id} className="py-1 wrap-anywhere">
-      <button className="flex w-full items-center gap-2 py-3 text-left" aria-expanded={open} onClick={() => setExpanded(open ? "" : entry.id)}>
+      <Button variant="row" size="none" className="w-full px-1 py-3" aria-expanded={open} onClick={() => setExpanded(open ? "" : entry.id)}>
         <span lang="en" className="flex-1 font-medium">{entry.english}</span>
         <span className="shrink-0 text-xs text-subtle">{date.format(entry.created)}</span>
-        <CaretDownIcon className={open ? "rotate-180 text-mint" : "text-subtle"}/>
-      </button>
+        <CaretDownIcon className={"transition-transform " + (open ? "rotate-180 text-oak" : "text-subtle")}/>
+      </Button>
       {open && <div className="pb-2">
         {entry.context && <p className="mb-3 text-sm text-subtle">{entry.context}</p>}
-        {entry.notes && <div className="mb-4 border-l-2 border-white/20 pl-3">
+        {entry.notes && <div className="mb-4 border-l-2 border-ink/20 pl-3">
           <h3 className="mb-1 text-xs text-subtle">自分のメモ</h3>
-          <p className="text-lg leading-relaxed whitespace-pre-line">{entry.notes}</p>
+          <p className="font-card text-lg leading-relaxed whitespace-pre-line">{entry.notes}</p>
         </div>}
         {suggestions && <>
-          <div className="grid gap-4 rounded-2xl bg-white/5 p-4">
+          <div className="grid gap-4 rounded-panel bg-surface p-4">
             {suggestions.alternatives.map((a,i) => <div key={a.ja}>
-              <div className="mb-1 text-xs font-medium text-mint">{a.style ? styleLabels[a.style] : "0"+(i+1)}</div>
-              <p className="text-xl leading-relaxed">{a.ja}</p>
+              <div className="mb-1 text-xs font-medium text-oak">{a.style ? styleLabels[a.style] : "0"+(i+1)}</div>
+              <p className="font-card text-xl leading-relaxed">{a.ja}</p>
               <p className="mt-1 text-sm text-subtle" lang="en">{a.nuance}</p>
             </div>)}
           </div>
-          <h3 className="mt-5 mb-1 text-sm text-neutral-300">言えなかった単語・文型を選択</h3>
-          {suggestions.terms.map((term,i) => <button key={i} disabled={busy} aria-pressed={term.focus}
-            className="flex w-full items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/5 aria-pressed:bg-emerald-200/5"
+          <h3 className="mt-5 mb-1 text-sm text-subtle">言えなかった単語・文型を選択</h3>
+          {suggestions.terms.map((term,i) => <Button key={i} disabled={busy} aria-pressed={term.focus}
+            variant="row" size="none" className="w-full gap-3 px-2 py-2 aria-pressed:bg-oak/5"
             onClick={() => run(() => toggle(entry,i,!term.focus))}>
-            <BookmarkSimpleIcon size={19} weight={term.focus ? "fill" : "regular"} className={term.focus ? "text-mint" : "text-subtle"}/>
+            <BookmarkSimpleIcon size={19} weight={term.focus ? "fill" : "regular"} className={term.focus ? "text-oak" : "text-subtle"}/>
             <TermText term={term}/>
             <span className="text-xs text-subtle">{label(terms.get(key(term))?.status ?? "")}</span>
-          </button>)}
+          </Button>)}
         </>}
         <div className="mt-2 flex items-center">
           {!suggestions && <Button variant="default" className={primary} disabled={busy} onClick={() => run(() => generate(entry.id))}><SparkleIcon/>提案を見る</Button>}
-          <button aria-label="メモを削除" disabled={busy} className="ml-auto grid size-11 place-items-center rounded-full text-subtle hover:text-red-300"
-            onClick={() => { if (confirm("このメモと提案を削除しますか？")) void run(() => remove(entry)); }}><TrashIcon size={18}/></button>
+          <Button aria-label="メモを削除" disabled={busy} variant="ghost" size="icon" className="ml-auto text-subtle hover:text-danger"
+            onClick={() => { if (confirm("このメモと提案を削除しますか？")) void run(() => remove(entry)); }}><TrashIcon size={18}/></Button>
         </div>
       </div>}
     </li>;
@@ -170,27 +168,25 @@ export default function Expressions() {
 
   if (history.isPending) return <p role="status">読み込み中…</p>;
   if (history.isError && !history.data) return <Button onClick={() => void history.refetch()}>表現を再読み込み</Button>;
-  return <section aria-label="言えなかった表現" className="mx-auto flex h-full max-w-3xl flex-col">
-    <div className="flex items-center gap-2">
-      <h2 id="expressionsTitle" className="mr-auto font-semibold text-balance sm:text-xl">言いたかったけど、言えなかったリスト</h2>
-    </div>
-    <div className="flex items-center gap-4 border-b border-white/10 text-sm">
-      {["リスト "+entries.length,"練習候補 "+candidates.length].map((title,i) => <button key={i} aria-pressed={practice === !!i}
-        className="min-h-12 border-b-2 border-transparent text-subtle aria-pressed:border-emerald-200 aria-pressed:text-mint"
-        onClick={() => { setPractice(!!i); setSelected(""); setQuery(""); panel.current?.scrollTo(0,0); }}>{title}</button>)}
-      {!practice && !!entries.length && <button className="ml-auto flex min-h-11 items-center gap-1 text-mint" aria-expanded={composing}
+  return <section aria-label="言えなかった表現" className="flex h-full flex-col">
+    <h2 id="expressionsTitle" className="sr-only">言いたかったけど、言えなかったリスト</h2>
+    <div className="flex items-center gap-4 border-b border-ink/10 text-sm">
+      {["リスト "+entries.length,"練習候補 "+candidates.length].map((title,i) => <Button key={i} aria-pressed={practice === !!i} variant="row" size="none"
+        className={"min-h-11 rounded-none hover:bg-transparent " + underline}
+        onClick={() => { setPractice(!!i); setSelected(""); setQuery(""); panel.current?.scrollTo(0,0); }}>{title}</Button>)}
+      {!practice && !!entries.length && <Button variant="ghost" size="sm" className="ml-auto gap-1 text-oak" aria-expanded={composing}
         onClick={() => { setComposing(!composing); panel.current?.scrollTo(0,0); }}>
         {composing ? "折りたたむ" : <><PlusIcon/>追加</>}
-      </button>}
+      </Button>}
     </div>
-    <p role="status" className="bg-emerald-200/10 px-4 py-2 text-sm text-mint empty:hidden">{message}</p>
-    <div ref={panel} className="overflow-y-auto overscroll-contain py-4">
+    <p role="status" className="rounded-panel bg-surface px-4 py-2 text-sm text-ink empty:hidden">{message}</p>
+    <div ref={panel} className="-mx-1 overflow-y-auto overscroll-contain px-1 py-4">
       <div hidden={practice || !composing}><Composer busy={busy} save={save}/></div>
       {vocabulary.error && <Button variant="ghost" onClick={() => void vocabulary.refetch()}>単語帳を再読み込み</Button>}
       {practice ? <>
         <p className="mb-3 text-sm leading-relaxed text-subtle">選択回数が多い順に、同じ回数ならメモの多い順に表示します。習得済み・対象外の単語は選択した場合のみ表示します。</p>
         {!candidates.length && <p className="py-6 text-center text-sm text-subtle">練習候補はまだありません。</p>}
-        {candidates.map(term => <button key={key(term)} className="flex w-full items-center gap-3 border-b border-white/10 py-3 wrap-anywhere hover:bg-white/5"
+        {candidates.map(term => <Button key={key(term)} variant="row" size="none" className="w-full gap-3 rounded-none border-b border-ink/10 py-3 wrap-anywhere"
           onClick={() => {
             const k = key(term);
             showList(entries.find(e => e.suggestions?.terms.some(t => key(t) === k))?.id ?? "");
@@ -198,24 +194,24 @@ export default function Expressions() {
           }}>
           <TermText term={term}/>
           <span className="text-right text-xs leading-relaxed text-subtle">
-            {!!term.marked && <span className="block text-mint">選択 {term.marked}回</span>}
+            {!!term.marked && <span className="block text-leaf">選択 {term.marked}回</span>}
             {label(term.status) && label(term.status)+" · "}{term.count}件
           </span>
-        </button>)}
+        </Button>)}
       </> : <>
-        {selected ? <button className="flex min-h-11 items-center gap-2 text-mint" onClick={() => setSelected("")}>{terms.get(selected)?.word} · {visible.length}件 <XIcon/></button>
-          : !!entries.length && <label className="mb-2 flex items-center gap-2 rounded-xl bg-white/5 px-3">
+        {selected ? <Button variant="ghost" size="sm" className="text-oak" onClick={() => setSelected("")}>{terms.get(selected)?.word} · {visible.length}件 <XIcon/></Button>
+          : !!entries.length && <label className="mb-2 flex items-center gap-2 rounded-full bg-surface px-4">
             <MagnifyingGlassIcon className="text-subtle"/>
-            <input className="min-h-11 min-w-0 flex-1 outline-emerald-200" type="search" aria-label="表現を検索" placeholder="英語・日本語・読みで検索" value={query} onChange={e => setQuery(e.target.value)}/>
+            <input className="min-h-11 min-w-0 flex-1 outline-oak" type="search" aria-label="表現を検索" placeholder="英語・日本語・読みで検索" value={query} onChange={e => setQuery(e.target.value)}/>
           </label>}
-        <ul className="divide-y divide-white/10">{visible.map(renderEntry)}</ul>
-        {!visible.length && <p className="my-6 text-center text-sm text-subtle">{busy ? "読み込み中…" : entries.length ? "該当するメモはありません。" : "保存したメモがここに並びます。"}</p>}
+        <ul className="divide-y divide-ink/10">{visible.map(renderEntry)}</ul>
+        {!visible.length && (busy || !!entries.length) && <p className="my-6 text-center text-sm text-subtle">{busy ? "読み込み中…" : "該当するメモはありません。"}</p>}
         <input type="file" hidden ref={file} accept=".json,application/json" onChange={e => {
           const source = e.target.files?.[0];
           e.target.value = "";
           if (source) void run(() => importFile(source));
         }}/>
-        <button className="mx-auto mt-2 flex min-h-11 items-center gap-2 text-sm text-subtle" disabled={busy} onClick={() => file.current?.click()}><FileArrowUpIcon size={18}/>JSON を読み込む</button>
+        <Button variant="ghost" size="sm" className="mx-auto mt-2 flex w-fit text-subtle" disabled={busy} onClick={() => file.current?.click()}><FileArrowUpIcon size={18}/>JSON を読み込む</Button>
       </>}
     </div>
   </section>;

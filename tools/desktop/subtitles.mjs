@@ -12,6 +12,10 @@ async function cached(path, duration) {
   }
 }
 
+function localCues(data, duration) {
+  return { cues: groupWords(data.words, duration, new Set(), data.pauses), localGrouping: true };
+}
+
 async function save(path, data) {
   await writeFile(path + ".tmp", JSON.stringify(data), { mode: 0o600 });
   await rename(path + ".tmp", path);
@@ -19,12 +23,14 @@ async function save(path, data) {
 
 export function subtitleService({ temp, cache, available, confirm, suggest, extract = youtubeAudio, recognize }) {
   let job;
-  async function run(id, duration, refresh, state) {
+  async function run(id, duration, action, state) {
     const { signal } = state.controller;
     const path = join(cache, id + ".ja.mai25.json");
-    let data = refresh ? undefined : await cached(path, duration);
+    let data = action === "refresh" ? undefined : await cached(path, duration);
     if (data?.ends) return { cues: groupWords(data.words, duration, new Set(data.ends), data.pauses) };
+    if (data && action === "load") return localCues(data, duration);
     if (!data) {
+      if (action === "regroup") return { error: "保存した文字起こしが見つかりません。AI字幕を開き直してください。" };
       if (!await available(signal)) return { error: "字幕生成サーバーを確認してください。Cloudflare に Azure Speech の設定が必要です。" };
       signal.throwIfAborted();
       if (!await confirm(duration)) return { error: "生成を中止しました。" };
@@ -48,7 +54,7 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       return { cues };
     } catch {
       signal.throwIfAborted();
-      return { cues: groupWords(data.words, duration, new Set(), data.pauses), localGrouping: true };
+      return localCues(data, duration);
     }
   }
   function cancel() {
@@ -61,12 +67,12 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       if (action === "cancel") cancel();
       return { stage: job.stage };
     }
-    if (action !== "load" && action !== "refresh" || !Number.isFinite(duration) || duration <= 0 || duration > 7140)
+    if (!["load", "regroup", "refresh"].includes(action) || !Number.isFinite(duration) || duration <= 0 || duration > 7140)
       return { error: "119分以内の通常動画を選択してください。" };
     if (job) return { error: "字幕を生成中です。" };
     job = { id, controller: new AbortController(), stage: "準備中" };
     try {
-      return await run(id, duration, action === "refresh", job);
+      return await run(id, duration, action, job);
     } catch (error) {
       if (job.controller.signal.aborted) return { error: "生成を中止しました。" };
       if (job.stage === "音声を取得中") return { error: "日本語音声を取得できません。動画と yt-dlp、FFmpeg を確認してください。" };

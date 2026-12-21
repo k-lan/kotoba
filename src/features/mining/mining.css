@@ -1,203 +1,409 @@
-#playback { margin: auto; width: min(100%, 1180px); }
-#editor {
-  margin: auto;
-  width: min(94%, 540px);
-  max-height: 96dvh;
-  overflow: auto;
-  flex: none;
-  border: 1px solid #393939;
-  border-radius: 22px;
-  padding: 22px;
-  background: #171717;
-  color: #f7f6f4;
+#mining:has(#workspace) { display: flex; overflow: hidden; padding: 0; }
+#playback { display: flex; flex: 1; min-width: 0; min-height: 0; }
+#workspace {
+  color-scheme: dark;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: #000;
+  color: var(--ink);
 }
-#editor::backdrop { background: #000c; }
-:where(#workspace, #editor) :is(button, input, select) {
-  border: 1px solid #393939;
-  background: #292929;
-  padding: 9px 12px;
-  border-radius: 12px;
+#stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+#movie {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  color: var(--subtle);
   font-size: 14px;
 }
-#playback :is(input, select):not([hidden]), #editor input { display: block; width: 100%; }
-#editor label { display: block; margin-top: 10px; }
-#playback p, #editor p { color: #bbb; margin-top: 12px; font-size: 14px; }
-#playback [role="alert"] { color: #ffb49e; }
-#lines u { text-decoration-color: #a2e4c2; text-underline-offset: 4px; }
-#lines u:hover { color: #a2e4c2; }
-#playback .mine-options input[type="checkbox"] { width: auto; }
-#playback #mineLine, #editor #saveCard { background: #a2e4c2; color: #11291f; border-color: transparent; }
-#clipPreview { min-height: 108px; }
-
-.mine-bar, .mine-options, .mine-options label {
+.stage-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+}
+.stage-button:enabled:hover { background: #ffffff1f; }
+.stage-button:is([aria-pressed="true"], [aria-expanded="true"]), #mineLine.stage-button {
+  background: var(--oak);
+  color: var(--on-oak);
+}
+#mineLine.stage-button { margin-left: 8px; }
+#exitMining { position: absolute; top: 16px; left: 16px; background: #00000073; }
+#transport {
+  position: absolute;
+  inset: auto 0 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  padding: 56px 16px 14px;
+  background: linear-gradient(transparent, #000000b8);
 }
-.mine-bar h2 {
+#transport, #exitMining { transition: opacity 180ms ease-out; }
+#workspace[data-playing] #stage:not([data-active], :has(.subtitle-panel, :focus-visible)) { cursor: none; }
+#workspace[data-playing] #stage:not([data-active], :has(.subtitle-panel, :focus-visible)) :is(#transport, #exitMining) {
+  opacity: 0;
+  pointer-events: none;
+}
+#seek {
+  --played: 0%;
   flex: 1;
-  font-size: 17px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 60px;
+  height: 20px;
+  margin: 0 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
 }
-#exitEditor { font-size: 22px; line-height: 1; padding: 8px 12px; }
-#saveCard { width: 100%; margin-top: 16px; }
-#workspace {
-  margin-top: 18px;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  gap: 20px;
+#seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--oak) var(--played), #ffffff38 var(--played));
 }
-#movie { display: grid; width: 100%; max-height: 64dvh; aspect-ratio: 16/9; background: black; border-radius: 10px; }
-#transport { margin: 14px 0; flex-wrap: wrap; }
-#mineLine { margin-left: auto; }
+#seek::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--oak);
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+  appearance: none;
+  -webkit-appearance: none;
+}
+#seek:is(:hover, :active, :focus-visible)::-webkit-slider-thumb { opacity: 1; }
+#playFailure, #lineHint {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #000000b8;
+  color: var(--ink);
+  font-size: 14px;
+}
+#playFailure { color: var(--danger); }
 
-.mine-settings, .clip-times {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: 1fr 1fr auto 92px;
-  align-items: end;
+.subtitle-line {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  z-index: 1;
+  width: max-content;
+  max-width: 88%;
+  transform: translateX(-50%);
+  color: #fff;
+  font: 600 clamp(20px, 2.6vw, 40px)/1.45 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif;
+  text-align: center;
+  text-shadow: 0 2px 12px #000000cc, 0 0 2px #000000;
+  text-wrap: balance;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
 }
-.mine-settings > *, .clip-times > * { min-width: 0; }
-.mine-settings, .mine-options, #editor label { font-size: 13px; color: #ccc; }
-.mine-settings :is(input, select, label), #editor :is(input, textarea), .clip-times label {
-  margin: 5px 0 0;
-  color: inherit;
-}
-.mine-settings :is(input, select, button), #editor input { padding: 8px; }
-.mine-options { flex-wrap: wrap; margin-top: 12px; gap: 6px 18px; }
-.mine-options :is(input, label) { margin: 0; width: auto; accent-color: #a2e4c2; }
-#transcript {
+.subtitle-line [data-unknown] { color: #a9d4b2; }
+
+.subtitle-panel {
+  position: absolute;
+  right: 16px;
+  bottom: 72px;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  height: 0;
-  min-height: 100%;
+  gap: 12px;
+  width: 300px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 96px);
+  overflow: auto;
+  padding: 16px 8px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 24px 64px #00000066;
+  color: var(--ink);
+  font: 15px/1.4 system-ui, sans-serif;
+  text-align: left;
+  pointer-events: auto;
 }
-#findLine { margin: 0 0 8px; }
-#lines { position: relative; overflow-y: auto; overscroll-behavior: contain; }
-#lines > div { display: flex; padding: 4px; border-radius: 10px; }
-#lines > [aria-current="true"] { background: #184131; color: #c5f8dd; }
-#lines button { border: 0; background: transparent; padding: 8px; }
-#lines button:first-child {
+.subtitle-panel > div { display: flex; flex-direction: column; }
+.panel-heading { padding: 0 12px 6px; color: var(--subtle); font-size: 13px; }
+.panel-option, .panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+:is(.panel-option, button.panel-row):enabled:hover { background: #ffffff0f; }
+.panel-option[aria-pressed="true"] { background: #ffffff14; font-weight: 600; }
+.panel-option small { color: var(--subtle); font-size: 13px; font-weight: 400; }
+.panel-switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--track);
+  transition: background-color 180ms ease-out;
+}
+.panel-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--subtle);
+  transition: translate 180ms ease-out, background-color 180ms ease-out;
+}
+[aria-checked="true"] > .panel-switch { background: var(--oak); }
+[aria-checked="true"] > .panel-switch::after { translate: 16px; background: var(--on-oak); }
+.panel-row :is(select, input) {
+  width: auto;
+  max-width: 160px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff14;
+  color: inherit;
+  font-size: 13px;
+}
+.panel-row input { width: 84px; text-align: right; }
+
+.transcript {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 340px;
+  min-height: 0;
+  padding: 12px 0 0;
+  background: var(--canvas);
+  color: var(--ink);
+}
+.transcript > input {
+  height: 40px;
+  margin: 0 12px 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font-size: 14px;
+  outline-color: var(--oak);
+}
+.transcript > p { padding: 12px 16px; color: var(--subtle); font-size: 14px; }
+.transcript-lines { position: relative; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.transcript-lines > div {
+  display: flex;
+  align-items: flex-start;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  transition: background-color 180ms ease-out;
+}
+.transcript-lines > div:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.transcript-lines > [aria-current="true"] { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.transcript-lines > [data-grouped] { background: color-mix(in srgb, var(--oak) 26%, transparent); }
+.transcript-lines button { border: 0; background: transparent; color: inherit; }
+.transcript-lines button:first-child {
   display: flex;
   flex: 1;
-  gap: 10px;
-  font-weight: 400;
-  font-size: 16px;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 4px 12px 16px;
+  font: 400 17px/1.5 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif;
   text-align: left;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-#lines time { color: #aaa; font-size: 12px; padding-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#lines button:last-child { font-size: 20px; color: #a2e4c2; }
-#lines > div:hover { background: #29352f; }
-#mineStatus { overflow-wrap: anywhere; }
-:is(#mineStatus, #lineHint):empty { display: none; }
-#editor :is(input, textarea) { font-size: 16px; color: white; cursor: text; }
-#editor textarea {
+.transcript-lines time {
+  padding-top: 5px;
+  color: var(--subtle);
+  font: 12px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.transcript-lines button:last-child { display: grid; place-items: center; padding: 14px 14px 14px 8px; color: var(--oak); }
+.transcript-lines [data-unknown] { color: var(--leaf); }
+
+#editor {
+  flex: none;
+  width: min(94%, 540px);
+  max-height: 96dvh;
+  margin: auto;
+  overflow: auto;
+  padding: 22px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 24px 64px #00000066;
+  color: var(--ink);
+}
+#editor::backdrop { background: #00000099; }
+#editor :is(button, input, select, textarea) {
+  border: 0;
+  background: var(--surface);
+  color: inherit;
+  font-size: 14px;
+}
+#editor button { padding: 9px 14px; border-radius: 999px; }
+#editor :is(input, textarea) {
   display: block;
   width: 100%;
-  resize: vertical;
-  border: 1px solid #393939;
-  border-radius: 10px;
-  padding: 9px;
-  background: #292929;
-  font-family: inherit;
+  margin: 5px 0 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 16px;
+  cursor: text;
+  outline-color: var(--oak);
 }
+#editor textarea { resize: vertical; font-family: inherit; }
+#editor label { display: block; margin-top: 10px; color: var(--subtle); font-size: 13px; }
+#editor :is(input, textarea) { color: var(--ink); }
+#editor p { margin-top: 12px; color: var(--subtle); font-size: 14px; }
+#editor [role="alert"] { color: var(--danger); }
 #editor #cardText { font-size: 19px; }
-#editor #frameSlider { cursor: pointer; padding: 0; accent-color: #a2e4c2; }
+#editor #frameSlider { padding: 0; background: transparent; cursor: pointer; accent-color: var(--oak); }
+#editor #saveCard { width: 100%; min-height: 44px; margin-top: 16px; background: var(--oak); color: var(--on-oak); font-weight: 600; }
+#editor #exitEditor { padding: 6px 12px; background: transparent; color: var(--subtle); font-size: 22px; line-height: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  #editor button:enabled:active { scale: .95; }
+}
+.mine-bar { display: flex; align-items: center; gap: 8px; }
+.mine-bar h2 {
+  flex: 1;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.clip-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.clip-times > * { min-width: 0; }
 .clip-actions { display: flex; gap: 6px; margin: 6px 0 12px; }
-.clip-actions button { background: transparent; color: #a2e4c2; min-width: 0; font-size: 13px; padding: 5px 10px; }
-.clip-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#clipPreview { display: flex; gap: 12px; align-items: center; margin: 16px 0 8px; }
-#framePreview { width: 40%; aspect-ratio: 16/9; object-fit: contain; border-radius: 6px; background: #101010; }
+#editor .clip-actions button { min-width: 0; padding: 5px 10px; background: transparent; color: var(--oak); font-size: 13px; }
+#clipPreview { display: flex; align-items: center; gap: 12px; min-height: 108px; margin: 16px 0 8px; }
+#framePreview { width: 40%; aspect-ratio: 16/9; border-radius: 10px; background: #000; object-fit: contain; }
 #framePreview:not([src]) { visibility: hidden; }
 #audioPreview { flex: 1; min-width: 0; }
+
+#mineStatus { overflow-wrap: anywhere; }
+#mineStatus:empty { display: none; }
+#mineStatus:has(#undoCreation), #mining:has(#workspace) #mineStatus {
+  position: fixed;
+  bottom: max(88px, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 20;
+  width: max-content;
+  max-width: 94vw;
+  margin: 0;
+  padding: 10px 16px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: 0 8px 32px #00000040;
+  color: var(--ink);
+}
+#mineStatus:has(#undoCreation) { padding: 6px 6px 6px 16px; }
+#undoCreation {
+  margin-left: 8px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--oak) 16%, transparent);
+  color: var(--oak);
+  font-size: 14px;
+  font-weight: 600;
+}
+#undoCreation:hover { background: color-mix(in srgb, var(--oak) 28%, transparent); }
+
+[data-caption-text], [data-caption-text] * { user-select: text; -webkit-user-select: text; cursor: text; }
+[data-term]:hover, [data-picked] { border-radius: 6px; background: color-mix(in srgb, var(--oak) 30%, transparent); }
+.mining-meaning {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(300px, 90vw);
+  max-height: 45vh;
+  margin: 0;
+  overflow: auto;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 8px 32px #00000059;
+  color: var(--ink);
+  font: 15px/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+.mining-meaning ruby { font: 600 24px/1.5 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif; }
+.mining-meaning rt { color: var(--oak); font: 13px/1.4 system-ui, sans-serif; }
+.mining-meaning div { margin-top: 4px; color: var(--subtle); }
+.mining-meaning .mining-marks { display: flex; gap: 5px; margin-top: 12px; }
+.mining-meaning .mining-marks button {
+  flex: 1;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  font: 12px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mining-meaning .mining-marks button:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.mining-meaning .mining-marks button[aria-pressed="true"] { background: var(--leaf); color: var(--canvas); }
+.mining-meaning [role="alert"] { color: var(--danger); }
+.mark-feedback {
+  position: absolute;
+  top: 15%;
+  left: 50%;
+  z-index: 100;
+  padding: 6px 14px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: 0 8px 32px #00000040;
+  color: var(--ink);
+  font: 14px/1.5 system-ui, sans-serif;
+  pointer-events: none;
+  animation: dismiss-mark 1.8s forwards;
+}
+@keyframes dismiss-mark { 80% { opacity: 1; } to { opacity: 0; } }
+
 @media (max-width: 800px) {
   #editor { padding: 14px; }
-  #workspace { grid-template-columns: minmax(0, 1fr); }
-  #transcript { height: 45dvh; min-height: 0; }
-  .mine-settings { grid-template-columns: 1fr 1fr; }
-  #transport { gap: 4px; }
-  #transport button { padding: 7px 10px; font-size: 14px; }
+  #workspace { flex-direction: column; }
+  .transcript { width: 100%; height: 45dvh; }
+  #transport { flex-wrap: wrap; justify-content: center; padding-top: 32px; }
+  #seek { order: -1; flex-basis: 100%; margin: 0 0 4px; }
+  .subtitle-line { bottom: 108px; }
+  .subtitle-panel { bottom: 112px; }
 }
-
 @media (max-width: 480px) {
   #clipPreview { flex-direction: column; }
   #framePreview { width: 55%; }
   #audioPreview { width: 100%; flex: auto; }
-  #playback #transport button { font-size: 12px; padding: 8px; }
 }
-
-#mineStatus:has(#undoCreation) {
-  position: fixed;
-  bottom: max(24px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
-  width: max-content;
-  max-width: 94vw;
-  background: #191d1bf5;
-  border: 1px solid #ffffff26;
-  padding: 6px 6px 6px 16px;
-  box-shadow: 0 4px 20px #0006;
-  border-radius: 16px;
-}
-#undoCreation {
-  margin-left: 8px;
-  background: #a2e4c21a;
-  color: #a2e4c2;
-  border: 0;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
-}
-#undoCreation:hover { background: #a2e4c233; }
-
-[data-caption-text], [data-caption-text] * { user-select: text; -webkit-user-select: text; cursor: text; }
-[data-term]:hover, [data-picked] { color: #a2e4c2; background: #a2e4c21f; border-radius: 4px; }
-.mining-meaning {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  pointer-events: auto;
-  width: max-content;
-  max-width: min(300px, 90vw);
-  max-height: 45vh;
-  overflow: auto;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: #181818f7;
-  color: #fff;
-  border: 1px solid #ffffff20;
-  box-shadow: 0 8px 32px #0006;
-  font: 15px/1.5 system-ui, sans-serif;
-  overflow-wrap: anywhere;
-}
-.mining-meaning ruby { font-size: 24px; }
-.mining-meaning rt { color: #a2e4c2; font-size: 13px; }
-.mining-meaning div { color: #ddd; margin-top: 4px; }
-.mining-meaning .mining-marks { display: flex; gap: 5px; margin-top: 12px; }
-.mining-meaning .mining-marks button {
-  flex: 1;
-  white-space: nowrap;
-  border: 0;
-  background: #ffffff12;
-  color: #eee;
-  font: 12px/1.4 system-ui;
-  padding: 6px;
-  border-radius: 9px;
-  cursor: pointer;
-}
-.mining-marks kbd { display: block; font: 12px/1.4 system-ui; opacity: .7; }
-.mining-meaning .mining-marks button:hover { background: #ffffff25; }
-.mining-meaning .mining-marks button[aria-pressed=true] { background: #a2e4c2; color: #101513; }
-.mark-feedback {
-  position: absolute; top: 15%; left: 50%; transform: translateX(-50%);
-  background: #101513ee; color: #a2e4c2; border-radius: 16px; padding: 6px 12px;
-  font: 14px/1.5 system-ui; z-index: 100; pointer-events: none;
-  animation: dismiss-mark 1.8s forwards;
-}
-@keyframes dismiss-mark { 80% { opacity: 1; } to { opacity: 0; } }

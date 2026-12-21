@@ -39,7 +39,7 @@ export function searchWords({ data, counts, expressions, progress, terms, query,
     else if (fields.some((f) => f.includes(query)) || status.includes(query) ||
       (expressions.size && normalize(expressions.get(key(w))?.meaning ?? "").includes(query))) groups[2].push(w);
   }
-  const parts = !statusMatch && terms?.some((hit) => hit.surface) ? terms : undefined;
+  const parts = !statusMatch && terms?.length ? terms : undefined;
   const profile = ({ word }: Hit) =>
     data?.bySpelling.get(normalize(word.written) + "\n" + normalize(word.reading));
   const sentence = parts?.filter(hit => {

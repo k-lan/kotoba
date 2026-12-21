@@ -1,4 +1,4 @@
-import { LoadingRows } from "../../ui.tsx";
+import { Button, LoadingRows } from "../../ui.tsx";
 import { api } from "../../contracts.ts";
 import { useCallback, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,8 +8,7 @@ import { definition, exampleCredit, forms, referenceOf, related, type Hit } from
 import { measureTime, useViews, type RecordActivity, type Totals } from "./activity.ts";
 import { post, seconds, skill } from "./learning.ts";
 
-const heading = "mt-6 mb-2 text-sm font-medium text-neutral-400";
-const link = "rounded-lg bg-white/8 px-2.5 py-1.5 text-sm text-emerald-200 hover:bg-white/15";
+const heading = "mt-6 mb-2 text-sm font-medium text-subtle";
 const tags = new Map([
   ["n", "Noun"],
   ["v1", "Ichidan verb"],
@@ -33,8 +32,7 @@ const tag = (s: string) => (s.startsWith("v5") ? "Godan verb" : (tags.get(s) ?? 
 function Common() {
   return (
     <span
-      className="rounded-md bg-emerald-300/10 px-1.5 py-0.5 text-xs font-medium text-emerald-200"
-      title="JMdict priority"
+      className="rounded-full bg-oak/10 px-2 py-0.5 text-xs font-medium text-oak"
     >
       Common
     </span>
@@ -61,34 +59,36 @@ export function Results({
 }) {
   const observe = useViews(hits, query, source, record);
   return (
-    <ul className="divide-y divide-white/8" ref={observe}>
+    <ul className="divide-y divide-ink/8" ref={observe}>
       {hits.map((hit, i) => {
         const { word, path } = hit;
         return (
           <li key={word.id + "/" + word.reading} data-rank={i + 1} className="flex items-center">
-            <button
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-3 text-left hover:bg-white/5"
+            <Button
+              variant="row"
+              size="none"
+              className="min-w-0 flex-1 px-1 py-3"
               onClick={() => choose(hit, source, i + 1)}
             >
               <span className="min-w-0 flex-1 wrap-anywhere">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <strong className="text-xl">{word.written}</strong>
+                  <strong className="font-card text-xl">{word.written}</strong>
                   {word.reading !== word.written && (
-                    <span className="text-sm text-neutral-400">{word.reading}</span>
+                    <span className="text-sm text-subtle">{word.reading}</span>
                   )}
                   {word.common && <Common />}
                 </span>
                 {path.length > 0 && (
-                  <span className="mt-1 block text-xs text-emerald-200">
+                  <span className="mt-1 block text-xs text-oak">
                     {hit.surface ?? query} · {path.join(" + ")}
                   </span>
                 )}
-                <span lang="en" className="mt-1 block text-sm text-neutral-300">
+                <span lang="en" className="mt-1 block text-sm text-subtle">
                   {word.meaning}
                 </span>
               </span>
-              <CaretRightIcon className="text-neutral-500" />
-            </button>
+              <CaretRightIcon className="text-subtle" />
+            </Button>
             {extra?.(hit)}
           </li>
         );
@@ -155,35 +155,36 @@ export function DictionaryEntry({
   function crossReference(raw: string) {
     const ref = referenceOf(raw);
     return (
-      <button key={raw} className={link} onClick={() => follow(ref.written, ref.reading)}>
+      <Button key={raw} size="sm" className="text-oak" onClick={() => follow(ref.written, ref.reading)}>
         {ref.written}
         {ref.reading && " · " + ref.reading}
-      </button>
+      </Button>
     );
   }
   return (
     <section className="wrap-anywhere" ref={timing}>
-      <div className="sticky top-0 z-10 flex items-center gap-3 bg-neutral-900 py-2">
-        <button
+      <div className="sticky top-0 z-10 flex items-center gap-3 bg-canvas py-2 [#dictionary_&]:bg-raised">
+        <Button
           aria-label="戻る"
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10"
+          size="icon"
+          className="size-10"
           onClick={back}
         >
           <CaretLeftIcon size={19} />
-        </button>
+        </Button>
         <h2 className="flex flex-wrap items-center gap-x-3">
-          <strong className="text-3xl">{written}</strong>
-          {written !== reading && <span className="text-neutral-300">{reading}</span>}
+          <strong className="font-card text-4xl text-oak">{written}</strong>
+          {written !== reading && <span className="text-subtle">{reading}</span>}
           {word.common && <Common />}
         </h2>
       </div>
       {path.length > 0 && (
-        <p className="mb-2 text-sm text-emerald-200">
+        <p className="mb-2 text-sm text-oak">
           {hit.surface ?? query} · {path.join(" + ")}
         </p>
       )}
       {totals && (
-        <p className="text-xs text-neutral-400">
+        <p className="text-xs text-subtle">
           辞書 {totals.opens}回　一覧表示 {totals.views}回　参照 {totals.lookups}回
           {totals.duration > 0 && "　累計 " + seconds(totals.duration)}
         </p>
@@ -191,28 +192,28 @@ export function DictionaryEntry({
       {variants.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {variants.map((v) => (
-            <button className={link} key={v} onClick={() => follow(v)}>
+            <Button size="sm" className="text-oak" key={v} onClick={() => follow(v)}>
               {v}
-            </button>
+            </Button>
           ))}
         </div>
       )}
       {!entry && <p className="mt-4">{word.meaning}</p>}
       {details.isPending && <LoadingRows rows={3} />}
       {details.error && (
-        <button className={link} onClick={() => void details.refetch()}>
+        <Button variant="link" size="sm" className="px-0 text-danger" onClick={() => void details.refetch()}>
           語義・例文を再取得
-        </button>
+        </Button>
       )}
-      <ol className="ui-enter mt-4 space-y-4">
+      <ol className="mt-4 space-y-4">
         {senses?.map((s) => (
           <li key={s.number} className="flex items-start gap-3">
-            <span className="mt-0.5 text-sm text-emerald-200 tabular-nums">{s.number}</span>
+            <span className="mt-0.5 text-sm text-oak tabular-nums">{s.number}</span>
             <div lang="en">
-              <p className="text-xs text-neutral-400">{[...s.pos, ...s.marks].map(tag).join(" · ")}</p>
+              <p className="text-xs text-subtle">{[...s.pos, ...s.marks].map(tag).join(" · ")}</p>
               <p>{s.glosses.map((g) => g.text).join("; ")}</p>
               {s.notes.map((note) => (
-                <p key={note} className="text-sm text-neutral-400">
+                <p key={note} className="text-sm text-subtle">
                   {note}
                 </p>
               ))}
@@ -233,10 +234,10 @@ export function DictionaryEntry({
       {!!conjugations.length && (
         <>
           <h3 className={heading}>活用・縮約形</h3>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-white/5 p-3 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-panel bg-surface p-3 text-sm">
             {conjugations.map(([full, short]) => (
               <div key={full} className="contents">
-                <dt className="text-neutral-400">{full}</dt>
+                <dt className="text-subtle">{full}</dt>
                 <dd>{short}</dd>
               </div>
             ))}
@@ -247,8 +248,8 @@ export function DictionaryEntry({
         <>
           <h3 className={heading}>例文</h3>
           {examples.map((e) => (
-            <div key={e.credit.id + "/" + e.sense} className="mb-4 border-l-2 border-emerald-200/40 pl-3">
-              <p className="text-lg leading-loose">
+            <div key={e.credit.id + "/" + e.sense} className="mb-4 border-l-2 border-oak/40 pl-3">
+              <p className="font-card text-lg leading-loose">
                 {e.furigana.map((part, i) =>
                   part.reading ? (
                     <ruby key={i}>
@@ -269,11 +270,11 @@ export function DictionaryEntry({
                     ]);
                 }}
               >
-                <summary className="cursor-pointer py-1 text-emerald-200">英訳</summary>
+                <summary className="py-1 text-oak">英訳</summary>
                 <p lang="en">{e.english}</p>
               </details>
               <a
-                className="inline-block py-1 text-[0.625rem] leading-4 text-neutral-400"
+                className="inline-block py-1 text-[0.625rem] leading-4 text-subtle"
                 target="_blank"
                 rel="noreferrer"
                 href={"https://tatoeba.org/en/sentences/show/" + e.credit.id}
@@ -288,21 +289,21 @@ export function DictionaryEntry({
         <>
           <h3 className={heading}>自分の用例・復習</h3>
           {personal.data?.history.map((h) => (
-            <p key={h.skill} className="text-sm text-neutral-300">
+            <p key={h.skill} className="text-sm text-subtle">
               {skill(h.skill)}　正解 {h.passed} / {h.total}
             </p>
           ))}
           {personal.data?.examples.map((e) => (
-            <p key={e.sentence} className="mt-2 text-lg">
+            <p key={e.sentence} className="mt-2 font-card text-lg">
               {clean(e.sentence)}
             </p>
           ))}
         </>
       )}
       {personal.error && (
-        <button className={link} onClick={() => void personal.refetch()}>
+        <Button variant="link" size="sm" className="px-0 text-danger" onClick={() => void personal.refetch()}>
           自分の用例を再取得
-        </button>
+        </Button>
       )}
       {!!compounds.data?.length && (
         <>
@@ -311,9 +312,9 @@ export function DictionaryEntry({
         </>
       )}
       {compounds.error && (
-        <button className={link} onClick={() => void compounds.refetch()}>
+        <Button variant="link" size="sm" className="px-0 text-danger" onClick={() => void compounds.refetch()}>
           関連語を再取得
-        </button>
+        </Button>
       )}
     </section>
   );
