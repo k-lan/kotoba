@@ -1,4 +1,4 @@
-import type { MarkWord } from "../../contracts.ts";
+import type { MarkWord, SplitLines } from "../../contracts.ts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Sources } from "./sources.tsx";
 import { Button } from "../../ui.tsx";
@@ -10,12 +10,13 @@ import type { Annotate, Save, UndoCreation } from "./model.ts";
 interface Props {
   markWord: MarkWord;
   annotate: Annotate | undefined;
+  split: SplitLines;
   save: Save;
   undo: UndoCreation;
   children: ReactNode;
 }
 
-export function Mining({ markWord, annotate, save, undo, children }: Props) {
+export function Mining({ markWord, annotate, split, save, undo, children }: Props) {
   const [movie, setMovie] = useState<LocalVideo>();
   const [external, setExternal] = useState<{ id: string; file: File }>();
   function attach(file?: File) {
@@ -110,6 +111,7 @@ export function Mining({ markWord, annotate, save, undo, children }: Props) {
             file={movie}
             external={external}
             annotate={annotate}
+            split={split}
             markWord={markWord}
             busy={busy}
             close={reset}

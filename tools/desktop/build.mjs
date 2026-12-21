@@ -1,11 +1,21 @@
 import { build } from "esbuild";
+import { pieceFile } from "../dictionary.mjs";
 import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 
 const dir = ".build/desktop/stage";
 const shared = { bundle: true, platform: "node", format: "cjs", target: "node24", external: ["electron"] };
+const pieces = {
+  name: "dictionary-pieces",
+  setup({ onResolve }) {
+    onResolve({ filter: /\.data\.js$/ }, ({ path, importer }) => {
+      const piece = pieceFile(path, importer.replaceAll("\\", "/"));
+      return piece && { path: "./ui/" + piece.fileName, external: true };
+    });
+  },
+};
 await rm(dir, { force: true, recursive: true });
 await mkdir(dir, { recursive: true });
-await build({ ...shared, entryPoints: ["tools/desktop/main.mjs"], outfile: dir + "/main.cjs" });
+await build({ ...shared, entryPoints: ["tools/desktop/main.mjs"], outfile: dir + "/main.cjs", plugins: [pieces] });
 const overlayCSS = [
   await readFile("src/features/mining/mining.css", "utf8"),
   await readFile("src/youtube/overlay.css", "utf8"),

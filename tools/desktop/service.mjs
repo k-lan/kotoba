@@ -5,6 +5,7 @@ import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { fetchCaptions } from "../mining/youtube.mjs";
+import { createSplitter } from "../../src/features/vocabulary/split.ts";
 import { subtitleService } from "./subtitles.mjs";
 import { azureWords } from "../mining/speech.mjs";
 import { attachments } from "../../src/youtube/bridge.ts";
@@ -29,6 +30,7 @@ async function asset(root, path, ui) {
 
 export function desktopService({ root, ui, api: forward, temp, media, notify, speech }) {
   let variants;
+  let splitter;
   const subtitles = speech && subtitleService({
     temp, ...speech,
     async available(signal) {
@@ -84,9 +86,12 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
       notify("marked");
       return { marked: true };
     }
-    if (message?.kind === "verbs") {
-      const { stems } = JSON.parse(await readFile(join(root, "ui/assets/dict/verbs.json"), "utf8"));
-      return { stems };
+    if (message?.kind === "split") {
+      const { texts } = message;
+      if (!Array.isArray(texts) || texts.length > 50 || texts.some(text => typeof text !== "string" || text.length > 2000))
+        return { error: "字幕を確認してください。" };
+      splitter ??= readFile(join(root, "ui/assets/dict/verbs.json"), "utf8").then(json => createSplitter(JSON.parse(json).stems));
+      return { lines: await (await splitter)(texts) };
     }
     if (message?.kind === "words") {
       const [response, progress] = await Promise.all([api.words, api.progress].map(path =>

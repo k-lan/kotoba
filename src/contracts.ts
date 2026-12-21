@@ -28,6 +28,8 @@ export const api = Object.freeze({
 
 export const wordStates = Object.freeze(["UNKNOWN", "DECK", "KNOWN", "IGNORED"] satisfies ("UNKNOWN" | "DECK" | "KNOWN" | "IGNORED")[]);
 export type WordMark = { word: string; reading: string; status: (typeof wordStates)[number] };
+export type Token = { text: string; word: boolean; lemma?: string };
+export type SplitLines = (texts: string[]) => Promise<Token[][]>;
 export type MarkWord = (mark: WordMark) => Promise<void>;
 
 export type StudyPath = (typeof api)[keyof typeof api];

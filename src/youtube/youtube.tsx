@@ -1,4 +1,4 @@
-import type { MarkWord } from "../contracts.ts";
+import type { MarkWord, SplitLines } from "../contracts.ts";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { youtubeLink, type Save } from "../features/mining/index.ts";
@@ -17,13 +17,16 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
   }
 
   async function connect() {
-    const [reply, verbs] = await Promise.all([
-      request({ kind: "words" }),
-      client.fetchQuery({ queryKey: ["verbs"], queryFn: () => request({ kind: "verbs" }), staleTime: Infinity }),
-    ]);
+    const reply = await request({ kind: "words" });
     if (!("words" in reply)) throw new Error("単語帳を取得できません。");
-    return annotate(reply.words, "stems" in verbs ? verbs.stems : {});
+    return annotate(reply.words);
   }
+
+  const split: SplitLines = async texts => {
+    const reply = await request({ kind: "split", texts });
+    if (!("lines" in reply)) throw new Error("字幕を分割できません。");
+    return reply.lines;
+  };
 
   async function lookup(text: string) {
     const reply = await request({ kind: "lookup", text });
@@ -83,7 +86,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
     }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, lookup, markWord, captions, generate, save, undo }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, split, lookup, markWord, captions, generate, save, undo }} />
       </QueryClientProvider>);
     }
     render();

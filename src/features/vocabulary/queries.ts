@@ -1,3 +1,4 @@
+import type { SplitLines } from "../../contracts.ts";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { annotator } from "./annotate.ts";
@@ -18,17 +19,26 @@ export function useVocabulary() {
 
 export function useCaptionAnnotator() {
   const { data, stats: { data: progress }, keys } = useVocabulary();
-  const { data: stems } = useQuery({
-    queryKey: ["verbs"], staleTime: Infinity,
-    queryFn: async () => {
-      const response = await fetch("/assets/dict/verbs.json");
-      if (!response.ok) throw new Error("辞書を読み込めませんでした");
-      const verbs: { stems: Record<string, string> } = await response.json();
-      return verbs.stems;
-    },
-  });
   return useMemo(
-    () => data && annotator(captionWords(data.words, progress, keys), stems),
-    [data, progress, keys, stems],
+    () => data && annotator(captionWords(data.words, progress, keys)),
+    [data, progress, keys],
   );
 }
+
+let splitter: Promise<SplitLines> | undefined;
+
+async function verbStems() {
+  const response = await fetch("/assets/dict/verbs.json");
+  if (!response.ok) throw new Error("辞書を読み込めませんでした");
+  const verbs: { stems: Record<string, string> } = await response.json();
+  return verbs.stems;
+}
+
+export const splitLines: SplitLines = async texts => {
+  splitter ??= Promise.all([import("./split.ts"), verbStems()]).then(([{ createSplitter }, stems]) =>
+    createSplitter(stems)).catch(error => {
+      splitter = undefined;
+      throw error;
+    });
+  return (await splitter)(texts);
+};

@@ -86,19 +86,24 @@ export function dictionary() {
   };
 }
 
+export function pieceFile(source, importer) {
+  if (!importer?.includes("/@johnmorrisdotca/jisho/dist/data/") ||
+      !importer.endsWith("manifest.data.js") || !/^\.\/[\w-]+\.data\.js$/.test(source)) return;
+  const data = readFileSync(resolve(dirname(importer), source));
+  const hash = createHash("sha256").update(data).digest("hex").slice(0,16);
+  return { data, fileName: "assets/" + source.slice(2,-3) + "-" + hash + ".js" };
+}
+
 export function dictionaryPieces() {
   return {
     name: "dictionary-pieces",
     apply: "build",
     enforce: "pre",
     resolveId(source, importer) {
-      if (!importer?.includes("/@johnmorrisdotca/jisho/dist/data/") ||
-          !importer.endsWith("manifest.data.js") || !/^\.\/[\w-]+\.data\.js$/.test(source)) return;
-      const data = readFileSync(resolve(dirname(importer), source));
-      const hash = createHash("sha256").update(data).digest("hex").slice(0,16);
-      const fileName = "assets/" + source.slice(2,-3) + "-" + hash + ".js";
-      this.emitFile({ type:"asset", fileName, source:data });
-      return { id:"/" + fileName, external:"absolute" };
+      const piece = pieceFile(source, importer);
+      if (!piece) return;
+      this.emitFile({ type:"asset", fileName:piece.fileName, source:piece.data });
+      return { id:"/" + piece.fileName, external:"absolute" };
     },
   };
 }

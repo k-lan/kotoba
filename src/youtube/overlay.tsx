@@ -1,10 +1,10 @@
-import type { MarkWord } from "../contracts.ts";
+import type { MarkWord, SplitLines } from "../contracts.ts";
 import { useWindowKey } from "../ui.tsx";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  focusedLine, groupCue, groupLimit, Icon, locate, markLine, readSubtitles, recentClip, shortcut, splitWords, SubtitleLine,
-  SubtitlePanel, Transcript, useCards, useMeaning, useSubtitleSettings,
+  focusedLine, groupCue, groupLimit, Icon, locate, markLine, readSubtitles, recentClip, shortcut, SubtitleLine,
+  SubtitlePanel, Transcript, useCards, useMeaning, useSubtitleSettings, useWords,
   type Annotate, type Cue, type Group, type Lookup, type Save, type SubtitleOption, type UndoCreation,
 } from "../features/mining/index.ts";
 import { streamingSource } from "./capture.ts";
@@ -21,6 +21,7 @@ type Props = {
   lookup: Lookup;
   markWord: MarkWord;
   connect: () => Promise<Annotate>;
+  split: SplitLines;
   captions: (id: string) => Promise<Cue[]>;
   generate: (action: SubtitleAction) => Promise<Reply>;
   save: Save;
@@ -29,7 +30,7 @@ type Props = {
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, split, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, report, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
@@ -210,9 +211,10 @@ export function Overlay({ host, video, player, id, active, connect, lookup, mark
     }
   }
 
-  const split = words.data ?? splitWords;
-  const parts = line && split(line.text);
-  const rows = useMemo(() => (lines ?? []).map(cue => ({ ...cue, parts: split(cue.text) })), [lines, split]);
+  const texts = useMemo(() => (lines ?? []).map(cue => cue.text), [lines]);
+  const wordsIn = useWords(texts, line?.text, split, words.data);
+  const parts = line && wordsIn(line.text);
+  const rows = useMemo(() => (lines ?? []).map(cue => ({ ...cue, parts: wordsIn(cue.text) })), [lines, wordsIn]);
   const source = generated ? "generated" : external ? "external" : "youtube";
   const choices: SubtitleOption[] = [
     { id: "youtube", label: "YouTube", disabled: generating },

@@ -1,6 +1,7 @@
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { splitter } from "./splitter.mjs";
 import { readFileSync } from "node:fs";
 import { database } from "./database.mjs";
 import { chooseWord, profile, progress } from "../worker/explorer.ts";
@@ -164,10 +165,12 @@ test("caption groups share marks across scripts and keep ambiguous readings sepa
     {word:"橋",reading:"はし",status:"KNOWN",id:"bridge"},
   ];
   const keys = variantKeys(words,[["いたす","いたす","致す"]]);
-  const annotate = annotator(captionWords(words,undefined,keys),{"致し":"致す"});
-  assert.equal(annotate("致します")[0].unknown,false);
-  assert.equal(annotate("はし")[0].unknown,true);
-  assert.equal(annotate("箸")[0].unknown,true);
+  const split = splitter();
+  const color = annotator(captionWords(words,undefined,keys));
+  const annotate = async text => color(await split(text));
+  assert.equal((await annotate("致します"))[0].unknown,false);
+  assert.equal((await annotate("はし"))[0].unknown,true);
+  assert.equal((await annotate("箸"))[0].unknown,true);
   words.push({word:"致す",reading:"いたす",status:"UNKNOWN",id:"kanji",marked:1});
   const first = coverage(words,undefined,keys);
   assert.equal(first.estimate,1);

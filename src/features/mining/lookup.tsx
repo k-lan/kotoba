@@ -2,15 +2,9 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { wordStates, type MarkWord, type WordMark } from "../../contracts.ts";
 import { markable, markShortcut, statusNames } from "./marks.ts";
-import type { Annotate } from "./model.ts";
 import type { Lookup } from "./dictionary.ts";
 
 type Picked<T> = { click: string; cue: T; text: string; anchor: HTMLElement };
-const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-
-export const splitWords: Annotate = text => {
-  return Array.from(segmenter.segment(text), part => ({text: part.segment, unknown: false}));
-};
 
 function target(node: Element | null) {
   return node?.getAttribute("data-term") || node?.textContent?.trim();
