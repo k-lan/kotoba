@@ -20,7 +20,7 @@ export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => 
     tap(x < 0.5 ? "left" : "right");
   }
   article.onpointerup = event => {
-    if (front && event.pointerType === "touch" && event.pointerId === pointer.current?.pointerId) finish(event);
+    if (front && event.pointerId === pointer.current?.pointerId) finish(event);
   };
   article.onclick = finish;
 }

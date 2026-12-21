@@ -1,9 +1,10 @@
+import { LoadingRows } from "../../ui.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { statsQuery, type Today } from "./queries.ts";
 
 export default function Stats({ card, busy }: { card: Today | undefined; busy: boolean }) {
   const { data: days, error } = useQuery({ ...statsQuery, enabled: !busy });
-  if (!days) return <p>{error ? "統計を読み込めませんでした。" : "読み込み中…"}</p>;
+  if (!days) return error ? <p>統計を読み込めませんでした。</p> : <LoadingRows />;
   const total = days.reduce((sum, d) => sum + d.total, 0);
   const again = days.reduce((sum, d) => sum + d.again, 0);
   const peak = Math.max(1, ...days.map((d) => d.total));
@@ -19,7 +20,7 @@ export default function Stats({ card, busy }: { card: Today | undefined; busy: b
         </div>
       )}
       <div
-        className="mt-5 [&>div]:mt-3 [&>div]:grid [&>div]:grid-cols-[52px_1fr_44px] [&>div]:items-center [&>div]:gap-2 [&>div]:text-right [&>div]:tabular-nums"
+        className="ui-enter mt-5 [&>div]:mt-3 [&>div]:grid [&>div]:grid-cols-[52px_1fr_44px] [&>div]:items-center [&>div]:gap-2 [&>div]:text-right [&>div]:tabular-nums"
         id="week"
         role="status"
       >

@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui.tsx";
+import { LoadingRows, Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui.tsx";
 
 const Expressions = lazy(() => import("./expressions.tsx"));
 const Translator = lazy(() => import("./translator.tsx"));
@@ -42,8 +42,8 @@ export function LanguageTabs({
           <span className="max-[420px]:hidden">言えなかった</span>表現
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="dictionary" className="min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
-        <Suspense fallback={<p>読み込み中…</p>}>
+      <TabsContent value="dictionary" className="ui-enter min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
+        <Suspense fallback={<LoadingRows />}>
           <Dictionary
             card={undefined}
             initial=""
@@ -54,16 +54,16 @@ export function LanguageTabs({
           />
         </Suspense>
       </TabsContent>
-      <TabsContent value="vocabulary" className="min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
+      <TabsContent value="vocabulary" className="ui-enter min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
         {children}
       </TabsContent>
-      <TabsContent value="translate" className="min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
-        <Suspense fallback={<p>読み込み中…</p>}>
+      <TabsContent value="translate" className="ui-enter min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
+        <Suspense fallback={<LoadingRows />}>
           <Translator />
         </Suspense>
       </TabsContent>
-      <TabsContent value="expressions" className="min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
-        <Suspense fallback={<p>読み込み中…</p>}>
+      <TabsContent value="expressions" className="ui-enter min-h-0 flex-1 overflow-auto pt-5 compact:pt-2">
+        <Suspense fallback={<LoadingRows />}>
           <Expressions />
         </Suspense>
       </TabsContent>

@@ -90,7 +90,7 @@ export function Review({
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
   const pointer = useRef<PointerEvent | undefined>(undefined);
   const listening = !wordFirst && !!(audio || audioPending);
-  const { wave, slider, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip } =
+  const { wave, slider, progress, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip } =
     useAttempt(!!note, audio, listening, observe);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
@@ -185,13 +185,17 @@ export function Review({
           <span className="max-[420px]:sr-only">残り</span>{due}枚
         </span>
         {shown && (
-          <button id="edit" className={icon} onClick={begin} disabled={!canEdit} aria-label="カードを編集">
+          <button id="edit" className={icon + " ui-enter"} onClick={begin} disabled={!canEdit} aria-label="カードを編集">
             <PencilSimpleIcon size={21} />
           </button>
         )}
         {children}
       </header>
-      {loading && <p className="m-auto text-neutral-400">読み込み中…</p>}
+      {loading && (
+        <div className="m-auto grid w-2/3 max-w-80 justify-items-center gap-4" role="status" aria-label="読み込み中">
+          <span className="skeleton h-5 w-full" /><span className="skeleton h-5 w-2/3" />
+        </div>
+      )}
       <article
         hidden={loading}
         ref={mount}
@@ -200,7 +204,7 @@ export function Review({
         className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center overflow-y-auto overscroll-contain px-[min(5vw,40px)] py-4 [&>*]:shrink-0 ${shown ? "revealed" : "pb-[calc(1rem+env(safe-area-inset-bottom))]"} ${draft ? "editing" : ""}`}
       >
         {!note ? (
-          <div id="summary" className="m-auto text-center leading-loose">
+          <div id="summary" className="ui-enter m-auto text-center leading-loose">
             <h2 className="text-3xl">復習完了</h2>
             <p>今日の復習 {reviewed}回</p>
             {wake && (
@@ -212,37 +216,27 @@ export function Review({
           </div>
         ) : (
           <>
-            {!shown && (listening ? (
-              <>
-                <div className="my-auto grid h-16 place-items-center text-mint" role="status">
-                  <div ref={wave} className="flex h-14 items-center gap-1.5" role="img" aria-label="聞き取り">
-                    {[16, 48, 33, 18, 29].map(height => (
-                      <span key={height} className="h-12 w-[3px] rounded-full bg-current motion-safe:transition-transform motion-safe:duration-75"
-                        style={{ transform: "scaleY(" + height / 48 + ")" }} />
-                    ))}
-                  </div>
-                  {audioPending && <span className="text-sm text-subtle">音声を読み込み中…</span>}
-                </div>
-                <button id="play" className={icon} onClick={manualPlay} disabled={!audio}
-                  aria-label="例文を再生" aria-keyshortcuts="R">
-                  <ArrowClockwiseIcon size={24} />
-                </button>
-              </>
-            ) : (
+            {!shown && listening && (
+              <button id="play" className={icon + " ui-enter order-last"} onClick={manualPlay} disabled={!audio}
+                aria-label="例文を再生" aria-keyshortcuts="R">
+                <ArrowClockwiseIcon size={24} />
+              </button>
+            )}
+            {!shown && !listening && (
               <h1
                 id="passage"
-                className="my-auto max-w-[24em] text-center font-card text-[clamp(30px,10vw,54px)] leading-snug whitespace-pre-line wrap-anywhere"
+                className="ui-enter my-auto max-w-[24em] text-center font-card text-[clamp(30px,10vw,54px)] leading-snug whitespace-pre-line wrap-anywhere"
               >
                 {cleanText(target) || cleanText(note.ja)}
               </h1>
-            ))}
+            )}
             <div
               ref={autoplay}
               hidden={!shown}
               id="context"
-              className="flex w-full flex-col items-center gap-3 md:flex-row md:gap-6"
+              className="ui-enter flex w-full flex-col items-center gap-3 md:flex-row md:gap-6"
             >
-              <ReviewMedia audio={shown ? audio : null} image={image} imagePending={imagePending} play={manualPlay} />
+              <ReviewMedia audio={shown ? audio : null} audioPending={audioPending} image={image} imagePending={imagePending} play={manualPlay} />
               {draft ? (
                 <textarea
                   autoFocus
@@ -262,29 +256,48 @@ export function Review({
                 </h1>
               )}
             </div>
-            {audio && !draft && (shown || listening) && (
-              <input type="range" ref={slider} min={0} max={1000} defaultValue={0}
-                className="audio-seek" aria-label="音声の再生位置"
-                onPointerDown={e => {
-                  if (!e.isPrimary || e.button !== 0) return;
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  silence();
-                }}
-                onPointerUp={e => {
-                  if (e.isPrimary && e.button === 0) seek(e.currentTarget.valueAsNumber / 1000);
-                }}
-                onPointerCancel={e => { if (e.isPrimary) seek(e.currentTarget.valueAsNumber / 1000); }}
-                onKeyUp={e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) seek(e.currentTarget.valueAsNumber / 1000); }}
-              />
+            {(audio || audioPending) && !draft && (shown || listening) && (
+              <div key={shown ? "answer" : "prompt"} className={"ui-enter grid justify-items-center " + (shown ? "mt-2" : "my-auto")}>
+                {!shown && (
+                  <div ref={wave} className="flex h-14 items-center gap-1.5 text-mint" role="img" aria-label="聞き取り">
+                    {[16, 34, 48, 25, 39, 18].map(height => (
+                      <span key={height} className="h-12 w-[3px] rounded-full bg-current motion-safe:transition-transform motion-safe:duration-75"
+                        style={{ transform: "scaleY(" + height / 48 + ")" }} />
+                    ))}
+                  </div>
+                )}
+                <div className="relative grid h-11 w-[min(16rem,68vw)] items-center rounded-lg has-focus-visible:outline-2 has-focus-visible:outline-mint">
+                  <input type="range" ref={slider} min={0} max={1000} defaultValue={0} disabled={!audio}
+                    className="audio-seek peer absolute size-full cursor-pointer touch-none appearance-none opacity-0 [&::-webkit-slider-thumb]:w-px [&::-webkit-slider-thumb]:appearance-none [&::-moz-range-thumb]:w-px"
+                    aria-label="音声の再生位置"
+                    onInput={e => progress(e.currentTarget.valueAsNumber / 1000)}
+                    onPointerDown={e => {
+                      if (!e.isPrimary || e.button !== 0) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      silence();
+                    }}
+                    onPointerUp={e => {
+                      if (e.isPrimary && e.button === 0) seek(e.currentTarget.valueAsNumber / 1000);
+                    }}
+                    onPointerCancel={e => { if (e.isPrimary) seek(e.currentTarget.valueAsNumber / 1000); }}
+                    onKeyDown={e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) silence(); }}
+                    onKeyUp={e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) seek(e.currentTarget.valueAsNumber / 1000); }}
+                  />
+                  <span className="pointer-events-none h-1.5 overflow-hidden rounded-full bg-neutral-700 motion-safe:transition-transform peer-active:scale-y-125 peer-disabled:skeleton">
+                    <span className="block h-full w-[var(--played,0%)] rounded-full bg-mint" />
+                  </span>
+                  {audioPending && <span role="status" className="sr-only">音声を読み込み中…</span>}
+                </div>
+              </div>
             )}
             <div hidden={!shown}
                 id="answer"
-                className="w-full font-card wrap-anywhere"
+                className="ui-enter w-full font-card wrap-anywhere"
               >
                 {(draft || target || definition.length > 0) && (
                   <section className="mt-4 border-t border-white/10 pt-3 text-[clamp(17px,2.3vw,22px)] leading-normal">
                     {draft ? (
-                      <div id="fields" className="grid gap-3 font-sans text-base">
+                      <div id="fields" className="ui-enter grid gap-3 font-sans text-base">
                         <input
                           id="targetEdit"
                           aria-label="対象の単語"
@@ -351,7 +364,7 @@ export function Review({
         )}
       </article>
       {shown && !draft && (
-        <footer className="flex w-full shrink-0 items-center justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <footer className="ui-enter flex w-full shrink-0 items-center justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <div
             id="ratings"
             className="flex w-full max-w-120 gap-1.5 max-[360px]:text-sm [&>button]:flex-1 [&>button]:rounded-2xl [&>button]:bg-neutral-800 [&>button]:py-2 [&>button]:font-medium [&>button:first-child]:text-red-300 [&>button:nth-child(3)]:bg-emerald-200 [&>button:nth-child(3)]:text-emerald-950 [&_small]:block [&_small]:font-normal [&_small]:opacity-80"
