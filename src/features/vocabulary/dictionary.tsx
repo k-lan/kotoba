@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { connected, prepareDictionary, watchConnection, type Download } from "./offline.ts";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
@@ -32,16 +33,22 @@ const retry = "my-2 text-sm text-red-200 underline";
 const tabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 
 export default function Dictionary({ card, initial, initialHit, session, source, clean }: Props) {
-  const { history, save, record } = useActivity(session, source, card);
+  const online = useSyncExternalStore(watchConnection, connected);
+  const [download, progress] = useState<Download>();
+  const [retryDownload, retryInstall] = useState(0);
+  useEffect(function prepareOfflineDictionary() {
+    return prepareDictionary(progress);
+  }, [online, retryDownload]);
   const [text, type] = useState(initial);
-  const [query, setQuery] = useState(initial);
+  const query = text.trim();
   const [tab, select] = useState("検索履歴");
   const [section, browse] = useState("頻出語");
   const [limit, extend] = useState(40);
   const [stack, navigate] = useState<Hit[]>(initialHit ? [initialHit] : []);
   const current = stack.at(-1);
+  const { history, save, record } = useActivity(session, source, card, online && !query && !current && tab !== "単語一覧");
   const [commonOnly, filter] = useState(false);
-  const [pending, wait] = useState(false);
+  const [recordPending, deferRecord] = useState(false);
   const timer = useRef<number>(undefined);
   const composing = useRef(false);
   const request = useRef(0);
@@ -71,6 +78,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     queryFn: () => search(query),
     enabled: !!query,
     staleTime: Infinity,
+    networkMode: "always",
   });
   const browsing = !query && tab === "単語一覧";
   const byReading = browsing && section !== "頻出語";
@@ -79,18 +87,21 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     queryFn: initials,
     enabled: browsing,
     staleTime: Infinity,
+    networkMode: "always",
   });
   const page = pageFor(byReading ? section : query);
   const heads = useQuery({
     queryKey: ["headwords", page],
     queryFn: () => loadPage(page),
     staleTime: Infinity,
+    networkMode: "always",
     enabled: byReading || /^[ぁ-ヿ\p{Script=Han}]/u.test(query.normalize("NFKC")),
   });
   const common = useQuery({
     queryKey: ["jmdictCommon"],
     queryFn: commonWords,
     staleTime: Infinity,
+    networkMode: "always",
     enabled: browsing && !byReading,
   });
   const hits = useMemo(() => {
@@ -109,30 +120,29 @@ export default function Dictionary({ card, initial, initialHit, session, source,
   const list = browsing || !!query;
   const count = list ? hits.length : recent ? searches.length : past.length;
 
-  function submit(value: string, origin: string) {
+  function remember(term: string, origin: string) {
+    window.clearTimeout(timer.current);
+    deferRecord(false);
+    if (term) record([{ kind: "dictionarySearch", source: origin, query: term }]);
+  }
+  function submit(value: string, origin: string, typing = false) {
     window.clearTimeout(timer.current);
     request.current++;
     const term = value.trim();
-    type(term);
-    setQuery(term);
+    type(typing ? value : term);
     filter(false);
     extend(40);
     fail(false);
-    wait(false);
     positions.current = [];
     navigate([]);
-    update((n) => n + 1);
-    if (term) record([{ kind: "dictionarySearch", source: origin, query: term }]);
-  }
-  function edit(value: string) {
-    window.clearTimeout(timer.current);
-    request.current++;
-    type(value);
-    if (!value.trim()) return submit("", source);
-    wait(true);
-    if (!composing.current) timer.current = window.setTimeout(() => submit(value, source), 500);
+    if (scroll.current) scroll.current.scrollTop = 0;
+    if (!typing) update(n => n + 1);
+    if (!typing || !term) return remember(term, origin);
+    deferRecord(true);
+    if (!composing.current) timer.current = window.setTimeout(() => remember(term, origin), 500);
   }
   function choose(hit: Hit, via: string, rank: number) {
+    if (recordPending && !composing.current) remember(query, source);
     record([
       {
         kind: "dictionaryOpen",
@@ -180,8 +190,9 @@ export default function Dictionary({ card, initial, initialHit, session, source,
         onSubmit={(event) => {
           event.preventDefault();
           if (composing.current) return;
-          if (!pending && text.trim() === query && !current && visible[0] && query) {
+          if (!current && visible[0] && query && !terms.isPending) {
             if (!terms.data?.some((hit) => hit.surface)) choose(visible[0], "enter", 1);
+            else if (recordPending) remember(query, source);
           } else submit(text, source);
         }}
       >
@@ -210,9 +221,9 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           }}
           onCompositionEnd={(e) => {
             composing.current = false;
-            edit(e.currentTarget.value);
+            submit(e.currentTarget.value, source, true);
           }}
-          onChange={(e) => edit(e.target.value)}
+          onChange={(e) => submit(e.target.value, source, true)}
         />
         {(text || current) && (
           <button
@@ -233,7 +244,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           履歴の保存を再試行
         </button>
       )}
-      {history.error && (
+      {history.error && online && !list && !current && (
         <button className={retry} onClick={() => void history.refetch()}>
           履歴を再取得
         </button>
@@ -248,9 +259,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
         ref={viewport}
         key={revision + "/" + tab + "/" + section + "/" + stack.length + "/" + commonOnly}
       >
-        {pending ? (
-          <LoadingRows label="検索中…" />
-        ) : current ? (
+        {current ? (
           <DictionaryEntry
             hit={current}
             query={query}
@@ -356,6 +365,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                     query={query}
                     source={byReading ? "directory" : browsing ? "common" : "results"}
                     record={record}
+                    trackViews={!recordPending}
                     choose={choose}
                   />
                 )}
@@ -364,7 +374,9 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                 )}
               </>
             ) : !history.data ? (
-              history.isPending && <LoadingRows />
+              !online ? (
+                <p className={muted}>オフラインでも検索できます。履歴は接続時に同期します。</p>
+              ) : history.isPending && <LoadingRows />
             ) : !count ? (
               <div className="mt-12 text-center">
                 <ClockCounterClockwiseIcon className="mx-auto mb-3 text-neutral-500" size={32} />
@@ -429,6 +441,12 @@ export default function Dictionary({ card, initial, initialHit, session, source,
             )}
           </>
         )}
+      </div>
+      <div className="min-h-5 text-center text-xs leading-5 text-neutral-400">
+        {!online ? "オフライン · 履歴は接続時に同期" : download === "error" ? (
+          <button className="underline" onClick={() => retryInstall(n => n + 1)}>オフライン辞書の保存を再試行</button>
+        ) : download === "ready" ? "オフラインで利用可能" : typeof download === "number" ?
+          "オフライン辞書を保存中 · " + download + "%" : null}
       </div>
       <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-white/8 pt-1 text-[0.625rem] leading-4 text-neutral-400 [&>a]:min-w-6 [&>a]:py-1">
         <a href="https://www.edrdg.org/edrdg/licence.html" target="_blank" rel="noreferrer">

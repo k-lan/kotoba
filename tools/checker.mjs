@@ -53,6 +53,7 @@ export function createChecker() {
     ["src/ui.tsx", ["listenForKeys"]],
     ["src/main.tsx", ["watchReviewMotion", "listenForStudyChanges"]],
     ["src/features/flashcards/attempt.ts", ["autoplayCard"]],
+    ["src/features/vocabulary/dictionary.tsx", ["prepareOfflineDictionary"]],
     ["src/features/flashcards/review.tsx", ["listenForOutsideSave"]],
     ["src/features/mining/cards.tsx", ["manageCapture"]],
     ["src/features/mining/mining.tsx", ["manageVideoSession"]],
@@ -122,7 +123,8 @@ export function createChecker() {
             const owner = file.split("/")[2];
             const entry = file === "src/main.tsx" || file.startsWith("src/youtube/");
             const local = file.startsWith("src/youtube/") && target.startsWith("youtube/");
-            if (target !== "contracts.ts" && target !== "ui.tsx" && (
+            const lookups = target === "lookup-queue.ts" && ["src/main.tsx", "src/features/vocabulary/activity.ts", "src/features/mining/dictionary.ts"].includes(file);
+            if (!lookups && target !== "contracts.ts" && target !== "ui.tsx" && (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
                 : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))

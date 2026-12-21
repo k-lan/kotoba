@@ -17,7 +17,7 @@ await build({
 if ((await stat(dir + "/youtube.cjs")).size > 1024 * 1024) throw new Error("Check YouTube preload for bundled dictionary data");
 await cp("tools/desktop/local.cjs", dir + "/local.cjs");
 await cp("src/youtube/player.css", dir + "/player.css");
-await cp(".build/web", dir + "/ui", { recursive: true, filter: path => !path.endsWith("/desktop-v1.json") });
+await cp(".build/web", dir + "/ui", { recursive: true, filter: path => !path.endsWith("/desktop-v1.json") && !path.endsWith("/assets/offline") });
 await writeFile(dir + "/package.json", JSON.stringify({
   name: "kotoba", productName: "復習", version: "0.3.1", main: "main.cjs",
 }));

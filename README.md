@@ -74,6 +74,12 @@ Tap a result for its senses, other spellings, readings, related words and exampl
 
 Paste a Japanese sentence or several words into **辞書** or **単語帳**. For example, **統計を見る** gives **統計**, **を** and **見る** in order. The list keeps a matching expression and shows each distinct word once. Inflected forms link to the dictionary entry. Word boundaries and readings are estimates. In **単語帳**, matching study records remain accessible beside the results. Looking up a sentence records the query and individual word activity without adding words to your collection.
 
+### Offline dictionary
+
+Open **辞書** online once in the browser or installed web app you want to use. Search results update as you type. The first visit downloads about 48 MiB in the background. Wait for **オフラインで利用可能** before disconnecting. Opening the site without a connection then offers a dictionary-only screen with readings, definitions, conjugations, related words and JMdict examples. Reviews, personal examples and shared history still require a connection.
+
+The production service worker caches only the static interface and dictionary files. It checks for missing files when you reopen the dictionary online and reuses unchanged packs. If the browser evicts site data, reopen **辞書** online to download it again. The unpacked files use about 150 MiB before browser overhead. The Mac app already bundles these files.
+
 ### Translation
 
 Open **ことば → 翻訳** and enter Japanese or English. Japanese script selects English output. English input produces Japanese. After a 400 ms pause outside IME composition, the authenticated Worker sends just the input to Qwen3.8-27B via Workers AI. The app saves no translation history. Recent results stay in memory for one minute after leaving a query. Local development requires a test binding. The separate missed-expressions generator uses Anthropic when its optional secret is configured.
@@ -82,11 +88,11 @@ Open **ことば → 翻訳** and enter Japanese or English. Japanese script sel
 
 **検索履歴** repeats past queries, even those with no results. **最近見た単語** and **回数順** show recent and frequent words, including words outside the collection. Counts separate dictionary entry opens, quick lookups from study or mining, and clicks on external dictionary links. Only activity inside Kotoba can be recorded. Searches made directly in Shirabe are unavailable.
 
-The authenticated `/api/dictionary` endpoint summarizes `observations` in the same library as study. The website and updated Mac app share dictionary history in D1. The Mac app bundles the dictionary files locally and needs a connection to save and retrieve history. Only the synthetic browser development library resets on restart. No schema change is needed. Spelling and reading identify a word across features. Each observation has its own ID for retries, a session and a timestamp. Dictionary events also include the originating screen and the review card when available.
+The authenticated `/api/dictionary` endpoint summarizes `observations` in the same library as study. The website and updated Mac app share dictionary history in D1. The web interface queues dictionary activity in IndexedDB, including quick lookups from review and local video. It syncs in batches while connected and retries when the app launches, reconnects or returns to the foreground. Unsynced activity stays on the device until acknowledged. Clearing site data before sync loses those records. Only the synthetic browser development library resets on restart. No schema change is needed. Spelling and reading identify a word across features. Each observation has its own ID for retries, a session and a timestamp. Dictionary events also include the originating screen and the review card when available.
 
 | Event | What it records |
 | --- | --- |
-| `dictionarySearch` | The query after submission or 500 ms of settled input, excluding ongoing IME composition |
+| `dictionarySearch` | The query on submission, opening a result or after 500 ms of settled input, excluding ongoing IME composition |
 | `dictionaryView` | A result row at least half visible, once per displayed list position. Includes source, rank, spelling, reading, JMdict ID and common flag |
 | `dictionaryOpen` | Explicit selection with the query, source, result position, inflection path and parent entry ID where applicable |
 | `dictionaryTime` | Milliseconds with the entry visible, flushed on hide or exit. This can include idle time |

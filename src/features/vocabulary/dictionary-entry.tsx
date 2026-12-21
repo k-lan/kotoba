@@ -1,6 +1,7 @@
 import { LoadingRows } from "../../ui.tsx";
 import { api } from "../../contracts.ts";
-import { useCallback, type ReactNode } from "react";
+import { connected, watchConnection } from "./offline.ts";
+import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -56,10 +57,12 @@ export function Results({
   record,
   choose,
   extra,
+  trackViews = true,
 }: ListProps & {
+  trackViews?: boolean;
   extra?: (hit: Hit) => ReactNode;
 }) {
-  const observe = useViews(hits, query, source, record);
+  const observe = useViews(hits, query, source, trackViews ? record : undefined);
   return (
     <ul className="divide-y divide-white/8" ref={observe}>
       {hits.map((hit, i) => {
@@ -124,13 +127,17 @@ export function DictionaryEntry({
     queryKey: ["jmdict", id],
     queryFn: () => definition(id ?? 0),
     staleTime: Infinity,
+    networkMode: "always",
   });
   const compounds = useQuery({
     queryKey: ["compounds", written, id],
     queryFn: () => related(word),
     staleTime: Infinity,
+    networkMode: "always",
   });
+  const online = useSyncExternalStore(watchConnection, connected);
   const personal = useQuery({
+    enabled: online,
     queryKey: ["learning", "examples", written, reading],
     queryFn: () => post<Insight>(api.word, { term: written, reading }),
   });
@@ -299,7 +306,7 @@ export function DictionaryEntry({
           ))}
         </>
       )}
-      {personal.error && (
+      {online && personal.error && (
         <button className={link} onClick={() => void personal.refetch()}>
           自分の用例を再取得
         </button>

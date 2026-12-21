@@ -1,3 +1,4 @@
+import { queueLookups, startLookupSync } from "./lookup-queue.ts";
 import { api } from "./contracts.ts";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, createContext, useContext, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -91,6 +92,10 @@ function useShell() {
       card: card?.id,
       revision: card?.revision,
     };
+    if (kind === "lookup" || kind === "dictionary") {
+      void queueLookups([event]).catch(() => undefined);
+      return;
+    }
     void fetch(api.events, {
       method: "POST",
       priority: "low",
@@ -433,11 +438,34 @@ window.addEventListener("pagehide", silence);
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) location.reload();
 });
-void client.prefetchQuery(wordsQuery).then(() => client.prefetchQuery(progressQuery));
-void client.prefetchQuery(statsQuery);
+startLookupSync(() => {
+  void client.invalidateQueries({ queryKey: ["learning", "dictionary"] });
+  void client.invalidateQueries({ queryKey: ["learning", "profile"] });
+});
+const offline = document.documentElement.hasAttribute("data-offline");
+if (!offline) {
+  void client.prefetchQuery(wordsQuery).then(() => client.prefetchQuery(progressQuery));
+  void client.prefetchQuery(statsQuery);
+}
 createRoot(app).render(
   <QueryClientProvider client={client}>
-    {window.kotoba && <Login desktop={window.kotoba} />}
-    <RouterProvider router={router} />
+    {offline ? (
+      <main className="mx-auto flex h-dvh max-w-3xl flex-col gap-3 px-4 py-4">
+        <header className="flex items-center justify-between">
+          <h1 className="font-medium">辞書</h1>
+          <a href="/words" className="text-sm text-mint">アプリを再読み込み</a>
+        </header>
+        <div className="min-h-0 flex-1">
+          <Suspense fallback={<LoadingRows />}>
+            <Dictionary card={undefined} initial="" initialHit={undefined} session={session} clean={cleanText} source="offline" />
+          </Suspense>
+        </div>
+      </main>
+    ) : (
+      <>
+        {window.kotoba && <Login desktop={window.kotoba} />}
+        <RouterProvider router={router} />
+      </>
+    )}
   </QueryClientProvider>,
 );
