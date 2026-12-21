@@ -15,7 +15,7 @@ import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { DesktopBar } from "./features/desktop/index.ts";
 import { Button, LoadingRows } from "./ui.tsx";
 import { Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";
-import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
+import { Review, cleanText, enableShake, prepareAudio, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
   undoCreation,
@@ -365,7 +365,10 @@ function Home() {
     if (card?.due === 0) {
       if (window.kotoba) void router.navigate({ to: "/mine" });
       else refresh();
-    } else void router.navigate({ to: "/review" });
+    } else {
+      prepareAudio();
+      void router.navigate({ to: "/review" });
+    }
   }
   return (
     <HomePanel

@@ -5,6 +5,7 @@ import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { alignWords, cleanText, definitionParts } from "./definition.ts";
+import { trackPosition } from "./gestures.ts";
 import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
@@ -273,11 +274,19 @@ export function Review({
                     onInput={e => progress(e.currentTarget.valueAsNumber / 1000)}
                     onPointerDown={e => {
                       if (!e.isPrimary || e.button !== 0) return;
+                      e.preventDefault();
+                      e.currentTarget.focus({ preventScroll: true });
                       e.currentTarget.setPointerCapture(e.pointerId);
                       silence();
+                      progress(trackPosition(e.clientX, e.currentTarget.getBoundingClientRect()));
+                    }}
+                    onPointerMove={e => {
+                      if (e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId))
+                        progress(trackPosition(e.clientX, e.currentTarget.getBoundingClientRect()));
                     }}
                     onPointerUp={e => {
-                      if (e.isPrimary && e.button === 0) seek(e.currentTarget.valueAsNumber / 1000);
+                      if (e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId))
+                        seek(trackPosition(e.clientX, e.currentTarget.getBoundingClientRect()));
                     }}
                     onPointerCancel={e => { if (e.isPrimary) seek(e.currentTarget.valueAsNumber / 1000); }}
                     onKeyDown={e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) silence(); }}

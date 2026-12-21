@@ -1,3 +1,7 @@
+export function trackPosition(clientX: number, track: Pick<DOMRect, "left" | "width">) {
+  return track.width > 0 ? Math.min(1, Math.max(0, (clientX - track.left) / track.width)) : 0;
+}
+
 export function tapZones(article: HTMLElement, tap: (zone: "left" | "right") => void, pointer: { current: PointerEvent | undefined }, front = false) {
   const cancel = () => { pointer.current = undefined; };
   article.onpointerdown = event => {

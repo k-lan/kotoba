@@ -19,50 +19,22 @@ export function envelope(samples: Float32Array, sampleRate: number) {
   return levels.map(value => Math.sqrt(value / peak));
 }
 
-let decoder: OfflineAudioContext | undefined;
-const levels = new WeakMap<File, Promise<{ samples: Float32Array; duration: number }>>();
-
-async function decode(file: File) {
-  decoder ??= new OfflineAudioContext(1, 1, 8000);
-  const audio = await decoder.decodeAudioData(await file.arrayBuffer());
-  return { samples: envelope(audio.getChannelData(0), audio.sampleRate), duration: audio.duration };
-}
-
-function analysis(file: File) {
-  const data = levels.get(file) ?? decode(file);
-  levels.set(file, data);
-  return data;
-}
-
-export async function durationOf(file: File) {
-  return (await analysis(file)).duration;
-}
-
-export function animateWave(wave: HTMLElement, player: HTMLAudioElement, file: File) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+export function waveform(wave: HTMLElement | null, samples: Float32Array | undefined) {
+  if (!wave || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const bars = Array.from(wave.querySelectorAll("span"));
-  const rest = bars.map(bar => bar.style.transform);
-  let stopped = false;
-  let frame = 0;
   let last = -1;
-  let samples: Float32Array | undefined;
-  void analysis(file).then(values => { samples = values.samples; }, () => {});
-  function draw() {
-    if (stopped || !wave.isConnected) return;
-    const index = Math.floor(player.currentTime / step);
-    if (last !== index) {
+  return {
+    draw(time: number) {
+      const index = Math.floor(time / step);
+      if (last === index) return;
       last = index;
       for (const [i, bar] of bars.entries()) {
         const value = samples ? (samples[index + i - 2] ?? 0) : (0.35 + 0.18 * Math.sin(index * 0.65 + i * 1.5));
         bar.style.transform = "scaleY(" + (0.12 + 0.88 * value) + ")";
       }
-    }
-    frame = requestAnimationFrame(draw);
-  }
-  draw();
-  return () => {
-    stopped = true;
-    cancelAnimationFrame(frame);
-    for (const [i, bar] of bars.entries()) bar.style.transform = rest[i] ?? "";
+    },
+    reset() {
+      for (const bar of bars) bar.style.removeProperty("transform");
+    },
   };
 }

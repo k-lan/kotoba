@@ -46,7 +46,7 @@ export function useAttempt(
     if (!audio) return;
     progress(position);
     replay(audio, report, {
-      position, wave: wave.current,
+      position, wave,
       started: () => { if (attempt.flipMs < 0) attempt.heard = true; },
       progress,
     });
