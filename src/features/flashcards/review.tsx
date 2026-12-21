@@ -260,9 +260,9 @@ export function Review({
               <div key={shown ? "answer" : "prompt"} className={"ui-enter grid justify-items-center " + (shown ? "mt-2" : "my-auto")}>
                 {!shown && (
                   <div ref={wave} className="flex h-14 items-center gap-1.5 text-mint" role="img" aria-label="聞き取り">
-                    {[16, 34, 48, 25, 39, 18].map(height => (
-                      <span key={height} className="h-12 w-[3px] rounded-full bg-current motion-safe:transition-transform motion-safe:duration-75"
-                        style={{ transform: "scaleY(" + height / 48 + ")" }} />
+                    {[16, 32, 48, 48, 32, 16].map((height, i) => (
+                      <span key={i} style={{ height }}
+                        className="w-[3px] rounded-full bg-current motion-safe:transition-transform motion-safe:duration-75" />
                     ))}
                   </div>
                 )}
