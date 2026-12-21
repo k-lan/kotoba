@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { mkdtemp, rm } from "node:fs/promises";
+import { groupWords, suggestBreaks } from "../tools/mining/group.mjs";
+import { transcribe } from "../worker/subtitles.ts";
+import { azureWords } from "../tools/mining/speech.mjs";
+import { subtitleService } from "../tools/desktop/subtitles.mjs";
+import { desktopService } from "../tools/desktop/service.mjs";
+
+const id = "sample_A-12";
+const request = { id, duration: 18, action: "load" };
+const words = [
+  ["昨日さ、", 0, 0.68], ["友達と", 0.98, 1.64], ["映画見に", 1.64, 2.32], ["行ったんだよね。", 2.32, 3.34],
+  ["そしたら、", 3.56, 4.2], ["めちゃくちゃ混んでて、", 4.42, 5.72], ["結局入れなかったんだよ。", 6, 7.88],
+  ["え、", 8.06, 8.2], ["本当に？", 8.44, 9.08], ["うん、", 9.36, 9.56],
+  ["次は予約しようって", 9.9, 11.4], ["言ってたんだけど、", 11.4, 12.54], ["もう売り切れてたの。", 12.72, 13.98],
+].map(([text, start, end]) => ({ text, start, end }));
+
+test("short answers, dependent clauses and natural pauses survive inaccurate model suggestions", () => {
+  const cues = groupWords(words, 14.15, new Set([6, 12]));
+  assert.deepEqual(cues.map(c => c.text), [
+    "昨日さ、友達と映画見に行ったんだよね。", "そしたら、めちゃくちゃ混んでて、結局入れなかったんだよ。",
+    "え、本当に？", "うん、", "次は予約しようって言ってたんだけど、もう売り切れてたの。",
+  ]);
+  assert.ok(cues[0].start === 0 && cues.at(-1).end <= 14.15);
+  for (const [i, cue] of cues.entries()) {
+    assert.ok(cue.start < cue.end && cue.start >= (cues[i - 1]?.end ?? 0));
+    assert.ok(words.some(w => w.start >= cue.start && w.end <= cue.end));
+  }
+});
+
+test("speaker changes, overlapping speech, pauses, quotations and malformed times", () => {
+  const line = [
+    { text: "「本当？", start: 1, end: 2, speaker: 1 },
+    { text: "」って", start: 2, end: 2.5, speaker: 1 },
+    { text: "聞いた", start: 2.5, end: 3.2, speaker: 1 },
+    { text: "そうだよ", start: 3.1, end: 4, speaker: 2 },
+    { text: "あのさ", start: 6, end: 7, speaker: 2 },
+  ];
+  const cues = groupWords(line, 7, new Set([1]));
+  assert.deepEqual(cues.map(c => c.text), ["「本当？」って聞いた", "そうだよ", "あのさ"]);
+  assert.equal(cues[0].end, cues[1].start);
+  for (const start of [NaN, -1, 1.5, 10])
+    assert.throws(() => groupWords([...line, { start, end: 9, text: "失敗" }], 10));
+});
+
+test("long unpunctuated monologues preserve every fragment, without making batch edges mandatory", async () => {
+  const many = Array.from({ length: 666 }, (_, i) => ({
+    text: ["何度も", "考えた", "んだけど、", "まだ", "わからない"][i % 5],
+    start: i * 0.4, end: i * 0.4 + 0.35,
+  }));
+  const signal = new AbortController().signal;
+  const hints = await suggestBreaks(many, async parts => [parts.length], signal, () => {});
+  assert.equal(hints.size, 0);
+  const cues = groupWords(many, 270, hints);
+  assert.equal(cues.map(c => c.text).join(""), many.map(w => w.text).join(""));
+  assert.ok(cues.every(c => c.end - c.start < 10.3 && c.text.length <= 60));
+  for (const ends of [[3, 1, 13], [0, 13], [1, 1, 13], [1.1, 13], [], ["13"]])
+    await assert.rejects(suggestBreaks(words, async () => ends, signal, () => {}));
+});
+
+test("Azure requests verbatim Japanese with speakers and word timings and restores matching punctuation", async t => {
+  globalThis.FixedLengthStream = class extends TransformStream {
+    constructor(size) {
+      let sent = 0;
+      super({
+        transform(chunk, controller) { sent += chunk.length; controller.enqueue(chunk); },
+        flush() { assert.equal(sent, size); },
+      });
+    }
+  };
+  t.after(() => { delete globalThis.FixedLengthStream; });
+  const req = new Request("https://fluffest.com/api/speech", {
+    method: "POST", headers: { "Content-Type": "audio/ogg", "Content-Length": "4" }, body: "OggS",
+  });
+  const result = await transcribe({ AZURE_SPEECH_REGION: "westus", AZURE_SPEECH_KEY: "synthetic" }, req,
+    async (url, { body, headers, redirect }) => {
+      assert.equal(new URL(url).host, "westus.api.cognitive.microsoft.com");
+      assert.equal(redirect, "manual");
+      assert.equal(headers["Ocp-Apim-Subscription-Key"], "synthetic");
+      const data = await new Response(body, { headers }).formData();
+      assert.equal(await data.get("audio").text(), "OggS");
+      const { enhancedMode, diarization } = JSON.parse(data.get("definition"));
+      assert.equal(enhancedMode.model, "MAI-Transcribe-2.5");
+      assert.equal(diarization.enabled, true);
+      assert.deepEqual(enhancedMode.modelOptions, { timestamps: "word", transcribeStyle: "verbatim" });
+      return Response.json({ phrases: [{ speaker: 1, text: "え、何？", words: [
+        { text: "え", offsetMilliseconds: 250, durationMilliseconds: 250 },
+        { text: "何", offsetMilliseconds: 600, durationMilliseconds: 400 },
+      ] }] });
+    });
+  assert.equal(result.headers.has("Ocp-Apim-Subscription-Key"), false);
+  assert.deepEqual(azureWords(await result.json()), [{ text: "え、", start: 0.25, end: 0.5, speaker: 1 }, { text: "何？", start: 0.6, end: 1, speaker: 1 }]);
+  assert.throws(() => azureWords({ phrases: [{ text: "だめ" }] }));
+});
+
+async function fixture(t, overrides = {}) {
+  const cache = await mkdtemp(join(tmpdir(), "synthetic-cues-"));
+  t.after(() => rm(cache, { recursive: true, force: true }));
+  const calls = [];
+  const service = subtitleService({
+    available: async () => true, cache, confirm: async () => true, extract: async () => { calls.push("audio"); },
+    recognize: async () => { calls.push("speech"); return words; },
+    suggest: async () => { calls.push("group"); return [4, 7, 9, 13]; },
+    ...overrides,
+  });
+  return { ...service, calls };
+}
+
+test("cache avoids duplicate uploads and explicit refresh requires a new confirmation", async t => {
+  const app = await fixture(t);
+  const original = await app.request(request);
+  assert.equal(original.cues.length, 5);
+  assert.deepEqual(await app.request(request), original);
+  assert.deepEqual(app.calls, ["audio", "speech", "group"]);
+  assert.deepEqual(await app.request({ ...request, action: "refresh" }), original);
+  assert.equal(app.calls.length, 6);
+  const declined = await fixture(t, { confirm: async () => false });
+  assert.ok((await declined.request(request)).error);
+  assert.deepEqual(declined.calls, []);
+});
+
+test("failed Qwen requests fall back locally and retry from cached words", async t => {
+  let attempt = 0;
+  const app = await fixture(t, { suggest: async () => ++attempt === 1 ? [] : [13] });
+  assert.equal((await app.request(request)).localGrouping, true);
+  assert.ok((await app.request(request)).cues);
+  assert.equal(attempt, 2);
+  assert.deepEqual(app.calls, ["audio", "speech"]);
+});
+
+test("cancellation and leaving the page stop work, with no new requests from untrusted frames", async t => {
+  for (const action of ["cancel", "leave"]) {
+    const ready = Promise.withResolvers();
+    const app = await fixture(t, { extract: async (id, root, duration, signal) => {
+      ready.resolve();
+      await new Promise(resolve => signal.addEventListener("abort", resolve));
+    } });
+    const pending = app.request(request);
+    await ready.promise;
+    assert.ok((await app.request(request)).error);
+    if (action === "leave") app.leave("example_123");
+    else await app.request({ id, action });
+    assert.match((await pending).error, /中止/);
+    assert.deepEqual(app.calls, []);
+  }
+  const app = desktopService({ speech: { confirm: assert.fail } });
+  for (const url of ["https://www.youtube.com/watch?v=example_123", "https://accounts.google.com/watch?v=" + id])
+    assert.ok((await app.fromYoutube(url, { ...request, kind: "subtitles" })).error);
+});
+
+test("two Macs send audio and fragments to the same authenticated service without a provider credential", async t => {
+  let uploads = 0;
+  const root = await mkdtemp(join(tmpdir(), "synthetic-macs-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const mac of ["one", "two"]) {
+    const service = desktopService({
+      speech: {
+        cache: join(root, mac),
+        confirm: async () => true,
+        extract: async (videoId) => {
+          assert.equal(videoId, id);
+          return Buffer.from("OggS");
+        },
+      },
+      async api(req) {
+        assert.equal(req.headers.has("Ocp-Apim-Subscription-Key"), false);
+        if (req.url === "kotoba://library/api/speech?ready") return new Response(null, { status: 204 });
+        if (req.url === "kotoba://library/api/speech") {
+          assert.equal(req.headers.get("content-type"), "audio/ogg");
+          assert.equal(await req.text(), "OggS");
+          uploads++;
+          return Response.json({ phrases: [{ text: "今行くよ。", words: [
+            { text: "今", offsetMilliseconds: 400, durationMilliseconds: 220 },
+            { text: "行くよ", offsetMilliseconds: 620, durationMilliseconds: 390 },
+          ] }] });
+        }
+        assert.equal(req.url, "kotoba://library/api/subtitle-breaks");
+        assert.deepEqual(await req.json(), ["今", "行くよ。"]);
+        return Response.json([2]);
+      },
+    });
+    for (let i = 0; i < 2; i++) {
+      const result = await service.fromYoutube("https://www.youtube.com/watch?v=" + id, { ...request, kind: "subtitles" });
+      assert.equal(result.cues[0].text, "今行くよ。");
+      assert.equal(result.localGrouping, undefined);
+    }
+  }
+  assert.equal(uploads, 2);
+});
+
+test("missing configuration, rejected audio and a bad region never start a paid request", async t => {
+  const app = await fixture(t, { available: async () => false, confirm: assert.fail });
+  assert.ok((await app.request(request)).error);
+  assert.deepEqual(app.calls, []);
+  for (const [region, length, status] of [["bad/url", "4", 503], ["westus", "64000001", 413]]) {
+    const req = new Request("https://fluffest.com/api/speech", {
+      method: "POST", headers: { "Content-Type": "audio/ogg", "Content-Length": length }, body: "OggS",
+    });
+    const result = await transcribe({ AZURE_SPEECH_KEY: "synthetic", AZURE_SPEECH_REGION: region }, req, assert.fail);
+    assert.equal(result.status, status);
+  }
+});

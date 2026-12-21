@@ -13,6 +13,8 @@ export const api = Object.freeze({
   examples: "/api/examples",
   expressions: "/api/expressions",
   translate: "/api/translate",
+  speech: "/api/speech",
+  subtitleBreaks: "/api/subtitle-breaks",
   dictionary: "/api/dictionary",
   profile: "/api/profile",
   progress: "/api/progress",

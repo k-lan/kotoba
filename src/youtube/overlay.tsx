@@ -6,6 +6,7 @@ import { streamingSource } from "./capture.ts";
 import { displayedCaption, liveCaptions } from "./captions.ts";
 import type { Command, Panel } from "./menu.ts";
 import { shortcut } from "./keys.ts";
+import type { Reply, SubtitleAction } from "./bridge.ts";
 
 type Props = {
   host: HTMLElement;
@@ -17,16 +18,27 @@ type Props = {
   markWord: MarkWord;
   connect: () => Promise<Annotate>;
   captions: (id: string) => Promise<Cue[]>;
+  generate: (action: SubtitleAction) => Promise<Reply>;
   save: Save;
   undo: UndoCreation;
   panel: Panel;
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, lookup, markWord, captions, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, shortcuts, report, mount, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
+  const [generated, setGenerated] = useState<Cue[]>();
+  const [generating, setGenerating] = useState(false);
+  const [localGrouping, setLocalGrouping] = useState(false);
+  const stage = useQuery({
+    queryKey: ["generation", id], enabled: generating && open, gcTime: 0, refetchInterval: 1000, retry: false,
+    queryFn: async () => {
+      const reply = await generate("status");
+      return "stage" in reply ? reply.stage : "";
+    },
+  });
   const [line, show] = useState<Cue>();
   const [previous, remember] = useState<Cue>();
   const [automatic, pause] = useState(false);
@@ -41,7 +53,33 @@ export function Overlay({ host, video, player, id, active, connect, lookup, mark
     queryKey: ["captions", id], queryFn: () => captions(id), enabled: !external,
     staleTime: Infinity, gcTime: 0,
   });
-  const lines = external ?? subs.data;
+  const lines = generated ?? external ?? subs.data;
+  async function changeGenerated(action?: "refresh" | "load") {
+    if (generating) {
+      await generate("cancel").catch(() => report("中止できませんでした。"));
+      return;
+    }
+    if (generated && !action) {
+      setGenerated(undefined);
+      meaning.clear();
+      return;
+    }
+    if (!active() || video.mediaKeys || !Number.isFinite(video.duration) || !video.duration)
+      return report("この動画の字幕は生成できません。");
+    setGenerating(true);
+    try {
+      const reply = await generate(action ?? "load");
+      if (!("cues" in reply)) throw new Error("字幕を取得できません。");
+      meaning.clear();
+      setGenerated(reply.cues);
+      setLocalGrouping(!!reply.localGrouping);
+      report(reply.localGrouping ? "Qwen を利用できないため、この Mac で文を区切りました。" : "");
+    } catch (error) {
+      report(error instanceof Error ? error.message : "字幕を取得できません。");
+    } finally {
+      setGenerating(false);
+    }
+  }
   const follow = useCallback(() => {
     if (editor || capturing) return;
     let index = -1;
@@ -186,7 +224,16 @@ export function Overlay({ host, video, player, id, active, connect, lookup, mark
         <button title="G" aria-pressed={panel.transcript} onClick={() => command("transcript")}>字幕一覧</button>
         <button aria-pressed={automatic} onClick={() => pause(!automatic)}>自動停止</button>
         <input type="file" ref={file} hidden accept=".srt,.vtt,.ass,.ssa" onChange={e => void subtitles(e.currentTarget)} />
-        <button onClick={() => external ? attach(undefined) : file.current?.click()}>{external ? "字幕を外す" : "字幕を追加"}</button>
+        <button disabled={busy || generating || !!generated} onClick={() => external ? attach(undefined) : file.current?.click()}>{external ? "字幕を外す" : "字幕を追加"}</button>
+        <button aria-pressed={!!generated} disabled={busy && !generating} onClick={event => {
+          if (event.isTrusted) void changeGenerated();
+        }}>{generating ? (stage.data || "準備中") + "・中止" : generated ? "元の字幕に戻す" : "AI字幕"}</button>
+        {generated && !generating && <button disabled={busy} onClick={event => {
+          if (event.isTrusted) void changeGenerated("refresh");
+        }}>再生成</button>}
+        {generated && localGrouping && !generating && <button disabled={busy} onClick={event => {
+          if (event.isTrusted) void changeGenerated("load");
+        }}>区切りを再試行</button>}
         <button className="icon" aria-label="最小化" title="最小化" onClick={() => command("minimize")}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3 8h10" /></svg>
         </button>

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { youtubeLink, type Save } from "../features/mining/index.ts";
 import type { annotator } from "../features/vocabulary/index.ts";
-import { encode, type Reply, type Request } from "./bridge.ts";
+import { encode, type Reply, type Request, type SubtitleAction } from "./bridge.ts";
 import { changePanel, type Panel, type Command } from "./menu.ts";
 import { Overlay } from "./overlay.tsx";
 
@@ -78,9 +78,12 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
       if (!("removed" in reply)) throw new Error("保存を取り消せませんでした。");
       return reply.removed;
     }
+    function generate(action: SubtitleAction) {
+      return request({ kind: "subtitles", id, action, duration: video.duration });
+    }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, lookup, markWord, captions, save, undo }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, lookup, markWord, captions, generate, save, undo }} />
       </QueryClientProvider>);
     }
     render();

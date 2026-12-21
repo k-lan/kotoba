@@ -139,6 +139,16 @@ When saving, the player replays the selected interval in real time and restores 
 
 The player records only selected clips and skips ads and protected video. Navigation to unseen lines requires a timed transcript. Use **−** to minimize the menu to an icon that fades with the YouTube controls. **×** hides the menu and icon. Subtitles, auto-pause and mining shortcuts keep working in either state. **W** toggles subtitle visibility independently.
 
+#### Generate Japanese subtitles on demand
+
+In **字幕とカード**, choose **AI字幕** on a normal YouTube watch page, even when captions already exist. The app checks its local cache first. For a new transcription, confirm the estimated charge and audio upload. **中止** stops pending work. An upload already sent may still be billed. Choose **元の字幕に戻す** to restore the previous track, or **再生成** for a fresh paid transcription. Use only videos you have permission to save and send for transcription. Sign-in-only videos, protected or live streams and videos longer than 119 minutes are unsupported.
+
+Configure the **kotoba** Worker once in Cloudflare under **Settings → Variables and Secrets**. Add `AZURE_SPEECH_KEY` as a Secret. The `AZURE_SPEECH_REGION` text binding in `cloudflare.config.ts` must match the [Azure Speech resource](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe) and currently uses `westus2`. Both Macs use their existing authenticated Kotoba sessions. They never receive the provider key. Deploy the updated Worker and rebuild the desktop shell on each Mac. Install yt-dlp, FFmpeg and ffprobe on both.
+
+The app retrieves Japanese or unlabelled audio locally without browser cookies. It sends compressed audio through the authenticated Worker to Microsoft. The Worker streams the audio without saving it to D1 or R2. Cloudflare Workers AI sees transcript fragments and suggests sentence boundaries. Local rules preserve the recognized text and use pauses, speaker changes and punctuation to refine clips. If Qwen is unavailable, **区切りを再試行** retries grouping using the cached transcript. Review names, overlapping speech and clip boundaries before saving.
+
+Timed words and sentence breaks stay on each Mac under `~/Library/Application Support/Kotoba/subtitles/`. Removing the video's JSON file clears its cached track. A second Mac will transcribe the same video separately. The app removes temporary audio after conversion. Saved cards continue to use the shared library.
+
 ### Local files, web imports and manual cards
 
 Open **例文採集** on Home or visit `/mine`. Drop an MKV (up to 8 GiB) with an optional subtitle file, or write a card with optional MP3 and image attachments. Local video files require FFmpeg and ffprobe.
@@ -153,7 +163,7 @@ Open **例文採集** on Home or visit `/mine`. Drop an MKV (up to 8 GiB) with a
 - **未習得に下線** underlines likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature segments Japanese with `Intl.Segmenter` and matches normalized terms, readings and compounds against the cached list. Known and ignored matches, explicit exclusions, common hesitation sounds and recognized bracketed sound cues stay unmarked. Reload an open video after changing exclusions on another device. Inflections, names and ambiguous readings can be misclassified.
 - Preview the actual audio and frame, adjust the clip (up to 60 seconds), or join the next line. Select sentence text to fill the target. Save with **⌘/Ctrl + Enter**. The authenticated API stores the note, media ranges and fresh FSRS schedule in D1 and the attachments in R2. Keep the full form under 8 MiB.
 
-Full videos and subtitles stay on this computer. YouTube imports contact YouTube directly from the local helper without browser cookies. Allow free space for a temporary copy plus an MP4 under ignored `private/mining-*`. The helper removes its files on close or after three hours without requests. Forced termination can leave temporary files behind. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
+Full videos and subtitles from local file and web imports stay on this computer. YouTube imports contact YouTube directly from the local helper without browser cookies. Allow free space for a temporary copy plus an MP4 under ignored `private/mining-*`. The helper removes its files on close or after three hours without requests. Forced termination can leave temporary files behind. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
 
 ### Source boundaries
 

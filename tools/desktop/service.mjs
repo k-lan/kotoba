@@ -5,6 +5,8 @@ import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { fetchCaptions } from "../mining/youtube.mjs";
+import { subtitleService } from "./subtitles.mjs";
+import { azureWords } from "../mining/speech.mjs";
 import { attachments } from "../../src/youtube/bridge.ts";
 import { cardForm } from "../../src/features/study/index.ts";
 import { interfaceFile } from "./interface.mjs";
@@ -25,8 +27,31 @@ async function asset(root, path, ui) {
   } });
 }
 
-export function desktopService({ root, ui, api: forward, temp, media, notify }) {
+export function desktopService({ root, ui, api: forward, temp, media, notify, speech }) {
   let variants;
+  const subtitles = speech && subtitleService({
+    temp, ...speech,
+    async available(signal) {
+      const result = await handle(new Request(libraryOrigin + api.speech + "?ready", {
+        method: "POST", signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+      }));
+      return result.status === 204;
+    },
+    async recognize(audio, signal) {
+      const result = await handle(new Request(libraryOrigin + api.speech, {
+        method: "POST", body: audio, signal, headers: { "Content-Type": "audio/ogg" },
+      }));
+      if (!result.ok) throw new Error("Speech HTTP " + result.status);
+      return azureWords(await result.json());
+    },
+    async suggest(parts, signal) {
+      const result = await handle(new Request(libraryOrigin + api.subtitleBreaks, {
+        method: "POST", body: JSON.stringify(parts), signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
+      }));
+      if (!result.ok) throw new Error("Subtitle grouping unavailable");
+      return result.json();
+    },
+  });
   async function handle(request) {
     if (!trusted(request.url)) return new Response(null, { status: 403 });
     const path = new URL(request.url).pathname;
@@ -38,6 +63,8 @@ export function desktopService({ root, ui, api: forward, temp, media, notify }) 
   async function fromYoutube(url, message) {
     if (!youtubePage(url)) return { error: "このページからは利用できません。" };
     const id = new URL(url).searchParams.get("v");
+    if (subtitles && id && message?.kind === "subtitles" && message.id === id && new URL(url).pathname === "/watch")
+      return subtitles.request(message);
     if (message?.kind === "lookup" && typeof message.text === "string") {
       const entry = await findEntry(message.text, async n => JSON.parse(await readFile(join(root, "ui/assets/dict", n + ".json"), "utf8")));
       if (message.text.length <= 100) {
@@ -93,5 +120,5 @@ export function desktopService({ root, ui, api: forward, temp, media, notify }) 
     }
     return { error: "動画と選択範囲を確認してください。" };
   }
-  return { handle, fromYoutube };
+  return { handle, fromYoutube, subtitles };
 }
