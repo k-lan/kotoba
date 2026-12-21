@@ -1,0 +1,71 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { replay, silence } from "../src/features/flashcards/audio.ts";
+import { trackPosition } from "../src/features/flashcards/gestures.ts";
+
+test("seeking uses the full track and clamps drags outside it", () => {
+  const track = { left: 120, width: 250 };
+  assert.deepEqual([10, 120, 320, 170, 370, 420].map(x => trackPosition(x, track)), [0, 0, 0.8, 0.2, 1, 1]);
+  assert.equal(trackPosition(0, { left: 0, width: 0 }), 0);
+});
+
+test("preloaded audio finds newly mounted bars and a late end cannot undo a seek", async t => {
+  const starts = [];
+  let clock = 0;
+  let decodes = 0;
+  let frame;
+  globalThis.AudioContext = class {
+    state = "running";
+    get currentTime() { return clock; }
+    async decodeAudioData() {
+      decodes++;
+      const samples = Float32Array.from({ length: 40000 }, (_, i) => i > 7200 && i < 16800 ? 0.5 * Math.sin(2 * Math.PI * 600 * i / 8000) : 0);
+      return { duration: 5, sampleRate: 8000, getChannelData: () => samples };
+    }
+    createBufferSource() {
+      return {
+        connect() {}, disconnect() {}, stop() {},
+        start(time, offset) { starts.push({ time, offset, end: this.onended }); },
+      };
+    }
+  };
+  globalThis.requestAnimationFrame = callback => { frame = callback; return 1; };
+  globalThis.cancelAnimationFrame = () => { frame = undefined; };
+  globalThis.matchMedia = () => ({ matches: false });
+  t.after(() => {
+    silence();
+    delete globalThis.AudioContext;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+    delete globalThis.matchMedia;
+  });
+
+  const file = new File(["clip"], "clip.wav");
+  const bars = Array.from({ length: 6 }, () => ({ style: { removeProperty() {} } }));
+  const wave = { current: null };
+  let progress;
+  const play = position => new Promise(started => replay(file, message => assert.equal(message, ""), {
+    position, wave, started, progress: value => { progress = value; },
+  }));
+  const first = play(0.8);
+  wave.current = { querySelectorAll: () => bars };
+  await first;
+  assert.equal(bars[2].style.height, "3px");
+  clock = 0.5;
+  await play(0.2);
+  assert.equal(decodes, 1);
+  assert.deepEqual(starts.map(s => s.offset), [4, 1]);
+  assert.ok(parseFloat(bars[2].style.height) > 40);
+  assert.equal(bars[5].style.height, "3px");
+  starts[0].end();
+  assert.equal(progress, 0.2);
+  clock = 1.75;
+  frame();
+  assert.equal(progress, 0.45);
+  assert.equal(bars[2].style.height, "3px");
+  starts[1].end();
+  assert.equal(progress, 1);
+  assert.equal(frame, undefined);
+  await play(0.3);
+  assert.equal(progress, 0.3);
+});

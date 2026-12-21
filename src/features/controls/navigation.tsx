@@ -48,7 +48,7 @@ export function Navigation({
       </NavigationMenu.Root>
       <form
         role="search"
-        className="flex h-11 min-w-0 items-center gap-2.5 rounded-full bg-surface px-4 text-subtle outline-oak focus-within:outline-[1.5px] max-sm:order-last max-sm:col-span-2"
+        className="flex h-11 min-w-0 items-center gap-2.5 rounded-full bg-surface px-4 text-subtle -outline-offset-[1.5px] outline-oak focus-within:outline-[1.5px] max-sm:order-last max-sm:col-span-2"
         onSubmit={(event) => {
           event.preventDefault();
           submit(text);

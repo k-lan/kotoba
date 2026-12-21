@@ -31,7 +31,7 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, pending, err
   mark: (value: WordMark) => void; state: WordMark["status"] | undefined; pending: boolean; errorMessage: string;
 }) {
   const { data, error, isPending } = useQuery({
-    queryKey: ["dictionary", text, click], queryFn: () => lookup(text), staleTime: Infinity, gcTime: 0, retry: false,
+    networkMode: "always", queryKey: ["dictionary", text, click], queryFn: () => lookup(text), staleTime: Infinity, gcTime: 0, retry: false,
   });
   function mount(node: HTMLDivElement) {
     node.showPopover();

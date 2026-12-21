@@ -1,4 +1,5 @@
 import type { MarkWord } from "../../contracts.ts";
+import { useWindowKey } from "../../ui.tsx";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { label, preferred, type LocalVideo } from "./local.ts";
@@ -183,42 +184,41 @@ export function Player({ markWord, file, external, annotate, busy, choose, close
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     else void container?.requestFullscreen().catch(() => report("全画面にできません。"));
   }
-  function keys(container: HTMLDivElement) {
-    function handle(event: KeyboardEvent) {
-      if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-        (event.target instanceof Element && event.target.matches("input,select,textarea"))) return;
-      if (meaning.shortcut(event, container)) return;
-      const key = event.key.toLowerCase();
-      const action = key === "m" ? "save" : shortcut({
-        key: event.key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false,
-      }, true);
-      const picked = meaning.picked;
-      if (key === "escape") {
-        if (panel) setPanel(false);
-        else if (group) setGroup(undefined);
-        else return;
-      }
-      else if (key === " ") toggle();
-      else if (key === "r") jump(current, true);
-      else if (action === "save" || action === "edit") {
-        if (event.repeat || busy) return;
-        card(picked?.cue, picked?.text ?? "", action === "edit" || event.shiftKey);
-      }
-      else if (action === "previous") jump(previous);
-      else if (action === "next") jump(next);
-      else if (action === "replay") jump(current >= 0 ? current : previous);
-      else if (action === "hide") { meaning.clear(); settings.show(!settings.visible); }
-      else if (action === "browser") setRail(!rail);
-      else if (action === "fullscreen") fullscreen(container);
-      else if (action === "group") mark(focusedLine(container) ?? current);
-      else if (action === "copy" && lines[current]) void navigator.clipboard.writeText(lines[current].text)
-        .catch(() => report("コピーできません。"));
+  const workspace = useRef<HTMLDivElement>(null);
+  useWindowKey(event => {
+    const container = workspace.current;
+    if (!container) return;
+    if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+      (event.target instanceof Element && event.target.matches("input,select,textarea"))) return;
+    if (meaning.shortcut(event, container)) return;
+    const key = event.key.toLowerCase();
+    const action = key === "m" ? "save" : shortcut({
+      key: event.key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false,
+    }, true);
+    const picked = meaning.picked;
+    if (key === "escape") {
+      if (panel) setPanel(false);
+      else if (group) setGroup(undefined);
       else return;
-      event.preventDefault();
     }
-    window.addEventListener("keydown", handle);
-    return () => window.removeEventListener("keydown", handle);
-  }
+    else if (key === " ") toggle();
+    else if (key === "r") jump(current, true);
+    else if (action === "save" || action === "edit") {
+      if (event.repeat || busy) return;
+      card(picked?.cue, picked?.text ?? "", action === "edit" || event.shiftKey);
+    }
+    else if (action === "previous") jump(previous);
+    else if (action === "next") jump(next);
+    else if (action === "replay") jump(current >= 0 ? current : previous);
+    else if (action === "hide") { meaning.clear(); settings.show(!settings.visible); }
+    else if (action === "browser") setRail(!rail);
+    else if (action === "fullscreen") fullscreen(container);
+    else if (action === "group") mark(focusedLine(container) ?? current);
+    else if (action === "copy" && lines[current]) void navigator.clipboard.writeText(lines[current].text)
+      .catch(() => report("コピーできません。"));
+    else return;
+    event.preventDefault();
+  });
 
   const options: SubtitleOption[] = [
     ...info.subtitles.map(track => ({ id: String(track.index), label: label(track) })),
@@ -228,7 +228,7 @@ export function Player({ markWord, file, external, annotate, busy, choose, close
   ];
   const line = lines[current];
   const status = subs.error?.message ?? (subs.isFetching ? "字幕を読み込み中…" : "");
-  return <div id="workspace" ref={keys} data-rail={rail ? "" : undefined} data-playing={playing ? "" : undefined}>
+  return <div id="workspace" ref={workspace} data-rail={rail ? "" : undefined} data-playing={playing ? "" : undefined}>
     <span hidden ref={watch} />
     <div id="stage" ref={idle}>
       {playback.data ? <video id="movie" ref={bindVideo} playsInline

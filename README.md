@@ -5,8 +5,8 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 ## Navigation
 
 - **復習** shows today's progress, the review queue and statistics. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
-- **例文採集** opens YouTube or an MKV on desktop. On a phone, add a card manually or open a recent card to see its sentence, image and audio. New video cards store the clip time and source type. MKV names and file paths stay on the device.
-- **ことば** groups the dictionary, vocabulary, translation and missed expressions. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
+- **採集** opens YouTube or an MKV on desktop. On a phone, add a card manually or open a recent card to see its sentence, image and audio. New video cards store the clip time and source type. MKV names and file paths stay on the device.
+- **単語帳** groups the dictionary, vocabulary, translation and missed expressions. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
 
 ## Development
 
@@ -18,13 +18,15 @@ pnpm dev
 pnpm check
 ```
 
+Use `useEffect` only to synchronize with external systems such as playback, browser events and timers. Register each named effect in `externalEffects` in `tools/checker.mjs`. Derive values during render, handle user actions in event handlers and use React Query for data fetching.
+
 Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required.
 
 The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, Node tests and the production bundle. GitHub Actions also runs the Python sentence analysis tests in parallel.
 
 ## 言いたかったけど、言えなかったリスト
 
-Open **ことば → 言えなかった表現**. Enter what you wanted to say in English, optionally adding who you were talking to and any Japanese you already have. **保存のみ** saves the note privately. **保存して提案を見る** saves first, then asks Claude for a casual phrasing (タメ口), a polite one (丁寧語) and another suited to your situation (別の言い方). Each comes with an English usage note. The entry also includes reusable words and patterns. You can request suggestions on a saved note later, including after a failed request. Only the selected entry’s English, context and Japanese notes go to Anthropic.
+Open **単語帳 → 言えなかった表現**. Enter what you wanted to say in English, optionally adding who you were talking to and any Japanese you already have. **保存のみ** saves the note privately. **保存して提案を見る** saves first, then asks Claude for a casual phrasing (タメ口), a polite one (丁寧語) and another suited to your situation (別の言い方). Each comes with an English usage note. The entry also includes reusable words and patterns. You can request suggestions on a saved note later, including after a failed request. Only the selected entry’s English, context and Japanese notes go to Anthropic.
 
 Tap a term you couldn't recall to bookmark it. **練習候補** ranks terms by the number of entries you marked, then by the number of distinct entries containing the term. Selecting a term shows its source notes. The directory matches spelling and reading, normalizes kana and excludes known or ignored terms from practice unless you mark them. **単語帳** also searches these terms, readings and English glosses. No imported vocabulary status or review schedule changes.
 
@@ -52,7 +54,7 @@ Both the development and packaged desktop apps use the live library at `https://
 
 Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 
-- **⌘1** returns to study. Use **例文採集** for cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
+- **⌘1** returns to study. Use **採集** for cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
 - **⌘2** opens YouTube. Search or paste a video link in the top bar. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the toolbar for mining controls. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザでYouTubeを開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
 - The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves bundled assets and local video on a private protocol. It forwards only approved study requests. YouTube runs in a separate sandboxed view.
 
@@ -66,25 +68,31 @@ After saving a card, click **取り消す** in the ten-second notification. In t
 
 ## Dictionary
 
-Choose **ことば → 辞書**, or tap the book icon during review. The book in a word popup opens a search for its dictionary form. The external link remains available. Search by Japanese spelling or reading, romaji, or English. Exact hits and recognized inflections appear together with Japanese prefix matches. English search returns up to 20 indexed suggestions. Select **頻出語のみ** to filter. **単語一覧** opens the common list, with a selector to browse the full dictionary by initial reading.
+Choose **単語帳 → 辞書**, or tap the book icon during review. The book in a word popup opens a search for its dictionary form. The external link remains available. Search by Japanese spelling or reading, romaji, or English. Exact hits and recognized inflections appear together with Japanese prefix matches. English search returns up to 20 indexed suggestions. Select **頻出語のみ** to filter. **単語一覧** opens the common list, with a selector to browse the full dictionary by initial reading.
 
 Tap a result for its senses, other spellings, readings, related words and example sentences where available. Open **英訳** under an example to reveal the translation. Your own matching examples and grades are separate. Conjugations, shortened forms and example furigana are generated and can be inaccurate, especially for irregular verbs. Words sharing kanji may have different meanings.
 
 Paste a Japanese sentence or several words into **辞書** or **単語帳**. For example, **統計を見る** gives **統計**, **を** and **見る** in order. The list keeps a matching expression and shows each distinct word once. Inflected forms link to the dictionary entry. Word boundaries and readings are estimates. In **単語帳**, matching study records remain accessible beside the results. Looking up a sentence records the query and individual word activity without adding words to your collection.
 
+### Offline dictionary
+
+Open **辞書** online once in the browser or installed web app you want to use. Search results update as you type. The first visit downloads about 48 MiB in the background. Wait for **オフラインで利用可能** before disconnecting. Opening the site without a connection then offers a dictionary-only screen with readings, definitions, conjugations, related words and JMdict examples. Reviews, personal examples and shared history still require a connection.
+
+The production service worker caches only the static interface and dictionary files. It checks for missing files when you reopen the dictionary online and reuses unchanged packs. If the browser evicts site data, reopen **辞書** online to download it again. The unpacked files use about 150 MiB before browser overhead. The Mac app already bundles these files.
+
 ### Translation
 
-Open **ことば → 翻訳** and enter Japanese or English. Japanese script selects English output. English input produces Japanese. After a 400 ms pause outside IME composition, the authenticated Worker sends just the input to Qwen3.8-27B via Workers AI. The app saves no translation history. Recent results stay in memory for one minute after leaving a query. Local development requires a test binding. The separate missed-expressions generator uses Anthropic when its optional secret is configured.
+Open **単語帳 → 翻訳** and enter Japanese or English. Japanese script selects English output. English input produces Japanese. After a 400 ms pause outside IME composition, the authenticated Worker sends just the input to Qwen3.8-27B via Workers AI. The app saves no translation history. Recent results stay in memory for one minute after leaving a query. Local development requires a test binding. The separate missed-expressions generator uses Anthropic when its optional secret is configured.
 
 ### History and vocabulary evidence
 
 **検索履歴** repeats past queries, even those with no results. **最近見た単語** and **回数順** show recent and frequent words, including words outside the collection. Counts separate dictionary entry opens, quick lookups from study or mining, and clicks on external dictionary links. Only activity inside Kotoba can be recorded. Searches made directly in Shirabe are unavailable.
 
-The authenticated `/api/dictionary` endpoint summarizes `observations` in the same library as study. The website and updated Mac app share dictionary history in D1. The Mac app bundles the dictionary files locally and needs a connection to save and retrieve history. Only the synthetic browser development library resets on restart. No schema change is needed. Spelling and reading identify a word across features. Each observation has its own ID for retries, a session and a timestamp. Dictionary events also include the originating screen and the review card when available.
+The authenticated `/api/dictionary` endpoint summarizes `observations` in the same library as study. The website and updated Mac app share dictionary history in D1. The web interface queues dictionary activity in IndexedDB, including quick lookups from review and local video. It syncs in batches while connected and retries when the app launches, reconnects or returns to the foreground. Unsynced activity stays on the device until acknowledged. Clearing site data before sync loses those records. Only the synthetic browser development library resets on restart. No schema change is needed. Spelling and reading identify a word across features. Each observation has its own ID for retries, a session and a timestamp. Dictionary events also include the originating screen and the review card when available.
 
 | Event | What it records |
 | --- | --- |
-| `dictionarySearch` | The query after submission or 500 ms of settled input, excluding ongoing IME composition |
+| `dictionarySearch` | The query on submission, opening a result or after 500 ms of settled input, excluding ongoing IME composition |
 | `dictionaryView` | A result row at least half visible, once per displayed list position. Includes source, rank, spelling, reading, JMdict ID and common flag |
 | `dictionaryOpen` | Explicit selection with the query, source, result position, inflection path and parent entry ID where applicable |
 | `dictionaryTime` | Milliseconds with the entry visible, flushed on hide or exit. This can include idle time |
@@ -131,13 +139,12 @@ When saving, the player replays the selected interval in real time and restores 
 | E | Preview and edit |
 | A / ←, S / ↓, D / → | Previous, replay, next |
 | W / ↑ | Toggle captions |
-| Shift + W / Shift + ↑ | Toggle native YouTube CC as a second line under a timed track |
+| L | Mark a line. Mark a second line to select every line between them (up to five), then Q or E makes one card from the group. Escape clears it |
 | G | Open or close the timed transcript |
 | Shift + G | Open or minimize the menu, including when hidden |
 | C | Copy the current line |
-| 自動停止 | Pause at the end of each line |
 
-The player records only selected clips and skips ads and protected video. Navigation to unseen lines requires a timed transcript. Use **−** to minimize the menu to an icon that fades with the YouTube controls. **×** hides the menu and icon. Subtitles, auto-pause and mining shortcuts keep working in either state. **W** toggles subtitle visibility independently.
+The player records only selected clips and skips ads and protected video. Navigation to unseen lines requires a timed transcript. Use **−** to minimize the menu to an icon that fades with the YouTube controls. **×** hides the menu and icon. Subtitles and mining shortcuts keep working in either state. **W** toggles subtitle visibility independently.
 
 #### Generate Japanese subtitles on demand
 
@@ -153,7 +160,7 @@ Timed words and sentence breaks stay on each Mac under `~/Library/Application Su
 
 ### Local files, web imports and manual cards
 
-Open **例文採集** on Home or visit `/mine`. Drop an MKV (up to 8 GiB) with an optional subtitle file, or write a card with optional MP3 and image attachments. Local video files require FFmpeg and ffprobe.
+Open **採集** on Home or visit `/mine`. Drop an MKV (up to 8 GiB) with an optional subtitle file, or write a card with optional MP3 and image attachments. Local video files require FFmpeg and ffprobe.
 
 - **Development** starts the local helper with `pnpm dev`. The sample vocabulary contains only two entries. New cards and media disappear when the dev server restarts.
 - **Hosted app** uses `pnpm mine` (or `node tools/mining/host.mjs`) in the checkout on the same computer. Keep it running during playback and allow the browser's local connection prompt. The helper listens on 127.0.0.1:47183 and accepts the hosted app's origin. Close it with Ctrl+C.
@@ -161,7 +168,7 @@ Open **例文採集** on Home or visit `/mine`. Drop an MKV (up to 8 GiB) with a
 - For the optional full-video import in the web app, expand **YouTubeの動画を一時保存して開く** and paste a watch, Shorts or youtu.be link and press Enter. A timestamp in the link sets the starting position. The helper fetches one video before playback. Use videos you have permission to save. Live broadcasts and videos requiring sign-in are unsupported. YouTube can restrict access even to public videos.
 - The helper prefers Japanese audio, then the default track. It uses Japanese creator captions when available, then Japanese automatic captions. Check generated text and timing before saving. When captions are unavailable, add your own or use the five-second shortcut.
 - Check the audio and subtitle menus. Japanese dialogue is preferred over dubs and commentary. **字幕を追加** loads SRT, VTT, ASS or SSA, including Shift JIS. Positive offsets delay the text. Image-based tracks need a text subtitle file. Try **互換モード** if the browser cannot play the source codecs. Conversion to H.264/AAC can take several minutes.
-- Search the transcript, click a timestamp to jump, use **←** or **→** to move by line, **R** to replay and **Q** to save the selected target or whole line. **E** opens the editor. **行ごとに停止** pauses after each line. Without subtitles, pause and mine the last five seconds.
+- **G** opens the transcript, where you can search and click a line to jump. Use **←** or **→** to move by line, **R** to replay and **Q** to save the selected target or whole line. **E** opens the editor, **W** shows or hides subtitles, **L** marks lines for a grouped card and **F** toggles fullscreen. The subtitle button holds the track, audio, timing offset and compatibility options. Without subtitles, pause and mine the last five seconds.
 - **未習得に下線** underlines likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature segments Japanese with `Intl.Segmenter` and matches normalized terms, readings and compounds against the cached list. Known and ignored matches, explicit exclusions, common hesitation sounds and recognized bracketed sound cues stay unmarked. Reload an open video after changing exclusions on another device. Inflections, names and ambiguous readings can be misclassified.
 - Preview the actual audio and frame, adjust the clip (up to 60 seconds), or join the next line. Select sentence text to fill the target. Save with **⌘/Ctrl + Enter**. The authenticated API stores the note, media ranges and fresh FSRS schedule in D1 and the attachments in R2. Keep the full form under 8 MiB.
 
@@ -189,7 +196,7 @@ Tap a word and choose 用例・履歴 for up to five other sentences and histori
 
 ### Vocabulary estimates
 
-Open **ことば → 単語帳** and tap a number to see its records. Counts use normalized spelling and reading. The estimates cover tracked targets and imported vocabulary only.
+Open **単語帳 → 単語帳** and tap a number to see its records. Counts use normalized spelling and reading. The estimates cover tracked targets and imported vocabulary only.
 
 - **推定語彙** includes imported KNOWN entries with no Again or Hard in their last five grades, including entries with no grades. It also includes words classified as 安定 and words in 聞き取り. Source labels are self-reports and can overstate knowledge.
 - **聞き取り** counts targets with unassisted Good or Easy audio reviews on at least two separate study days since the last assisted or unsuccessful listening review. Days start at 04:00 Japan time. A front replay, image hint or word lookup counts as help. Text prompts and undone grades contribute nothing. Older audio attempts with recorded assistance fields predate playback confirmation. New attempts must start playback before reveal. Recognizing a familiar sentence can still be easier than hearing the word in a new one.

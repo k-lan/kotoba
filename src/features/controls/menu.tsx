@@ -22,13 +22,13 @@ interface Actions {
   stats: () => void;
   refresh: () => void;
   logout: () => void;
-  shake: ((enable: boolean) => Promise<boolean>) | undefined;
+  requestShake: (() => Promise<boolean>) | undefined;
   enabled: boolean | null;
   toggle: (value: boolean | null) => void;
 }
 
 export function Menu({ actions }: { actions: Actions }) {
-  const { enabled: shake, toggle: setShake } = actions;
+  const { enabled: shake, toggle: setShake, requestShake } = actions;
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "system");
   function choose(next: string) {
     setTheme(next);
@@ -66,14 +66,14 @@ export function Menu({ actions }: { actions: Actions }) {
           音声付きカード
           <span className="ml-auto text-subtle">{actions.wordFirst ? "単語から" : "音声から"}</span>
         </DropdownMenuItem>
-        {actions.shake && (
+        {requestShake && (
           <DropdownMenuItem
             id="shake"
             disabled={shake === null}
             onSelect={async (event) => {
               event.preventDefault();
-              const enabled = !shake;
-              setShake((await actions.shake?.(enabled)) ? enabled : null);
+              if (shake) setShake(false);
+              else setShake(await requestShake() ? true : null);
             }}
           >
             <DeviceMobileIcon />

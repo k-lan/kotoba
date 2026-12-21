@@ -1,5 +1,4 @@
 const step = 1 / 24;
-const size = 512;
 const edges = [90, 220, 450, 900, 1600, 2600, 3900];
 const bands = edges.length - 1;
 const floor = 0.08;
@@ -40,6 +39,7 @@ function transform(real: Float32Array, imaginary: Float32Array) {
 }
 
 export function spectrum(samples: Float32Array, sampleRate: number) {
+  const size = 2 ** Math.max(6, Math.ceil(Math.log2(sampleRate * 0.064)));
   const hop = Math.max(1, Math.round(step * sampleRate));
   const frames = Math.ceil(samples.length / hop);
   const levels = new Float32Array(frames * bands);
@@ -71,46 +71,20 @@ export function spectrum(samples: Float32Array, sampleRate: number) {
   });
 }
 
-let decoder: OfflineAudioContext | undefined;
-const levels = new WeakMap<File, Promise<{ samples: Float32Array; duration: number }>>();
-
-async function decode(file: File) {
-  decoder ??= new OfflineAudioContext(1, 1, 8000);
-  const audio = await decoder.decodeAudioData(await file.arrayBuffer());
-  return { samples: spectrum(audio.getChannelData(0), audio.sampleRate), duration: audio.duration };
-}
-
-function analysis(file: File) {
-  const data = levels.get(file) ?? decode(file);
-  levels.set(file, data);
-  return data;
-}
-
-export async function durationOf(file: File) {
-  return (await analysis(file)).duration;
-}
-
-export function animateWave(wave: HTMLElement, player: HTMLAudioElement, file: File) {
+export function waveform(wave: HTMLElement | null, samples: Float32Array | undefined) {
+  if (!wave || !samples) return;
   const bars = Array.from(wave.querySelectorAll("span"));
-  let stopped = false;
-  let frame = 0;
   let last = -1;
-  let samples: Float32Array | undefined;
-  void analysis(file).then(values => { samples = values.samples; }, () => {});
-  function draw() {
-    if (stopped || !wave.isConnected) return;
-    const index = Math.floor(player.currentTime / step);
-    if (samples && last !== index) {
+  return {
+    draw(time: number) {
+      const index = Math.floor(time / step);
+      if (last === index) return;
       last = index;
       for (const [i, bar] of bars.entries())
         bar.style.height = 3 + 45 * (samples[index * bands + i] ?? 0) + "px";
-    }
-    frame = requestAnimationFrame(draw);
-  }
-  draw();
-  return () => {
-    stopped = true;
-    cancelAnimationFrame(frame);
-    for (const bar of bars) bar.style.height = "";
+    },
+    reset() {
+      for (const bar of bars) bar.style.removeProperty("height");
+    },
   };
 }

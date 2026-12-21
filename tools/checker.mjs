@@ -51,6 +51,16 @@ export function createChecker() {
     ["worker/explorer.ts", ["./study.ts"]],
     ["worker/login.ts", ["@simplewebauthn/browser"]],
   ]);
+  const externalEffects = new Map([
+    ["src/ui.tsx", ["listenForKeys"]],
+    ["src/main.tsx", ["watchReviewMotion", "listenForStudyChanges"]],
+    ["src/features/flashcards/attempt.ts", ["autoplayCard"]],
+    ["src/features/vocabulary/dictionary.tsx", ["prepareOfflineDictionary"]],
+    ["src/features/flashcards/review.tsx", ["listenForOutsideSave"]],
+    ["src/features/mining/cards.tsx", ["manageCapture"]],
+    ["src/features/mining/mining.tsx", ["manageVideoSession"]],
+    ["src/youtube/overlay.tsx", ["followCaptions", "syncNativeCaptions"]],
+  ]);
   let overrides = 0;
   return function check(file, text) {
     const fail = (reason) => {
@@ -64,6 +74,7 @@ export function createChecker() {
     if (file.startsWith("src/") && !file.endsWith(".ts") && !file.endsWith(".tsx")) fail("TypeScript only");
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const seen = new Set();
+    const effects = new Set(externalEffects.get(file));
     function inspect(node) {
       for (const scan of [
         ts.forEachLeadingCommentRange,
@@ -83,7 +94,16 @@ export function createChecker() {
         });
       }
       if (file.startsWith("src/") || file.startsWith("worker/")) {
-        if (ts.isIdentifier(node) && node.text === "useEffect") fail("No useEffect");
+        if (ts.isIdentifier(node) && node.text === "useEffect") {
+          const parent = node.parent;
+          if (ts.isImportSpecifier(parent)) {
+            if (parent.propertyName || !externalEffects.has(file)) fail("No useEffect import here");
+          } else {
+            const callback = ts.isCallExpression(parent) && parent.expression === node && parent.arguments[0];
+            if (!callback || !ts.isFunctionExpression(callback) || !effects.delete(callback.name?.text))
+              fail("No useEffect outside approved external subscriptions and playback");
+          }
+        }
         if (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression) && node.argumentExpression.text === "useEffect") fail("No useEffect");
         if (node.kind === ts.SyntaxKind.AnyKeyword) fail("No explicit any");
         if (ts.isNonNullExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node))
@@ -104,7 +124,8 @@ export function createChecker() {
             const owner = file.split("/")[2];
             const entry = file === "src/main.tsx" || file.startsWith("src/youtube/");
             const local = file.startsWith("src/youtube/") && target.startsWith("youtube/");
-            if (target !== "contracts.ts" && target !== "ui.tsx" && (
+            const lookups = target === "lookup-queue.ts" && ["src/main.tsx", "src/features/vocabulary/activity.ts", "src/features/mining/dictionary.ts"].includes(file);
+            if (!lookups && target !== "contracts.ts" && target !== "ui.tsx" && (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
                 : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))

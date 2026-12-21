@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { replay, silence } from "./audio.ts";
 import { attachTimer, reviewTimer } from "./timer.ts";
 
@@ -28,11 +28,7 @@ export function useAttempt(
     (article: HTMLElement) => {
       if (!active) return;
       observe("prompt", { attempt: attempt.attempt, prompt: attempt.prompt });
-      const cleanup = attachTimer(timer, article);
-      return () => {
-        cleanup();
-        silence();
-      };
+      return attachTimer(timer, article);
     },
     [timer, active, attempt],
   );
@@ -46,14 +42,16 @@ export function useAttempt(
     if (!audio) return;
     progress(position);
     replay(audio, report, {
-      position, wave: wave.current,
+      position, wave,
       started: () => { if (attempt.flipMs < 0) attempt.heard = true; },
       progress,
     });
   }, [audio, attempt, progress]);
-  const autoplay = useCallback(() => {
+  useEffect(function autoplayCard() {
+    if (!active) return;
     if (!document.hidden && (shown || listening)) play();
-  }, [play, shown, listening]);
+    return silence;
+  }, [active, play, shown, listening]);
 
   function seek(position: number) {
     if (!audio) return;
@@ -74,5 +72,5 @@ export function useAttempt(
     observe("flip", { ...attempt });
     reveal(true);
   }
-  return { wave, slider, progress, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip };
+  return { wave, slider, progress, seek, timer, attempt, shown, status, mount, manualPlay, flip };
 }

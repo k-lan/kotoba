@@ -9,7 +9,7 @@ export type Access = {
   clean: (text: string) => string;
   session: string;
 };
-export type ReviewSummary = {
+type ReviewSummary = {
   id: string;
   total: number;
   last: number;
@@ -22,7 +22,7 @@ export type ReviewSummary = {
   latency: number | null;
 };
 type Scores = { reviews: ReviewSummary[] };
-export type Context = {
+type Context = {
   id: string;
   sentence: string;
   audio: string | null;

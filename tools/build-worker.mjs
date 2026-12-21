@@ -1,3 +1,4 @@
+import { offlineWorker } from "./offline-packs.mjs";
 import { build } from "esbuild";
 import { dictionaryVersion, interfaceFile } from "./desktop/interface.mjs";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -9,6 +10,7 @@ const files = {
   "/login.html": readFileSync("worker/login.html","utf8"),
   "/index.html": readFileSync(".build/web/index.html","utf8"),
 };
+files["/dictionary-sw.js"] = await offlineWorker(".build/web/assets", files["/index.html"]);
 await build({...bundle,entryPoints:["worker/index.ts"],define:{FILES:JSON.stringify(files)},outfile:".build/worker/index.mjs"});
 
 const assets = ".build/web/assets/";

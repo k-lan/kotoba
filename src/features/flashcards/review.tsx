@@ -1,10 +1,12 @@
 import { annotated, type Analysis } from "./language.ts";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useWindowKey } from "../../ui.tsx";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { alignWords, cleanText, definitionParts } from "./definition.ts";
+import { trackPosition } from "./gestures.ts";
 import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
@@ -90,7 +92,7 @@ export function Review({
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
   const pointer = useRef<PointerEvent | undefined>(undefined);
   const listening = !wordFirst && !!(audio || audioPending);
-  const { wave, slider, progress, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip } =
+  const { wave, slider, progress, seek, timer, attempt, shown, status, mount, manualPlay, flip } =
     useAttempt(!!note, audio, listening, observe);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
@@ -150,10 +152,19 @@ export function Review({
       setError(reason instanceof Error ? reason.message : "保存できませんでした。");
     }
   }
-  const bind = interactions({
-    pointer, editing: !!draft, saving, shown, flip, rate, save, cancel: () => setDraft(undefined), undo, back, manualPlay,
+  const editing = !!draft;
+  const { bind, key, outside } = interactions({
+    pointer, editing, saving, shown, flip, rate, save, cancel: () => setDraft(undefined), undo, back, manualPlay,
   });
 
+  useWindowKey(key);
+  const onOutside = useEffectEvent(outside);
+  useEffect(function listenForOutsideSave() {
+    if (!editing) return;
+    const click = (event: MouseEvent) => onOutside(event);
+    document.addEventListener("click", click, true);
+    return () => document.removeEventListener("click", click, true);
+  }, [editing]);
   const seekBar = (
     <div className="relative grid h-11 w-[min(16rem,68vw)] items-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-oak in-data-scene:h-8 in-data-scene:w-auto in-data-scene:flex-1">
       <input type="range" ref={slider} min={0} max={1000} defaultValue={0} disabled={!audio}
@@ -162,17 +173,25 @@ export function Review({
         onInput={e => progress(e.currentTarget.valueAsNumber / 1000)}
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0) return;
+          e.preventDefault();
+          e.currentTarget.focus({ preventScroll: true });
           e.currentTarget.setPointerCapture(e.pointerId);
           silence();
+          progress(trackPosition(e.clientX, e.currentTarget.getBoundingClientRect()));
+        }}
+        onPointerMove={e => {
+          if (e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId))
+            progress(trackPosition(e.clientX, e.currentTarget.getBoundingClientRect()));
         }}
         onPointerUp={e => {
-          if (e.isPrimary && e.button === 0) seek(e.currentTarget.valueAsNumber / 1000);
+          if (e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId))
+            seek(trackPosition(e.clientX, e.currentTarget.getBoundingClientRect()));
         }}
         onPointerCancel={e => { if (e.isPrimary) seek(e.currentTarget.valueAsNumber / 1000); }}
         onKeyDown={e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) silence(); }}
         onKeyUp={e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) seek(e.currentTarget.valueAsNumber / 1000); }}
       />
-      <span className="pointer-events-none h-1.5 overflow-hidden rounded-full bg-track in-data-scene:bg-white/35 motion-safe:transition-transform peer-active:scale-y-125 peer-disabled:skeleton">
+      <span className="pointer-events-none h-1.5 overflow-hidden rounded-full bg-track in-data-scene:bg-ink/35 motion-safe:transition-transform peer-active:scale-y-125 peer-disabled:skeleton">
         <span className="block h-full w-[var(--played,0%)] rounded-full bg-oak in-data-scene:bg-white" />
       </span>
       {audioPending && <span role="status" className="sr-only">音声を読み込み中…</span>}
@@ -256,7 +275,6 @@ export function Review({
               </h1>
             )}
             <div
-              ref={autoplay}
               hidden={!shown}
               id="context"
               className="ui-enter mt-auto flex w-full flex-col items-center gap-6"

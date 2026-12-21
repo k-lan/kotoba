@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { connected, prepareDictionary, watchConnection, type Download } from "./offline.ts";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
@@ -35,6 +36,7 @@ function useDictionaryResults(query: string, tab: string, section: string, commo
     queryFn: () => search(query),
     enabled: !!query,
     staleTime: Infinity,
+    networkMode: "always",
   });
   const browsing = !query && tab === "単語一覧";
   const byReading = browsing && section !== "頻出語";
@@ -43,18 +45,21 @@ function useDictionaryResults(query: string, tab: string, section: string, commo
     queryFn: initials,
     enabled: browsing,
     staleTime: Infinity,
+    networkMode: "always",
   });
   const page = pageFor(byReading ? section : query);
   const heads = useQuery({
     queryKey: ["headwords", page],
     queryFn: () => loadPage(page),
     staleTime: Infinity,
+    networkMode: "always",
     enabled: byReading || /^[ぁ-ヿ\p{Script=Han}]/u.test(query.normalize("NFKC")),
   });
   const common = useQuery({
     queryKey: ["jmdictCommon"],
     queryFn: commonWords,
     staleTime: Infinity,
+    networkMode: "always",
     enabled: browsing && !byReading,
   });
   const hits = useMemo(() => {
@@ -70,16 +75,22 @@ function useDictionaryResults(query: string, tab: string, section: string, commo
 }
 
 export default function Dictionary({ card, initial, initialHit, session, source, clean }: Props) {
-  const { history, save, record } = useActivity(session, source, card);
+  const online = useSyncExternalStore(watchConnection, connected);
+  const [download, progress] = useState<Download>();
+  const [retryDownload, retryInstall] = useState(0);
+  useEffect(function prepareOfflineDictionary() {
+    return prepareDictionary(progress);
+  }, [online, retryDownload]);
   const [text, type] = useState(initial);
-  const [query, setQuery] = useState(initial);
+  const query = text.trim();
   const [tab, select] = useState("検索履歴");
   const [section, browse] = useState("頻出語");
   const [limit, extend] = useState(40);
   const [stack, navigate] = useState<Hit[]>(initialHit ? [initialHit] : []);
   const current = stack.at(-1);
+  const { history, save, record } = useActivity(session, source, card, online && !query && !current && tab !== "単語一覧");
   const [commonOnly, filter] = useState(false);
-  const [pending, wait] = useState(false);
+  const [recordPending, deferRecord] = useState(false);
   const timer = useRef<number>(undefined);
   const composing = useRef(false);
   const request = useRef(0);
@@ -116,30 +127,29 @@ export default function Dictionary({ card, initial, initialHit, session, source,
   const list = browsing || !!query;
   const count = list ? hits.length : recent ? searches.length : past.length;
 
-  function submit(value: string, origin: string) {
+  function remember(term: string, origin: string) {
+    window.clearTimeout(timer.current);
+    deferRecord(false);
+    if (term) record([{ kind: "dictionarySearch", source: origin, query: term }]);
+  }
+  function submit(value: string, origin: string, typing = false) {
     window.clearTimeout(timer.current);
     request.current++;
     const term = value.trim();
-    type(term);
-    setQuery(term);
+    type(typing ? value : term);
     filter(false);
     extend(40);
     fail(false);
-    wait(false);
     positions.current = [];
     navigate([]);
-    update((n) => n + 1);
-    if (term) record([{ kind: "dictionarySearch", source: origin, query: term }]);
-  }
-  function edit(value: string) {
-    window.clearTimeout(timer.current);
-    request.current++;
-    type(value);
-    if (!value.trim()) return submit("", source);
-    wait(true);
-    if (!composing.current) timer.current = window.setTimeout(() => submit(value, source), 500);
+    if (scroll.current) scroll.current.scrollTop = 0;
+    if (!typing) update(n => n + 1);
+    if (!typing || !term) return remember(term, origin);
+    deferRecord(true);
+    if (!composing.current) timer.current = window.setTimeout(() => remember(term, origin), 500);
   }
   function choose(hit: Hit, via: string, rank: number) {
+    if (recordPending && !composing.current) remember(query, source);
     record([
       {
         kind: "dictionaryOpen",
@@ -183,12 +193,13 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     <div ref={mount} className="flex h-full flex-col">
       <form
         role="search"
-        className="flex items-center gap-1 rounded-full bg-surface px-1.5 focus-within:outline-[1.5px] focus-within:outline-oak"
+        className="flex items-center gap-1 rounded-full bg-surface px-1.5 -outline-offset-[1.5px] outline-oak focus-within:outline-[1.5px]"
         onSubmit={(event) => {
           event.preventDefault();
           if (composing.current) return;
-          if (!pending && text.trim() === query && !current && visible[0] && query) {
+          if (!current && visible[0] && query && !terms.isPending) {
             if (!terms.data?.some((hit) => hit.surface)) choose(visible[0], "enter", 1);
+            else if (recordPending) remember(query, source);
           } else submit(text, source);
         }}
       >
@@ -219,9 +230,9 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           }}
           onCompositionEnd={(e) => {
             composing.current = false;
-            edit(e.currentTarget.value);
+            submit(e.currentTarget.value, source, true);
           }}
-          onChange={(e) => edit(e.target.value)}
+          onChange={(e) => submit(e.target.value, source, true)}
         />
         {(text || current) && (
           <Button
@@ -244,7 +255,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           履歴の保存を再試行
         </Button>
       )}
-      {history.error && (
+      {history.error && online && !list && !current && (
         <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void history.refetch()}>
           履歴を再取得
         </Button>
@@ -262,9 +273,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
         ref={viewport}
         key={view}
       >
-        {pending ? (
-          <LoadingRows label="検索中…" />
-        ) : current ? (
+        {current ? (
           <DictionaryEntry
             hit={current}
             query={query}
@@ -374,6 +383,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                     query={query}
                     source={byReading ? "directory" : browsing ? "common" : "results"}
                     record={record}
+                    trackViews={!recordPending}
                     choose={choose}
                   />
                 )}
@@ -382,7 +392,9 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                 )}
               </>
             ) : !history.data ? (
-              history.isPending && <LoadingRows />
+              !online ? (
+                <p className={muted}>オフラインでも検索できます。履歴は接続時に同期します。</p>
+              ) : history.isPending && <LoadingRows />
             ) : !count ? (
               <div className="mt-12 text-center">
                 <ClockCounterClockwiseIcon className="mx-auto text-subtle" size={32} />
@@ -449,7 +461,19 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           </>
         )}
       </div>
-      <footer className="mt-2 flex justify-end border-t border-ink/8 pt-1 text-[0.625rem] leading-4 text-subtle [&>a]:min-w-6 [&>a]:py-1 [&>a]:transition-colors [&>a]:hover:text-ink">
+      <div className="min-h-5 text-center text-xs leading-5 text-subtle">
+        {!online ? "オフライン · 履歴は接続時に同期" : download === "error" ? (
+          <button className="underline" onClick={() => retryInstall(n => n + 1)}>オフライン辞書の保存を再試行</button>
+        ) : download === "ready" ? "オフラインで利用可能" : typeof download === "number" ?
+          "オフライン辞書を保存中 · " + download + "%" : null}
+      </div>
+      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-ink/8 pt-1 text-[0.625rem] leading-4 text-subtle [&>a]:min-w-6 [&>a]:py-1 [&>a]:transition-colors [&>a]:hover:text-ink">
+        <a href="https://www.edrdg.org/edrdg/licence.html" target="_blank" rel="noreferrer">
+          JMdict © EDRDG · CC BY-SA 4.0
+        </a>
+        <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noreferrer">
+          Tatoeba · CC BY 2.0 FR
+        </a>
         <a href="/assets/heads/credits.txt" target="_blank" rel="noreferrer">
           出典
         </a>

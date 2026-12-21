@@ -1,4 +1,4 @@
-export type Token = string | string[];
+type Token = string | string[];
 export type Analysis = {
   tokens: [string, string, string, string, string, string][];
   patch?: [number, string[], number?];

@@ -8,7 +8,7 @@ export interface Term {
   focus:boolean;
 }
 
-export interface Suggestions {
+interface Suggestions {
   alternatives:{style?:"casual"|"polite"|"alternative";ja:string;nuance:string}[];
   terms:Term[];
 }

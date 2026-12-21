@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { clock, type Annotate, type Cue, type Group } from "./model.ts";
 
 type Parts = ReturnType<Annotate>;
-export type Line = Cue & { parts: Parts };
+type Line = Cue & { parts: Parts };
 
 function stored(key: string) {
   try {

@@ -1,18 +1,26 @@
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type * as React from "react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import {
   Toggle as TogglePrimitive,
   ToggleGroup as ToggleGroupPrimitive,
-  Tabs as TabsPrimitive,
   Dialog as Panel,
   Popover,
   Select as SelectPrimitive,
   DropdownMenu as DropdownMenuPrimitive,
 } from "radix-ui";
+
+export function useWindowKey(handler: (event: KeyboardEvent) => void, capture = false) {
+  const onKey = useEffectEvent(handler);
+  useEffect(function listenForKeys() {
+    const key = (event: KeyboardEvent) => onKey(event);
+    window.addEventListener("keydown", key, capture);
+    return () => window.removeEventListener("keydown", key, capture);
+  }, [capture]);
+}
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -209,19 +217,6 @@ export function DropdownMenuRadioItem({
   );
 }
 
-export function DropdownMenuSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>) {
-  return (
-    <DropdownMenuPrimitive.Separator
-      data-slot="dropdown-menu-separator"
-      className={cn("-mx-1 my-1 h-px bg-ink/10", className)}
-      {...props}
-    />
-  );
-}
-
 export { Panel };
 
 export function Select({
@@ -276,32 +271,6 @@ export function Select({
         </SelectPrimitive.Content>
       </SelectPrimitive.Portal>
     </SelectPrimitive.Root>
-  );
-}
-
-export const Tabs = TabsPrimitive.Root;
-export const TabsContent = TabsPrimitive.Content;
-
-export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      className={cn("flex items-center gap-1 rounded-full bg-surface p-1", className)}
-      {...props}
-    />
-  );
-}
-
-export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
-  return (
-    <TabsPrimitive.Trigger
-      data-slot="tabs-trigger"
-      className={cn(
-        "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap text-subtle transition-colors hover:bg-ink/5 hover:text-ink data-[state=active]:bg-ink/8 data-[state=active]:text-oak",
-        className,
-      )}
-      {...props}
-    />
   );
 }
 

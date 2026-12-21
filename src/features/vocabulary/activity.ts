@@ -1,6 +1,7 @@
 import { api } from "../../contracts.ts";
 import { useCallback, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queueLookups } from "../../lookup-queue.ts";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Word } from "./lexicon.ts";
 import { post } from "./learning.ts";
 
@@ -29,33 +30,16 @@ type Observation = {
 export type RecordActivity = (events: Observation[]) => void;
 const historyKey = ["learning", "dictionary"];
 
-export function useActivity(session: string, origin: string, card: string | undefined) {
+export function useActivity(session: string, origin: string, card: string | undefined, enabled: boolean) {
   const history = useQuery({
-    queryKey: historyKey,
+    queryKey: historyKey, enabled,
     queryFn: () => post<History>(api.dictionary, {}),
   });
   return { history, ...useRecorder(session, origin, card) };
 }
 
 export function useRecorder(session: string, origin: string, card?: string) {
-  const client = useQueryClient();
-  const save = useMutation({
-    retry: 2,
-    mutationFn: async (rows: { id: string; kind: string }[]) => {
-      const response = await fetch(api.events, {
-        method: "POST",
-        keepalive: true,
-        body: JSON.stringify(rows),
-      });
-      if (!response.ok) throw new Error();
-    },
-    onSuccess: (_, rows) => {
-      if (rows.some((row) => row.kind !== "dictionaryView")) {
-        void client.invalidateQueries({ queryKey: historyKey });
-        void client.invalidateQueries({ queryKey: ["learning", "profile"] });
-      }
-    },
-  });
+  const save = useMutation({ mutationFn: queueLookups, networkMode: "always" });
   const { mutate } = save;
   const record: RecordActivity = useCallback(
     (events) => {
@@ -78,10 +62,11 @@ export function useRecorder(session: string, origin: string, card?: string) {
   return { record, save };
 }
 
-export function useViews(hits: readonly { word: Word }[], query: string, source: string, record: RecordActivity) {
+export function useViews(hits: readonly { word: Word }[], query: string, source: string, record: RecordActivity | undefined) {
   const seen = useRef(new Set<number>());
   return useCallback(
     (node: HTMLUListElement) => {
+      if (!record || !node) return;
       const observer = new IntersectionObserver(
         (entries) => {
           const events: Observation[] = [];

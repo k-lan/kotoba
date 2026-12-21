@@ -84,7 +84,7 @@ export default {
   async fetch(request: Request, env: Env) {
     const response = await route(request,env).catch(() => new Response(null,{status:400}));
     response.headers.set("Cache-Control","private, no-store");
-    response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self' http://127.0.0.1:47183; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self' http://127.0.0.1:47183; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     response.headers.set("Referrer-Policy","same-origin");
     response.headers.set("X-Content-Type-Options","nosniff");
     return response;

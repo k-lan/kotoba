@@ -49,14 +49,14 @@ export function ReviewMedia({ audio, audioPending, image, imagePending, play, ch
           className={
             "flex items-center gap-1 " +
             (framed
-              ? "absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 via-black/45 to-transparent px-2 pt-8 pb-1.5 text-white [img[hidden]~&]:static [img[hidden]~&]:bg-none [img[hidden]~&]:p-0 [img[hidden]~&]:text-ink"
+              ? "absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 via-black/45 to-transparent px-2 pt-8 pb-1.5 text-ink [img[hidden]~&]:static [img[hidden]~&]:bg-none [img[hidden]~&]:p-0 [img[hidden]~&]:text-ink"
               : "")
           }
         >
           <Button
             size="icon"
             variant="ghost"
-            className={"size-9 p-2.5 " + (framed ? "text-current hover:bg-white/15 hover:text-current" : "text-oak")}
+            className={"size-9 p-2.5 " + (framed ? "text-current hover:bg-ink/15 hover:text-current" : "text-oak")}
             id="play"
             onClick={play}
             disabled={!audio}
