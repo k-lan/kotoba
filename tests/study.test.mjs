@@ -132,17 +132,19 @@ test("both halves reveal, then grade across the midpoint, leaving controls and s
   const fake = { addEventListener() {}, querySelector: () => null, getSelection: () => ({isCollapsed:true}) };
   Object.assign(globalThis,{ document: fake, window: fake, Element: Target });
   t.after(() => { delete globalThis.document; delete globalThis.window; delete globalThis.Element; });
-  function tap(x, button = false, move = false) {
+  function tap(x, button = false, move = false, pointerType = "touch") {
     const event = {pointerId:1,clientX:x, clientY:100, timeStamp:100, isPrimary:true, button:0, target:new Target(button)};
     article.onpointerdown(event);
     if (move) article.onpointermove({...event,clientY:130});
     const before = events.length;
-    article.onpointerup({...event,pointerType:"touch",timeStamp:175});
+    article.onpointerup({...event,pointerType,timeStamp:175});
     if (before < 3) assert.equal(events.length, before + 1);
     article.onclick({...event,timeStamp:220});
   }
   const cleanup = interactions({...bindings, shown:false})(root);
-  for (const x of [15,160,305]) tap(x);
+  tap(15);
+  tap(160,false,false,"mouse");
+  tap(305,false,false,"pen");
   tap(15,true);
   tap(305,false,true);
   cleanup();

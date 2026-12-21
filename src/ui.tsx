@@ -16,6 +16,19 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export function LoadingRows({ rows = 6, label = "読み込み中…" }: { rows?: number; label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="max-h-full divide-y divide-white/8 overflow-hidden">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex h-15 items-center gap-4 px-2">
+          <span className={i % 2 ? "skeleton h-4 w-1/3" : "skeleton h-4 w-1/4"} />
+          <span className="skeleton h-3 w-1/5" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const variants = {
   default: "bg-mint text-emerald-950 hover:bg-emerald-100 active:bg-emerald-300",
   secondary: "bg-surface backdrop-blur-xl hover:bg-white/20 data-[state=open]:bg-white/20",
@@ -75,7 +88,7 @@ export function WordPopover({
           collisionPadding={{ top: 60, bottom: 80, left: 12, right: 12 }}
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
-          className="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-max max-w-[min(22rem,calc(100vw-2rem))] origin-(--radix-popover-content-transform-origin) items-center gap-4 overflow-auto rounded-2xl border border-white/10 bg-neutral-900/95 px-5 py-4 text-white shadow-2xl backdrop-blur-xl outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-100"
+          className="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-max max-w-[min(22rem,calc(100vw-2rem))] origin-(--radix-popover-content-transform-origin) items-center gap-4 overflow-auto rounded-2xl border border-white/10 bg-neutral-900/95 px-5 py-4 text-white shadow-2xl backdrop-blur-xl outline-none ui-enter motion-safe:zoom-in-95"
         >
           {children}
         </Popover.Content>
@@ -105,7 +118,7 @@ export function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none!",
           className,
         )}
         {...props}
@@ -184,7 +197,7 @@ export function Select({
           align="start"
           sideOffset={5}
           collisionPadding={10}
-          className="z-[60] max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 text-white shadow-xl backdrop-blur-xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-100"
+          className="z-[60] max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 text-white shadow-xl backdrop-blur-xl ui-enter motion-safe:zoom-in-95"
         >
           <SelectPrimitive.Viewport className="min-w-(--radix-select-trigger-width) p-1">
             {options.map((option) => (

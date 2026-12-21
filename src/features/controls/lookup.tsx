@@ -11,7 +11,7 @@ interface Actions {
   dictionary: (term: string) => void;
   track: (kind: string, detail: readonly string[]) => void;
   examples: (term: string, reading: string) => Promise<Insight>;
-  pronounce: (name: string, report: (message: string) => void) => void;
+  pronounce: (name: string, report: (message: string) => void) => Promise<void>;
 }
 
 function Pitch({ reading, accent }: { reading: string; accent: string }) {
@@ -79,6 +79,7 @@ export function Lookup({
 }) {
   const [word, reading = "", accent = "", , clip = "", base, pos, form, surfaceReading] = detail;
   const [message, report] = useState("");
+  const [loading, setLoading] = useState(false);
   const [info, setInfo] = useState<Insight | "loading" | "error">();
   const term = (base?.trim() || word?.trim() || reading).trim();
   const query = encodeURIComponent(term);
@@ -124,7 +125,7 @@ export function Lookup({
               </p>
             )}
             {message && (
-              <span role="status" className="text-sm text-neutral-400">
+              <span role="status" className={loading ? "sr-only" : "ui-enter text-sm text-neutral-400"}>
                 {message}
               </span>
             )}
@@ -134,9 +135,14 @@ export function Lookup({
               <Button
                 aria-label="発音を再生"
                 size="icon"
-                onClick={() => {
+                aria-busy={loading}
+                disabled={loading}
+                className="motion-safe:aria-busy:animate-pulse"
+                onClick={async () => {
                   actions.track("pronounce", detail);
-                  actions.pronounce(clip, report);
+                  setLoading(true);
+                  try { await actions.pronounce(clip, report); }
+                  finally { setLoading(false); }
                 }}
               >
                 <SpeakerHighIcon size={21} />

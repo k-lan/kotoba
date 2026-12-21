@@ -1,7 +1,7 @@
 import { api } from "../../contracts.ts";
 import { type ReactNode, lazy, Suspense, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Input, Select, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
+import { Input, LoadingRows, Select, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { coverage } from "./coverage.ts";
@@ -235,6 +235,7 @@ export function Words({
         key={input + statusFilter}
         className="min-h-40 flex-1 [#words_&]:h-[min(44dvh,380px)] [#words_&]:flex-none overflow-auto overscroll-contain"
       >
+        {!data && !error && <LoadingRows />}
         {extra.length > 0 && (
           <ul aria-label="言えなかった表現の単語" className="divide-y divide-white/10">
             {extra.slice(0,limit).map(term => (
@@ -254,7 +255,7 @@ export function Words({
         )}
         {sentence && (
           <div ref={searched}>
-            <Suspense fallback={<p>読み込み中…</p>}>
+            <Suspense fallback={<LoadingRows />}>
               <Results
                 key={group + sort}
                 query={input}

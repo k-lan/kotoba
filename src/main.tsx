@@ -13,7 +13,7 @@ import {
 } from "@tanstack/react-router";
 import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { Button } from "./ui.tsx";
+import { Button, LoadingRows } from "./ui.tsx";
 import { Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";
 import { Review, cleanText, enableShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
@@ -220,7 +220,7 @@ function Shell() {
       {dialog && (
         <Dialog id={dialog} title={dialog === "statistics" ? "統計" : "単語帳"} close={close}>
           {dialog === "statistics" ? (
-            <Suspense fallback={<p>読み込み中…</p>}>
+            <Suspense fallback={<LoadingRows />}>
               <Stats card={study.card} busy={study.busy} />
             </Suspense>
           ) : (
@@ -230,7 +230,7 @@ function Shell() {
       )}
       {page.dictionary !== undefined && (
         <Dialog id="dictionary" title="辞書" close={() => page.showDictionary(undefined)}>
-          <Suspense fallback={<p>読み込み中…</p>}>
+          <Suspense fallback={<LoadingRows />}>
             <Dictionary
               card={reviewing && !dialog ? study.card?.id : undefined}
               initial={page.dictionary.term}
@@ -313,7 +313,7 @@ function Mine() {
   const { study } = usePage();
   const annotate = useCaptionAnnotator();
   return (
-    <Suspense fallback={<p className="m-auto">読み込み中…</p>}>
+    <Suspense fallback={<div className="mx-auto w-full max-w-210"><LoadingRows /></div>}>
       <Mining
         annotate={annotate}
         markWord={async mark => {

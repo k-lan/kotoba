@@ -36,15 +36,21 @@ export function useAttempt(
     },
     [timer, active, attempt],
   );
+  const progress = useCallback((fraction: number) => {
+    const input = slider.current;
+    if (!input) return;
+    input.valueAsNumber = Math.min(1, fraction) * 1000;
+    input.parentElement?.style.setProperty("--played", input.valueAsNumber / 10 + "%");
+  }, []);
   const play = useCallback((position = 0) => {
     if (!audio) return;
-    if (slider.current) slider.current.value = String(position * 1000);
+    progress(position);
     replay(audio, report, {
       position, wave: wave.current,
       started: () => { if (attempt.flipMs < 0) attempt.heard = true; },
-      progress: value => { if (slider.current) slider.current.value = String(value * 1000); },
+      progress,
     });
-  }, [audio, attempt]);
+  }, [audio, attempt, progress]);
   const autoplay = useCallback(() => {
     if (!document.hidden && (shown || listening)) play();
   }, [play, shown, listening]);
@@ -68,5 +74,5 @@ export function useAttempt(
     observe("flip", { ...attempt });
     reveal(true);
   }
-  return { wave, slider, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip };
+  return { wave, slider, progress, seek, timer, attempt, shown, status, mount, autoplay, manualPlay, flip };
 }

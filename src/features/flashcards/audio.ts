@@ -12,13 +12,14 @@ export function play(player: HTMLAudioElement, file: File | undefined, report: (
     const url = URL.createObjectURL(file);
     player.src = url;
     let active = true;
+    let frame = 0;
     let reset: (() => void) | undefined;
     const stop = () => {
       if (!active) return;
       active = false;
+      cancelAnimationFrame(frame);
       reset?.();
       player.onended = null;
-      player.ontimeupdate = null;
       player.onloadedmetadata = null;
       player.pause();
       player.removeAttribute("src");
@@ -35,9 +36,12 @@ export function play(player: HTMLAudioElement, file: File | undefined, report: (
         if (Number.isFinite(player.duration)) seek(player.duration);
         else void durationOf(file).then(seek, () => {});
       };
-      player.ontimeupdate = () => {
-        if (length) controls.progress(player.currentTime / length);
-      };
+      function draw() {
+        if (!active) return;
+        if (length) controls?.progress(player.currentTime / length);
+        frame = requestAnimationFrame(draw);
+      }
+      frame = requestAnimationFrame(draw);
     }
     player.onended = () => {
       controls?.progress(1);

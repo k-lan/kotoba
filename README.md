@@ -36,7 +36,7 @@ Tap a term you couldn't recall to bookmark it. **練習候補** ranks terms by t
 
 ### Translation setup
 
-- Apply `migrations/0011_expressions.sql` to the existing D1 database before deploying. In Cloudflare Workers & Pages, open **kotoba → Settings → Variables and Secrets** and add `ANTHROPIC_API_KEY` as a **Secret**.
+- Apply `migrations/0011_expressions.sql` to the existing D1 database before deploying. In Cloudflare Workers & Pages, open **kotoba → Settings → Variables and Secrets** and add `ANTHROPIC_API_KEY` as a **Secret**. The expressions feature reads it at runtime. A variable under **Build** is only available during the build.
 - For local translation, put `ANTHROPIC_API_KEY=…` in the ignored `.env.local` at the repository root and restart `pnpm dev`. Use a private localhost server. Development data resets on restart. Without a key, saving, browsing and importing work and the tests simulate the provider.
 - The Vercel AI SDK calls Anthropic directly. The model defaults to `claude-opus-5-5`. Set `ANTHROPIC_MODEL` in `.env.local` for development or add an `ANTHROPIC_MODEL` text binding in `cloudflare.config.ts` for production. To switch providers, change `translationModel` in `worker/translate.ts` to return another SDK language model and update its secret and the in-app disclosure.
 

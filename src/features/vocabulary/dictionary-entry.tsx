@@ -1,3 +1,4 @@
+import { LoadingRows } from "../../ui.tsx";
 import { api } from "../../contracts.ts";
 import { useCallback, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -197,13 +198,13 @@ export function DictionaryEntry({
         </div>
       )}
       {!entry && <p className="mt-4">{word.meaning}</p>}
-      {details.isPending && <p role="status">読み込み中…</p>}
+      {details.isPending && <LoadingRows rows={3} />}
       {details.error && (
         <button className={link} onClick={() => void details.refetch()}>
           語義・例文を再取得
         </button>
       )}
-      <ol className="mt-4 space-y-4">
+      <ol className="ui-enter mt-4 space-y-4">
         {senses?.map((s) => (
           <li key={s.number} className="flex items-start gap-3">
             <span className="mt-0.5 text-sm text-emerald-200 tabular-nums">{s.number}</span>

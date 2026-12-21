@@ -8,7 +8,7 @@ import { commonWords, initials, loadPage, pageFor, prefixes, search, unique, typ
 import { DictionaryEntry, Results } from "./dictionary-entry.tsx";
 import { useActivity, type Totals } from "./activity.ts";
 import { pill } from "./learning.ts";
-import { Select } from "../../ui.tsx";
+import { LoadingRows, Select } from "../../ui.tsx";
 
 type Props = {
   card: string | undefined;
@@ -179,7 +179,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     }
   }
   return (
-    <div ref={mount} className="flex h-full flex-col">
+    <div ref={mount} className="ui-enter flex h-full flex-col">
       <form
         role="search"
         className="flex items-center gap-1 rounded-2xl bg-surface px-1.5 [#dictionary_&]:bg-white/8 focus-within:ring-1 focus-within:ring-emerald-200/60"
@@ -250,12 +250,12 @@ export default function Dictionary({ card, initial, initialHit, session, source,
         </p>
       )}
       <div
-        className="mt-2 min-h-40 flex-1 [#dictionary_&]:h-[min(60dvh,580px)] [#dictionary_&]:flex-none overflow-y-auto overscroll-contain pr-1"
+        className="ui-enter mt-2 min-h-40 flex-1 [#dictionary_&]:min-h-20 [scrollbar-gutter:stable] overflow-y-auto overscroll-contain pr-1"
         ref={viewport}
         key={revision + "/" + tab + "/" + section + "/" + stack.length + "/" + commonOnly}
       >
         {pending ? (
-          <p className={muted}>検索中…</p>
+          <LoadingRows label="検索中…" />
         ) : current ? (
           <DictionaryEntry
             hit={current}
@@ -354,7 +354,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                   </button>
                 )}
                 {(query && terms.isPending) || (browsing && (byReading ? heads.isPending : common.isPending)) ? (
-                  <p className={muted}>読み込み中…</p>
+                  <LoadingRows />
                 ) : (
                   <Results
                     key={query}
@@ -370,7 +370,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                 )}
               </>
             ) : !history.data ? (
-              <p className={muted}>{history.isPending && "読み込み中…"}</p>
+              history.isPending && <LoadingRows />
             ) : !count ? (
               <div className="mt-12 text-center">
                 <ClockCounterClockwiseIcon className="mx-auto mb-3 text-neutral-500" size={32} />
@@ -386,7 +386,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                 </div>
               </div>
             ) : (
-              <ul className="divide-y divide-white/8">
+              <ul className="ui-enter divide-y divide-white/8">
                 {recent
                   ? searches.slice(0, limit).map((s) => (
                       <li key={s.query}>

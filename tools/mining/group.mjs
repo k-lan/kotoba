@@ -1,6 +1,6 @@
 const terminal = /[。！？!?]$/u;
 const response = /^(?:うん|ううん|はい|そうだね|そうなんだ|そうそう|なるほど|へえ+|へー+|ええ|いや|もちろん)[、,。！？!?]?$/u;
-const joined = /^(?:って|と(?:言|思|聞)|たんだ|んです|んだ|ます|ました|ません|からです|[をがはもにでねよぞなっゃゅょぁぃぅぇぉ、。！？!?」』])/u;
+const joined = /^(?:って|と(?:言|思|聞)|たんだ|んです|んだ|ます|ました|ません|からです|けど|けれど|の[、。]|[をがはもにでねよぞなっゃゅょぁぃぅぇぉ、。！？!?」』])/u;
 
 function gap(words, i) {
   return Math.round((words[i].start - words[i - 1].end) * 1000);
@@ -15,6 +15,19 @@ function turn(words, i) {
 function tokenStarts(text) {
   const segments = new Intl.Segmenter("ja", { granularity: "word" }).segment(text);
   return new Set(Array.from(segments, part => part.index));
+}
+
+function alignPunctuation(words) {
+  const aligned = words.slice();
+  for (let i = 1; i < words.length; i++) {
+    const word = words[i];
+    const prefix = word.text.match(/^[。！？、，!?]+(?=[^。！？、，!?」』）\s])/u)?.[0];
+    if (!prefix) continue;
+    const prev = aligned[i - 1];
+    aligned[i - 1] = { ...prev, text: prev.text + prefix };
+    aligned[i] = { ...word, text: word.text.slice(prefix.length) };
+  }
+  return aligned;
 }
 
 function fragments(words) {
@@ -53,6 +66,7 @@ function needsGrouping(words, start, stop) {
 }
 
 export async function suggestBreaks(words, request, signal, progress) {
+  words = alignPunctuation(words);
   const hints = new Set();
   const compact = fragments(words);
   let from = 0;
@@ -118,13 +132,16 @@ function boundaries(words, hints, pauses) {
       last = offset;
       return { required: true, cost: 0 };
     }
-    let cost = hints.has(i) ? -4 : 8;
-    if (pause >= 650) cost -= 9;
+    const comma = /[、，,]$/.test(left);
+    let cost = hints.has(i) ? -4 : pause < 200 && !comma ? 14 : 8;
+    if (pause >= 1000) cost -= 9;
+    else if (pause >= 650) cost -= 5;
     else if (pause >= 300) cost -= 3;
-    if (/[、，,]$/.test(left)) cost -= 2;
+    if (comma) cost -= 2;
     if (/(?:です|ます|だよね|だよ|だね|だな|でした|ました|ません|なんだ|だった|だろう)$/.test(left)) cost -= 6;
-    if (/(?:けど|ので|のに|て|ながら|たら|れば|から|って|という|とか|たり|けれども)[、,]?$/.test(left) && pause < 600) cost += 8;
-    if (depth || !starts.has(offset) || joined.test(right) && !(hints.has(i) && pause >= 300)) cost += 18;
+    if (/(?:けど|ので|のに|て|ながら|たら|れば|から|って|という|とか|たり|けれども)[、,]?$/.test(left) && pause < 600 &&
+      (hints.has(i) || !comma)) cost += 8;
+    if (depth || !starts.has(offset) || !comma && joined.test(right) && !(hints.has(i) && pause >= 300)) cost += 18;
     if (quote || /[「『（]$/.test(left)) cost += 25;
     if (!depth && restart) cost = -4;
     return { cost, required: false };
@@ -149,6 +166,7 @@ export function groupWords(words, duration, hints = new Set(), pauses = []) {
     typeof w.text !== "string" || !w.text || !Number.isFinite(w.start) || !Number.isFinite(w.end) ||
     w.start < 0 || w.start >= duration || w.end <= w.start || w.end - w.start > 60 ||
     i && w.start < words[i - 1].start)) throw new Error("Invalid timed transcript");
+  words = alignPunctuation(words);
   const edges = boundaries(words, hints, pauses);
   const best = [0];
   const previous = [];

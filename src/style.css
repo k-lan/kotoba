@@ -8,6 +8,8 @@
 @source "./ui.tsx";
 
 @theme {
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: var(--ease-out);
   --font-card: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "MS PMincho", Georgia, serif;
   --color-canvas: #000000;
   --color-surface: #171a18;
@@ -24,7 +26,7 @@
 
 @layer base {
   button {
-    @apply cursor-pointer touch-manipulation transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 motion-reduce:transition-none;
+    @apply cursor-pointer touch-manipulation transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 motion-safe:enabled:active:scale-95 disabled:cursor-default disabled:opacity-35 motion-reduce:transition-none;
   }
   button:enabled:not([data-slot="button"]) {
     @apply hover:brightness-125;
@@ -42,23 +44,17 @@
 #desktop + main:has(#workspace) { padding-top: 44px; }
 #desktop:not([hidden]) + main { display: none; }
 
-.audio-seek {
-  appearance: none;
-  width: min(12rem, 64vw);
-  height: 36px;
-  background: linear-gradient(#ffffff40 0 0) center / 100% 2px no-repeat;
-  cursor: pointer;
-  touch-action: none;
-  accent-color: var(--color-mint);
+@utility ui-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    @apply animate-in fade-in;
+    animation-duration: var(--default-transition-duration);
+    animation-timing-function: var(--default-transition-timing-function);
+  }
 }
-.audio-seek::-webkit-slider-thumb {
-  appearance: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--color-mint);
+
+@utility skeleton {
+  @apply rounded-full bg-white/10 motion-safe:animate-pulse;
 }
-.audio-seek:active::-webkit-slider-thumb { transform: scale(1.45); }
 
 .review-toolbar {
   margin-top: env(safe-area-inset-top);
@@ -77,6 +73,7 @@
   height: 26px;
   margin-left: -13px;
   animation: grade-fade 600ms forwards;
+  @media (prefers-reduced-motion: reduce) { animation-timing-function: step-end; }
 }
 @keyframes grade-fade { from, 28% { opacity: .65; } to { opacity: 0; } }
 
