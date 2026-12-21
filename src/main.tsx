@@ -97,7 +97,7 @@ function useShell() {
       card: card?.id,
       revision: card?.revision,
     };
-    if (kind === "lookup" || kind === "dictionary") {
+    if (kind === "lookup") {
       void queueLookups([event]).catch(() => undefined);
       return;
     }

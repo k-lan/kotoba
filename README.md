@@ -68,7 +68,7 @@ After saving a card, click **取り消す** in the ten-second notification. In t
 
 ## Dictionary
 
-Choose **単語帳 → 辞書**, or tap the book icon during review. The book in a word popup opens a search for its dictionary form. The external link remains available. Search by Japanese spelling or reading, romaji, or English. Exact hits and recognized inflections appear together with Japanese prefix matches. English search returns up to 20 indexed suggestions. Select **頻出語のみ** to filter. **単語一覧** opens the common list, with a selector to browse the full dictionary by initial reading.
+Choose **単語帳 → 辞書**, or tap the book icon during review. The book in a word popup opens a search for its dictionary form. Search by Japanese spelling or reading, romaji, or English. Exact hits and recognized inflections appear together with Japanese prefix matches. English search returns up to 20 indexed suggestions. Select **頻出語のみ** to filter. **単語一覧** opens the common list, with a selector to browse the full dictionary by initial reading.
 
 Tap a result for its senses, other spellings, readings, related words and example sentences where available. Open **英訳** under an example to reveal the translation. Your own matching examples and grades are separate. Conjugations, shortened forms and example furigana are generated and can be inaccurate, especially for irregular verbs. Words sharing kanji may have different meanings.
 
@@ -97,7 +97,7 @@ The authenticated `/api/dictionary` endpoint summarizes `observations` in the sa
 | `dictionaryOpen` | Explicit selection with the query, source, result position, inflection path and parent entry ID where applicable |
 | `dictionaryTime` | Milliseconds with the entry visible, flushed on hide or exit. This can include idle time |
 | `dictionaryExample` | Translation reveal with the Tatoeba sentence number |
-| `lookup` and `dictionary` | Quick lookups and external link clicks, respectively |
+| `lookup` | Quick lookups |
 
 These are best-effort activity records. They never assign grades, mark a word known, add a card or change scheduling. A displayed result alone stays out of the recent and frequent word lists.
 

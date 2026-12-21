@@ -21,10 +21,7 @@ protocol.registerSchemesAsPrivileged([{
 }]);
 
 function restrict(contents, allowed) {
-  contents.setWindowOpenHandler(({ url }) => {
-    if (URL.canParse(url) && new URL(url).origin === "https://jisho.org") void shell.openExternal(url);
-    return { action: "deny" };
-  });
+  contents.setWindowOpenHandler(() => ({ action: "deny" }));
   function guard(event) {
     if (event.isMainFrame !== false && !allowed(event.url)) event.preventDefault();
   }

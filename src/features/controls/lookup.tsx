@@ -60,10 +60,6 @@ function Pitch({ reading, accent }: { reading: string; accent: string }) {
   );
 }
 
-const useShirabe =
-  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-
 export function Lookup({
   detail,
   actions,
@@ -82,9 +78,6 @@ export function Lookup({
   const [loading, setLoading] = useState(false);
   const [info, setInfo] = useState<Insight | "loading" | "error">();
   const term = (base?.trim() || word?.trim() || reading).trim();
-  const query = encodeURIComponent(term);
-  const web = "https://jisho.org/search/" + query;
-  const dictionary = useShirabe ? "Shirabe Jisho" : "Jisho.org";
   return (
     <WordPopover anchor={anchor} container={container} close={dismiss}>
       <div className="grid min-w-0 gap-2">
@@ -101,19 +94,7 @@ export function Lookup({
             lang="ja"
           >
             <div className="text-2xl">
-              {useShirabe && term ? (
-                <a
-                  onClick={() => actions.track("dictionary", detail)}
-                  href={web}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={word + "をJisho.orgで調べる"}
-                >
-                  {word}
-                </a>
-              ) : (
-                word
-              )}
+              {word}
               {base && <span className="ml-3 text-lg text-subtle">{base}</span>}
             </div>
             {reading && (accent || reading !== word) && <Pitch reading={reading} accent={accent} />}
@@ -154,19 +135,6 @@ export function Lookup({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {term && (
-            <a
-              onClick={() => actions.track("dictionary", detail)}
-              href={useShirabe ? "shirabelookup://search?w=" + query : web}
-              target={useShirabe ? undefined : "_blank"}
-              rel="noopener noreferrer"
-              title={dictionary + "で調べる"}
-              aria-label={term + "を" + dictionary + "で調べる"}
-              className="order-last text-xs text-subtle underline underline-offset-4"
-            >
-              {dictionary} ↗
-            </a>
-          )}
           <Button
             className="min-h-9 w-fit px-3 text-sm text-oak"
             aria-expanded={!!info}
