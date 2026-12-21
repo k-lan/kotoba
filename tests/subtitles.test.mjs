@@ -101,7 +101,7 @@ async function fixture(t, overrides = {}) {
   t.after(() => rm(cache, { recursive: true, force: true }));
   const calls = [];
   const service = subtitleService({
-    available: async () => true, cache, confirm: async () => true, extract: async () => { calls.push("audio"); },
+    available: async () => true, cache, confirm: async () => true, extract: async () => { calls.push("audio"); return { audio: Buffer.alloc(1) }; },
     recognize: async () => { calls.push("speech"); return words; },
     suggest: async () => { calls.push("group"); return [4, 7, 9, 13]; },
     ...overrides,
@@ -162,7 +162,7 @@ test("two Macs send audio and fragments to the same authenticated service withou
         confirm: async () => true,
         extract: async (videoId) => {
           assert.equal(videoId, id);
-          return Buffer.from("OggS");
+          return { audio: Buffer.from("OggS") };
         },
       },
       async api(req) {
@@ -202,4 +202,62 @@ test("missing configuration, rejected audio and a bad region never start a paid 
     const result = await transcribe({ AZURE_SPEECH_KEY: "synthetic", AZURE_SPEECH_REGION: region }, req, assert.fail);
     assert.equal(result.status, status);
   }
+});
+
+test("Azure character timestamps keep untimed punctuation and opening quotes with the right speaker", () => {
+  const phrase = (speaker, start, text) => ({
+    text, speaker,
+    words: [...text].map((c, i) => ({
+      text: c, offsetMilliseconds: start + i * 120, durationMilliseconds: /\p{P}/u.test(c) ? 0 : 120,
+    })),
+  });
+  const timeline = azureWords({ phrases: [
+    phrase(1, 0, "え？"), phrase(2, 350, "「無理？」って聞いた。"),
+  ] });
+  assert.equal(timeline[0].text, "え？");
+  assert.equal(timeline[1].text, "「無");
+  assert.deepEqual(groupWords(timeline, 3).map(c => c.text), ["え？", "「無理？」って聞いた。"]);
+});
+
+test("a brief reply stands alone and shared cuts move into real silence, even if recognition ran late", () => {
+  const reply = [
+    { text: "へえ、", start: 0.1, end: 0.5 },
+    { text: "じゃあ後で聞こう。", start: 0.9, end: 2.8 },
+    { text: "今は忙しいし。", start: 2.8, end: 4 },
+  ];
+  const cues = groupWords(reply, 5, new Set(), [[0.49, 0.89], [2.5, 2.76]]);
+  assert.equal(cues.length, 3);
+  assert.equal(cues[0].text, "へえ、");
+  assert.ok(cues[1].end > 2.5 && cues[1].end <= cues[2].start && cues[2].start < 2.76);
+  const distant = [[0, 0.1], [1.5, 1.9], [3.21, 3.44]];
+  assert.deepEqual(groupWords(reply, 5, new Set(), distant), groupWords(reply, 5));
+});
+
+test("an emphatic ending and a new question can separate, while a quoted continuation stays together", () => {
+  const line = [
+    { text: "もう言ったって、", start: 0.1, end: 1.35 },
+    { text: "それどういう意味？", start: 1.35, end: 2.7 },
+  ];
+  assert.equal(groupWords(line, 3, new Set(), [[1.29, 1.41]]).length, 2);
+  assert.equal(groupWords(line, 3).length, 1);
+  line[1].text = "聞いたんだけど。";
+  assert.equal(groupWords(line, 3, new Set(), [[1.29, 1.41]]).length, 1);
+});
+
+test("clear, short lines skip inference and compact Qwen indices map back to original character times", async () => {
+  const signal = new AbortController().signal;
+  const easy = [{ start: 0, end: 0.8, text: "またね。" }];
+  assert.equal((await suggestBreaks(easy, assert.fail, signal, () => {})).size, 0);
+  const text = "昨日の夜はよく眠れたかな今日は早く出よう";
+  const timed = [...text].map((c, i) => {
+    const start = 0.18 * i + (i >= 12 ? 0.45 : 0);
+    return { text: c, start, end: start + 0.17 };
+  });
+  const hints = await suggestBreaks(timed, async parts => {
+    assert.ok(parts.length < timed.length);
+    assert.equal(parts.join("").replace("~", ""), text);
+    return [parts.findIndex(t => t.startsWith("~")), parts.length];
+  }, signal, () => {});
+  assert.deepEqual([...hints], [12]);
+  assert.deepEqual(groupWords(timed, 6, hints).map(c => c.text), [text.slice(0, 12), text.slice(12)]);
 });

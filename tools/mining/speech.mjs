@@ -30,13 +30,23 @@ export function azureWords(result) {
   for (const phrase of result.phrases) {
     if (!phrase.text?.trim() && !phrase.words?.length) continue;
     const texts = align(phrase);
+    const initial = words.length;
+    let prefix = "";
     for (const [i, w] of phrase.words.entries()) {
+      const text = texts[i];
+      if (typeof text !== "string") throw new Error("Invalid transcript text");
+      if (w.durationMilliseconds === 0 || w.durationMilliseconds == null && /^[\p{P}\s]+$/u.test(text)) {
+        if (prefix || initial === words.length || /^[「『（“]$/u.test(text)) prefix += text;
+        else words.at(-1).text += text;
+        continue;
+      }
       const start = w.offsetMilliseconds / 1000;
       const end = start + w.durationMilliseconds / 1000;
-      const text = texts[i];
-      if (!w.durationMilliseconds && words.length && /^[\p{P}\s]+$/u.test(text)) words.at(-1).text += text;
-      else words.push({ text, start, end, speaker: phrase.speaker });
+      words.push({ text: prefix + text, start, end, speaker: phrase.speaker });
+      prefix = "";
     }
+    if (initial === words.length) throw new Error("Missing speech times");
+    if (prefix) words.at(-1).text += prefix;
   }
   return words.sort((a, b) => a.start - b.start);
 }
@@ -49,12 +59,22 @@ export async function prepareAudio(path, dir, duration, signal) {
   if (!(seconds > 0 && seconds <= maxDuration && Math.abs(seconds - duration) <= 1.5))
     throw new Error("Audio duration mismatch");
   const out = join(dir, "speech.ogg");
-  await execute("ffmpeg", [
+  const { stdout: metadata } = await execute("ffmpeg", [
     "-nostdin", "-v", "error", "-i", path, "-map", "0:a:0", "-map_metadata", "-1",
+    "-af", "aformat=sample_rates=16000:channel_layouts=mono,asetpts=PTS-STARTPTS,silencedetect=noise=-38dB:d=0.075,ametadata=mode=print:file=-",
     "-ac", "1", "-ar", "16000", "-c:a", "libopus", "-b:a", "48k", out,
-  ], { signal, timeout: 300000 });
+  ], { signal, timeout: 300000, maxBuffer: 24 * 1024 ** 2 });
   if ((await stat(out)).size > 64000000) throw new Error("Oversized audio");
-  return readFile(out, { signal });
+  const pauses = [];
+  let start;
+  for (const [, kind, value] of metadata.matchAll(/lavfi\.silence_(start|end)=([\d.]+)/g)) {
+    if (kind === "start") start = Number(value);
+    else if (start !== undefined && start < Number(value)) {
+      pauses.push([start, Number(value)]);
+      start = undefined;
+    }
+  }
+  return { audio: await readFile(out, { signal }), pauses };
 }
 
 export async function youtubeAudio(id, root, duration, signal) {

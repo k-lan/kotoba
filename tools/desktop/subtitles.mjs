@@ -23,19 +23,19 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
     const { signal } = state.controller;
     const path = join(cache, id + ".ja.mai25.json");
     let data = refresh ? undefined : await cached(path, duration);
-    if (data?.ends) return { cues: groupWords(data.words, duration, new Set(data.ends)) };
+    if (data?.ends) return { cues: groupWords(data.words, duration, new Set(data.ends), data.pauses) };
     if (!data) {
       if (!await available(signal)) return { error: "字幕生成サーバーを確認してください。Cloudflare に Azure Speech の設定が必要です。" };
       signal.throwIfAborted();
       if (!await confirm(duration)) return { error: "生成を中止しました。" };
       signal.throwIfAborted();
       state.stage = "音声を取得中";
-      const audio = await extract(id, temp, duration, signal);
+      const { audio, pauses } = await extract(id, temp, duration, signal);
       signal.throwIfAborted();
       state.stage = "文字起こし中";
       const words = await recognize(audio, AbortSignal.any([signal, AbortSignal.timeout(600000)]));
       groupWords(words, duration);
-      data = { duration, words };
+      data = { duration, words, pauses };
       await mkdir(cache, { recursive: true, mode: 0o700 });
       await save(path, data);
     }
@@ -43,12 +43,12 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
     try {
       const hints = await suggestBreaks(data.words, suggest, signal, n => { state.stage = "文を整理中 " + n + "%"; });
       signal.throwIfAborted();
-      const cues = groupWords(data.words, duration, hints);
+      const cues = groupWords(data.words, duration, hints, data.pauses);
       await save(path, { ...data, ends: [...hints] });
       return { cues };
     } catch {
       signal.throwIfAborted();
-      return { cues: groupWords(data.words, duration), localGrouping: true };
+      return { cues: groupWords(data.words, duration, new Set(), data.pauses), localGrouping: true };
     }
   }
   function cancel() {

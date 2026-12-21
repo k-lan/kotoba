@@ -1,5 +1,5 @@
 const terminal = /[。！？!?]$/u;
-const response = /^(?:うん|ううん|はい|そうだね|そうなんだ|なるほど|ええ|いや)[、,。！？!?]?$/u;
+const response = /^(?:うん|ううん|はい|そうだね|そうなんだ|そうそう|なるほど|へえ+|へー+|ええ|いや|もちろん)[、,。！？!?]?$/u;
 const joined = /^(?:って|と(?:言|思|聞)|たんだ|んです|んだ|ます|ました|ません|からです|[をがはもにでねよぞなっゃゅょぁぃぅぇぉ、。！？!?」』])/u;
 
 function gap(words, i) {
@@ -12,42 +12,87 @@ function turn(words, i) {
   return a != null && b != null && a !== b || gap(words, i) >= 1300;
 }
 
+function tokenStarts(text) {
+  const segments = new Intl.Segmenter("ja", { granularity: "word" }).segment(text);
+  return new Set(Array.from(segments, part => part.index));
+}
+
+function fragments(words) {
+  const tokens = tokenStarts(words.map(w => w.text).join(""));
+  const parts = [];
+  let start = 0;
+  let offset = 0;
+  let text = "";
+  for (const [i, word] of words.entries()) {
+    if (i && (turn(words, i) || gap(words, i) >= 200 || /[、，,。！？!?]$/.test(text) ||
+      text.length >= 3 && tokens.has(offset) || text.length + word.text.length > 120)) {
+      parts.push({ start, text });
+      start = i;
+      text = "";
+    }
+    text += word.text;
+    offset += word.text.length;
+  }
+  if (text) parts.push({ start, text });
+  return parts;
+}
+
+function needsGrouping(words, start, stop) {
+  let length = 0;
+  let since = words[start].start;
+  for (let i = start; i < stop; i++) {
+    const w = words[i];
+    length += w.text.length;
+    if (length > 24 || w.end - since > 5.5) return true;
+    if (terminal.test(w.text) || i + 1 < words.length && turn(words, i + 1)) {
+      length = 0;
+      since = words[i + 1]?.start;
+    } else if (i + 1 < stop && gap(words, i + 1) >= 400) return true;
+  }
+  return length > 0;
+}
+
 export async function suggestBreaks(words, request, signal, progress) {
   const hints = new Set();
+  const compact = fragments(words);
   let from = 0;
-  while (from < words.length) {
+  while (from < compact.length) {
     signal.throwIfAborted();
-    let to = Math.min(from + 320, words.length);
-    if (to < words.length) {
-      for (let i = to; i > from + 210; i--) {
-        if (turn(words, i) || terminal.test(words[i - 1].text)) {
-          to = i;
-          break;
-        }
-      }
+    let to = from;
+    let size = 0;
+    let last = from;
+    while (to < compact.length && to - from < 320 && size + compact[to].text.length < 2400) {
+      size += compact[to].text.length + 1;
+      to++;
+      if (terminal.test(compact[to - 1].text) || to < compact.length && turn(words, compact[to].start)) last = to;
     }
-    const parts = words.slice(from, to).map(({ text }, j) => {
-      const i = from + j;
-      return (j === 0 ? "" : turn(words, i) ? "|" : gap(words, i) >= 300 ? "~" : "") + text;
+    if (to === from) throw new Error("Oversized transcript fragment");
+    if (to < compact.length && last - from > (to - from) * 0.65) to = last;
+    if (!needsGrouping(words, compact[from].start, compact[to]?.start ?? words.length)) {
+      from = to;
+      continue;
+    }
+    const parts = compact.slice(from, to).map(({ text, start }, j) => {
+      return (j === 0 ? "" : turn(words, start) ? "|" : gap(words, start) >= 300 ? "~" : "") + text;
     });
-    progress(Math.floor(100 * from / words.length));
+    progress(Math.floor(100 * from / compact.length));
     const ends = await request(parts, signal);
     if (!Array.isArray(ends) || ends.at(-1) !== parts.length ||
       ends.some((n, i) => !Number.isInteger(n) || n <= (ends[i - 1] ?? 0)))
       throw new Error("Invalid sentence boundaries");
-    for (const n of ends.slice(0, -1)) hints.add(from + n);
+    for (const n of ends.slice(0, -1)) hints.add(compact[from + n].start);
     from = to;
   }
   return hints;
 }
 
-function boundaries(words, hints) {
+function boundaries(words, hints, pauses) {
   const text = words.map(w => w.text).join("");
-  const tokens = new Intl.Segmenter("ja", { granularity: "word" }).segment(text);
-  const starts = new Set(Array.from(tokens, part => part.index));
+  const starts = tokenStarts(text);
   let offset = 0;
   let depth = 0;
   let last = 0;
+  let silence = 0;
   return words.map((w, k) => {
     const i = k + 1;
     offset += w.text.length;
@@ -64,6 +109,11 @@ function boundaries(words, hints) {
     const right = text.slice(offset, offset + 6);
     const pause = gap(words, i);
     const quote = /^(?:って|と(?:言|思|聞))/.test(right);
+    while (silence < pauses.length && pauses[silence][1] < w.end - 0.025) silence++;
+    const quiet = pauses[silence];
+    const separated = pause >= 100 || quiet && quiet[0] < w.end && quiet[1] >= w.end;
+    const restart = separated && /(?:った|いた|した|んだ|ます|ない|だよ|だろ)って、$/.test(left) &&
+      /^(?:これ|それ|あれ|じゃあ|どうして|なんで|ところで|でも)/.test(right);
     if (!depth && !quote && (terminal.test(left) || pause >= 270 && response.test(left))) {
       last = offset;
       return { required: true, cost: 0 };
@@ -74,18 +124,32 @@ function boundaries(words, hints) {
     if (/[、，,]$/.test(left)) cost -= 2;
     if (/(?:です|ます|だよね|だよ|だね|だな|でした|ました|ません|なんだ|だった|だろう)$/.test(left)) cost -= 6;
     if (/(?:けど|ので|のに|て|ながら|たら|れば|から|って|という|とか|たり|けれども)[、,]?$/.test(left) && pause < 600) cost += 8;
-    if (depth || joined.test(right) || !starts.has(offset)) cost += 18;
+    if (depth || !starts.has(offset) || joined.test(right) && !(hints.has(i) && pause >= 300)) cost += 18;
     if (quote || /[「『（]$/.test(left)) cost += 25;
+    if (!depth && restart) cost = -4;
     return { cost, required: false };
   });
 }
 
-export function groupWords(words, duration, hints = new Set()) {
+function quietBoundary(pauses, index, cue, next) {
+  const middle = (cue.end + next.start) / 2;
+  while (index < pauses.length && pauses[index][1] < middle - 0.06) index++;
+  const pause = pauses[index];
+  if (pause && pause[0] <= middle + 0.06 && pause[1] > cue.end - 0.06 &&
+    pause[0] < next.start + 0.06 && pause[0] >= cue.start + 0.06 && pause[1] <= next.end - 0.06 &&
+    Math.abs(pause[0] - cue.end) < 0.34 && Math.abs(pause[1] - next.start) < 0.34) {
+    cue.end = pause[0];
+    next.start = pause[1];
+  }
+  return index;
+}
+
+export function groupWords(words, duration, hints = new Set(), pauses = []) {
   if (!Number.isFinite(duration) || !words.length || words.some((w, i) =>
     typeof w.text !== "string" || !w.text || !Number.isFinite(w.start) || !Number.isFinite(w.end) ||
     w.start < 0 || w.start >= duration || w.end <= w.start || w.end - w.start > 60 ||
     i && w.start < words[i - 1].start)) throw new Error("Invalid timed transcript");
-  const edges = boundaries(words, hints);
+  const edges = boundaries(words, hints, pauses);
   const best = [0];
   const previous = [];
   for (let end = 1; end <= words.length; end++) {
@@ -114,12 +178,14 @@ export function groupWords(words, duration, hints = new Set()) {
     });
   }
   cues.reverse();
+  let silence = 0;
   for (let i = 0; i < cues.length; i++) {
     const cue = cues[i];
     const next = cues[i + 1];
     if (i === 0) cue.start = Math.max(0, cue.start - 0.12);
     if (!next) cue.end = Math.min(duration, cue.end + 0.16);
     else {
+      silence = quietBoundary(pauses, silence, cue, next);
       const middle = (cue.end + next.start) / 2;
       cue.end = Math.min(cue.end + 0.16, middle, next.end - 0.01);
       next.start = Math.max(next.start - 0.12, cue.end);
