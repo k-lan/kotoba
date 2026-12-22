@@ -28,4 +28,4 @@ Preconditions: a new session. Five cards are due and three were added recently.
 
 - すべて見る appears only with more than three recent cards. Save one in `open app` first.
 - 済み counts reviews, so it changes after grading, not after opening a card.
-- Check the header with `open web --phone` too. Search moves to its own row.
+- Check the header with `open web --phone` too. Search moves to its own row. Keep text fields at 16px or larger: iPhones zoom in on focus below that. `eval "getComputedStyle(document.querySelector('#omnibox')).fontSize"` is `16px`.
