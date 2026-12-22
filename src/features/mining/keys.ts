@@ -21,3 +21,11 @@ export function shortcut(
   }
   return action;
 }
+
+export function chooserKey(event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "isComposing">, words: readonly string[]) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+  if (event.key === "Escape") return { word: undefined };
+  if (event.key === "0") return { word: "" };
+  const word = /^[1-9]$/.test(event.key) ? words[Number(event.key) - 1] : undefined;
+  return word === undefined ? undefined : { word };
+}

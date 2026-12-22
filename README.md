@@ -65,7 +65,9 @@ The miner groups conjugated forms such as 致します, 食べちゃった and �
 
 Quick save checks a selected word against active card targets when the dictionary can identify it unambiguously. If a card already covers the word, including an alternate spelling, use **E** to intentionally save another context. Vocabulary and listening totals count unambiguous variants of one JMdict entry with the same reading once. Search retains each original spelling and its review history.
 
-Quick save also puts the word's reading and first English meaning on the card, in the same layout as generated cards. The first meaning may not fit the sentence. Correct it with the pencil during review. The meaning stays blank when no word is selected or the dictionary has no entry. Cards saved from the editor keep exactly what you typed.
+When no word is selected, **Q** uses the unknown word in the line or marked lines, even with **未習得に色** off. If there are several, it asks which one. Press its number, **0** to save without a word or **Escape** to cancel. A line with no unknown words saves without one. Selecting the entire line counts as selecting no word, unless the line has no unknown words. **E** never picks a word for you.
+
+Quick save also puts the word's reading and first English meaning on the card, in the same layout as generated cards. The first meaning may not fit the sentence. Correct it with the pencil during review. The meaning stays blank when the card has no word or the dictionary has no entry. Cards saved from the editor keep exactly what you typed.
 
 Saving a card moves its word to **学習中** and lists it in 単語帳 straight away, before the first review. Words already **習得済み** or ignored keep their state. Undoing the save restores the earlier state. A save also lists the words of older unreviewed cards that are missing.
 
@@ -140,7 +142,7 @@ When saving, the player replays the selected interval in real time and restores 
 | While mining on YouTube | Action |
 | --- | --- |
 | Click a word | Pause and show its reading and English meaning |
-| Q | Save one sentence card targeting the selection, or the whole line if nothing is selected |
+| Q | Save one sentence card for the selected word. With none selected, use the line's coloured word, or choose when there are several |
 | E | Preview and edit |
 | A / ←, S / ↓, D / → | Previous, replay, next |
 | W / ↑ | Toggle captions |
@@ -170,7 +172,7 @@ Open **採集** in the desktop app. Drop an MKV with an optional subtitle file, 
 - **Japanese transcript retrieval** needs a current [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) with its default dependencies on your PATH. Install with `pipx install 'yt-dlp[default]'` and update with `pipx upgrade yt-dlp`. Restart the app after installation.
 - The app prefers Japanese audio, then the default track. On YouTube it uses Japanese creator captions when available, then Japanese automatic captions. Check generated text and timing before saving. When captions are unavailable, add your own or use the five-second shortcut.
 - The **字幕** panel holds the subtitle track, audio track, timing offset and **互換モード**. Japanese dialogue is preferred over dubs and commentary. **ファイルを追加** loads SRT, VTT, ASS or SSA, including Shift JIS. Positive offsets delay the text. Image-based tracks need a text subtitle file. Try **互換モード** if the app cannot play the source codecs. Conversion to H.264/AAC can take several minutes.
-- **G** opens the transcript, where you can search and click a line to jump. Use **←** or **→** to move by line, **R** to replay and **Q** to save the selected target or whole line. **E** opens the editor, **W** shows or hides subtitles, **L** marks lines for a grouped card and **F** toggles fullscreen. Without subtitles, pause and mine the last five seconds.
+- **G** opens the transcript, where you can search and click a line to jump. Use **←** or **→** to move by line, **R** to replay and **Q** to save the selected word. With none selected, it uses the coloured word in the line. **E** opens the editor, **W** shows or hides subtitles, **L** marks lines for a grouped card and **F** toggles fullscreen. Without subtitles, pause and mine the last five seconds.
 - **未習得に色** colours likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature splits lines with the bundled JMdict reader, resolves conjugated and casual forms to their dictionary form, and matches those terms, readings and compounds against the cached list. Unknown words are green when JMdict marks any entry with that spelling or reading **Common**, and oak when none is, including words missing from the dictionary, so rarer words are easy to skip. The line on screen is split first and the rest of the track follows in batches. Until a line is ready it shows rough, uncoloured boundaries. Known and ignored matches, explicit exclusions, common hesitation sounds and recognized bracketed sound cues stay unmarked. Reload an open video after changing exclusions on another device. Inflections, names and ambiguous readings can be misclassified.
 - Preview the actual audio and frame, adjust the clip (up to 60 seconds), or join the next line. Select sentence text to fill the target. Save with **⌘/Ctrl + Enter**. The authenticated API stores the note, media ranges and fresh FSRS schedule in D1 and the attachments in R2. Keep the full form under 8 MiB.
 

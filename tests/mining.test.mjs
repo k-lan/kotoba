@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupCue, locate, markLine, recentClip, timing, validate } from "../src/features/mining/model.ts";
+import { groupCue, locate, markLine, recentClip, targetChoices, timing, unknownWords, validate } from "../src/features/mining/model.ts";
 import { parseSubtitles, readSubtitles, synchronize } from "../src/features/mining/subtitles.ts";
 import { splitter } from "./splitter.mjs";
 import { preferred } from "../src/features/mining/local.ts";
@@ -217,4 +217,20 @@ test("a marked word changes before the save and only a failed one is put back", 
   mark("生", "KNOWN", "なま");
   const raw = client.getQueryData(wordsQuery.queryKey).words.filter(word => word.word === "生");
   assert.deepEqual(raw.map(word => word.status), ["KNOWN", "UNKNOWN"]);
+});
+
+test("a card without a chosen word uses the line's unknown words", () => {
+  const cue = { start: 0, end: 1, text: "出てきた用語について\nAIが解説" };
+  const parts = [
+    [{ text: "出てきた", unknown: false, lemma: "出る" }, { text: "用語", unknown: true }],
+    [{ text: "確かめた", unknown: true, lemma: "確かめる" }, { text: "用語", unknown: true }],
+  ];
+  assert.deepEqual(unknownWords(parts), ["用語", "確かめる"]);
+  const choices = (target, unknown) => targetChoices({ cue, target, unknown });
+  assert.deepEqual(choices("", ["用語"]), ["用語"]);
+  assert.deepEqual(choices("", ["用語", "解説"]), ["用語", "解説"]);
+  assert.deepEqual(choices("解説", ["用語"]), ["解説"]);
+  assert.deepEqual(choices(cue.text, ["用語"]), ["用語"]);
+  assert.deepEqual(choices(cue.text, []), [cue.text]);
+  assert.deepEqual(choices("", undefined), []);
 });

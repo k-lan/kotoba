@@ -55,7 +55,7 @@ export function useGroup(report: (text: string) => void, start: () => void) {
       const cue = groupCue(lines, group);
       if (!cue) return;
       setGroup(undefined);
-      return { cue, following: lines.slice(group.to + 1) };
+      return { cue, following: lines.slice(group.to + 1), texts: lines.slice(group.from, group.to + 1).map(line => line.text) };
     },
   };
 }
