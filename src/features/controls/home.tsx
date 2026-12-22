@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { Button, Placeholder, RollingNumber } from "../../ui.tsx";
 
@@ -10,6 +10,30 @@ interface Props {
   emptyAction: string;
   week: ReactNode;
   children: ReactNode;
+}
+
+const slot = "grid transition-[grid-template-columns,opacity] duration-300 motion-reduce:transition-none ";
+
+function Labels({ resuming, empty }: { resuming: boolean; empty: string | undefined }) {
+  const [last, keep] = useState(empty);
+  if (empty && empty !== last) keep(empty);
+  return (
+    <span className="flex">
+      <span aria-hidden={!!empty} className={slot + (empty ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr]")}>
+        <span className="grid overflow-hidden *:[grid-area:1/1]">
+          {["復習を始める", "復習を続ける"].map((label, i) => (
+            <span key={label} aria-hidden={resuming !== !!i}
+              className={"transition-opacity duration-300 motion-reduce:transition-none " + (resuming === !!i ? "" : "opacity-0")}>
+              {label}
+            </span>
+          ))}
+        </span>
+      </span>
+      <span aria-hidden={!empty} className={slot + (empty ? "grid-cols-[1fr]" : "grid-cols-[0fr] opacity-0")}>
+        <span className="overflow-hidden">{last}</span>
+      </span>
+    </span>
+  );
 }
 
 export function HomePanel({ card, busy, error, start, emptyAction, week, children }: Props) {
@@ -41,23 +65,27 @@ export function HomePanel({ card, busy, error, start, emptyAction, week, childre
             (due >= 1000 ? "text-[clamp(4rem,14vw,7rem)]" : "text-[clamp(6rem,22vw,10.5rem)]")
           }
         >
-          {!card && error ? "—" : <RollingNumber value={card?.due} reserve="000" />}
+          <RollingNumber value={card?.due} reserve="000" failed={!card && !!error} />
         </strong>
         <div className="flex min-w-0 grow basis-49 flex-col items-start gap-1">
           <div className="flex items-baseline gap-2 whitespace-nowrap">
             <span className="text-lg font-semibold">枚 残り</span>
-            {next && <span className="text-sm text-subtle">{next}</span>}
+            {next && <span className="ui-enter text-sm text-subtle">{next}</span>}
           </div>
           <span className="text-sm whitespace-nowrap text-subtle" aria-live="polite">
             {date}
-            {card ? (
-              " · " + reviewed.toLocaleString() + " / " + (reviewed + due).toLocaleString() + " 済み"
-            ) : (
-              !error && <> · <Placeholder text="000 / 000 済み" /></>
-            )}
+            <span
+              aria-hidden={!card && !!error}
+              className={"transition-opacity duration-300 motion-reduce:transition-none " + (!card && error ? "opacity-0" : "")}
+            >
+              {" · "}
+              <Placeholder text="000 / 000 済み" pending={!card}>
+                {reviewed.toLocaleString()} / {(reviewed + due).toLocaleString()} 済み
+              </Placeholder>
+            </span>
           </span>
           <Button id="start" className="mt-4" variant="default" size="lg" onClick={start} disabled={busy}>
-            {card && !due ? emptyAction : reviewed ? "復習を続ける" : "復習を始める"}
+            <Labels resuming={reviewed > 0} empty={card && !due ? emptyAction : undefined} />
             <ArrowRightIcon size={19} weight="bold" />
           </Button>
         </div>

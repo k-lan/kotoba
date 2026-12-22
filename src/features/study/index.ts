@@ -8,7 +8,6 @@ export { mediaQuery, statsQuery, type Today };
 export const loadRecentCards = () => import("./recent.tsx");
 export const loadGenerated = () => import("./generated.tsx");
 export const loadStats = () => import("./stats.tsx");
-export const loadWeek = async () => ({ default: (await import("./stats.tsx")).Week });
 
 export function interval(ms: number) {
   if (ms < 3600000) return Math.max(1, Math.round(ms / 60000)) + "分";

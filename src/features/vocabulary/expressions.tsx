@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Input } from "../../ui.tsx";
+import { Button, Crossfade, Input, smoothly } from "../../ui.tsx";
 import { label, normalize, wordsQuery } from "./data.ts";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -120,12 +120,13 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
   const draftId = useRef(crypto.randomUUID());
   const { mutate: run, isPending: busy } = useMutation({
     mutationFn: (action: () => Promise<void>) => action(),
-    onMutate: () => setMessage(""),
+    onMutate: () => note(""),
     onError: (error) =>
-      setMessage(error instanceof TypeError ? "通信できませんでした。もう一度お試しください。" : error.message),
+      note(error instanceof TypeError ? "通信できませんでした。もう一度お試しください。" : error.message),
     onSettled: () => client.invalidateQueries({ queryKey: expressionsQuery.queryKey }),
   });
   const [message, setMessage] = useState("");
+  const note = (text: string) => smoothly(() => setMessage(text));
   const [practice, setPractice] = useState(false);
   const [adding, setComposing] = useState(false);
   const composing = adding || !entries.length;
@@ -144,19 +145,21 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
   );
   const entry = entries.find((e) => e.id === opened);
 
-  function show(id: string) {
-    setPractice(false);
-    setQuery("");
-    setSelected("");
-    setComposing(false);
-    open(id);
-    panel.current?.scrollTo(0, 0);
+  function show(id: string, term = "") {
+    smoothly(() => {
+      setPractice(false);
+      setQuery("");
+      setSelected(term);
+      setComposing(false);
+      open(id);
+      panel.current?.scrollTo(0, 0);
+    });
   }
 
   async function generate(id: string) {
-    setMessage("Claude が表現を考えています…");
+    note("Claude が表現を考えています…");
     await post("generate", { id });
-    setMessage("");
+    note("");
   }
 
   function save(form: HTMLFormElement, suggest: boolean) {
@@ -164,7 +167,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
     const value = (name: string) => String(data.get(name) ?? "").trim();
     const draft = { id: draftId.current, english: value("english"), context: value("context"), notes: value("notes") };
     if (!draft.english) {
-      setMessage("言いたかったことを英語で入力してください。");
+      note("言いたかったことを英語で入力してください。");
       return;
     }
     void run(async () => {
@@ -187,7 +190,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
     }
     const { added }: { added: number } = await (await post("save", { entries: records })).json();
     show("");
-    setMessage(added + "件を追加しました。");
+    note(added + "件を追加しました。");
   }
 
   async function remove(id: string) {
@@ -195,7 +198,6 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
     show("");
   }
 
-  if (history.isPending) return <ExpressionsLoading />;
   if (history.isError && !history.data)
     return <Button onClick={() => void history.refetch()}>表現を再読み込み</Button>;
 
@@ -205,6 +207,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
     </p>
   );
 
+  const page = () => {
   if (entry) {
     const { suggestions } = entry;
     return (
@@ -254,7 +257,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
           )}
           {suggestions ? (
             <>
-              <div className="grid gap-8">
+              <div className="ui-enter grid gap-8">
                 {suggestions.alternatives.map((a, i) => (
                   <div key={a.ja}>
                     <h2 className={heading}>{a.style ? styleLabels[a.style] : "0" + (i + 1)}</h2>
@@ -317,11 +320,11 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
             size="sm"
             className="ml-auto gap-1 text-oak"
             aria-expanded={composing}
-            onClick={() => {
+            onClick={() => smoothly(() => {
               setPractice(false);
               setComposing(!composing);
               panel.current?.scrollTo(0, 0);
-            }}
+            })}
           >
             {composing ? <XIcon /> : <PlusIcon />}
             {composing ? "閉じる" : "追加"}
@@ -337,13 +340,13 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
               variant="row"
               size="none"
               className={tab}
-              onClick={() => {
+              onClick={() => smoothly(() => {
                 setPractice(!!i);
                 setSelected("");
                 setQuery("");
                 setComposing(false);
                 panel.current?.scrollTo(0, 0);
-              }}
+              })}
             >
               {title}
               <span className="ml-1.5 text-subtle">{i ? candidates.length : entries.length}</span>
@@ -369,10 +372,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
                     variant="row"
                     size="none"
                     className="w-full gap-3 px-2 py-3 wrap-anywhere"
-                    onClick={() => {
-                      show("");
-                      setSelected(key(term));
-                    }}
+                    onClick={() => show("", key(term))}
                   >
                     <TermText term={term} />
                     <span className="text-right text-xs leading-relaxed text-subtle">
@@ -387,7 +387,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
         ) : (
           <>
             {selected ? (
-              <Button variant="secondary" size="sm" className="mb-2 rounded-full" onClick={() => setSelected("")}>
+              <Button variant="secondary" size="sm" className="mb-2 rounded-full" onClick={() => smoothly(() => setSelected(""))}>
                 {terms.get(selected)?.word}
                 <XIcon />
               </Button>
@@ -457,4 +457,6 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
       </div>
     </section>
   );
+  };
+  return <Crossfade pending={history.isPending} loading={<ExpressionsLoading />} className="h-full">{!history.isPending && page()}</Crossfade>;
 }

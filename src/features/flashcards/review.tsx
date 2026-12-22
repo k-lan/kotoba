@@ -10,7 +10,7 @@ import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
 import { silence } from "./audio.ts";
-import { Button, Placeholder } from "../../ui.tsx";
+import { Button, fadeCopies, Placeholder, smoothly } from "../../ui.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
@@ -26,6 +26,7 @@ interface Props {
   wake: number | null;
   intervals: string[];
   loading: boolean;
+  arriving: boolean;
   saving: boolean;
   canUndo: boolean;
   canEdit: boolean;
@@ -64,10 +65,12 @@ function Sentence({
   );
 }
 
+const card = "article:not([data-copy]), footer:not([data-copy])";
 const grades = ["もう一度", "難しい", "正解", "簡単"];
 
 export function Review({
   loading,
+  arriving,
   note: source,
   audio,
   image,
@@ -110,6 +113,7 @@ export function Review({
   }, [note, submitted, source]);
   function rate(index: number) {
     if (!shown || saving || draft || !intervals[index]) return;
+    fadeCopies(card);
     grade(index, timer.finish(), { ...attempt, ended: Date.now() });
   }
   const inspect: Lookup = (detail, anchor) => {
@@ -120,11 +124,11 @@ export function Review({
     if (!note) return;
     silence();
     setError("");
-    setDraft({
+    smoothly(() => setDraft({
       ja: cleanText(note.ja),
       target: cleanText(target),
       definition: editableDefinition(definition),
-    });
+    }));
   }
   async function save() {
     if (!draft || !note || saving) return;
@@ -156,8 +160,21 @@ export function Review({
     }
   }
   const editing = !!draft;
+  function turn() {
+    if (shown) return;
+    fadeCopies(card);
+    flip();
+  }
+  function revert() {
+    if (canUndo) fadeCopies(card);
+    undo();
+  }
+  function discard(action: "known" | "reject") {
+    fadeCopies(card);
+    remove?.(action);
+  }
   const { bind, key, outside } = interactions({
-    pointer, editing, saving, shown, flip, rate, save, cancel: () => setDraft(undefined), undo, back, manualPlay,
+    pointer, editing, saving, shown, flip: turn, rate, save, cancel: () => smoothly(() => setDraft(undefined)), undo: revert, back, manualPlay,
   });
 
   useWindowKey(key);
@@ -219,7 +236,7 @@ export function Review({
         <Button
           id="undo"
           size="icon"
-          onClick={undo}
+          onClick={revert}
           disabled={!canUndo}
           aria-label="直前の操作を取り消す"
         >
@@ -229,7 +246,7 @@ export function Review({
           id="count"
           className="mr-auto rounded-full px-2 py-1 whitespace-nowrap text-subtle tabular-nums max-[420px]:px-1 max-[420px]:text-xs"
         >
-          <span className="max-[420px]:sr-only">残り</span>{loading ? <Placeholder text="000" /> : due}枚
+          <span className="max-[420px]:sr-only">残り</span>{loading ? <Placeholder text="000" /> : <span className={arriving ? "ui-enter" : ""}>{due}</span>}枚
         </span>
         {children(shown ? { begin, disabled: !canEdit } : undefined)}
       </header>
@@ -350,7 +367,7 @@ export function Review({
                           <span role="status" className="mr-auto text-sm text-subtle">
                             {error}
                           </span>
-                          <Button id="cancelEdit" variant="ghost" size="sm" onClick={() => setDraft(undefined)}>
+                          <Button id="cancelEdit" variant="ghost" size="sm" onClick={() => smoothly(() => setDraft(undefined))}>
                             キャンセル
                           </Button>
                           <Button
@@ -401,9 +418,9 @@ export function Review({
           {remove && (
             <div id="generatedActions" className="flex gap-1">
               {fresh && (
-                <Button variant="ghost" size="sm" disabled={saving} onClick={() => remove("known")}>知っている</Button>
+                <Button variant="ghost" size="sm" disabled={saving} onClick={() => discard("known")}>知っている</Button>
               )}
-              <Button variant="ghost" size="sm" disabled={saving} onClick={() => remove("reject")}>却下</Button>
+              <Button variant="ghost" size="sm" disabled={saving} onClick={() => discard("reject")}>却下</Button>
             </div>
           )}
           <div

@@ -2,6 +2,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type * as React from "react";
+import { flushSync } from "react-dom";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import {
@@ -48,40 +49,87 @@ export function useExit(close: () => void) {
 export const underline =
   "border-b-2 border-transparent font-semibold text-subtle transition-colors hover:text-ink data-[state=active]:border-oak data-[state=active]:text-oak aria-pressed:border-oak aria-pressed:text-oak";
 
-export function Placeholder({ text }: { text: string }) {
-  return <span aria-hidden className="skeleton-text">{text}</span>;
+export function smoothly(update: () => void) {
+  if (!("startViewTransition" in document) || matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
+  const { ready } = document.startViewTransition(async () => {
+    flushSync(update);
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  ready.catch(() => undefined);
 }
 
-function Digits({ text, roll = false }: { text: string; roll?: boolean }) {
-  return Array.from(text, (character, i) =>
-    /\d/.test(character) ? (
-      <span key={text.length - i} className={"digit" + (roll && i ? " ui-enter" : "")}>
-        <span
-          className={"block " + (roll ? "roll" : "")}
-          style={{ translate: "0 -" + character + "0%", animationDelay: (text.length - i - 1) * 60 + "ms" }}
-        >
-          {Array.from("0123456789", (digit) => <span key={digit} className="block">{digit}</span>)}
-        </span>
-      </span>
-    ) : (
-      <span key={text.length - i} className={roll ? "ui-enter" : ""}>{character}</span>
-    ),
+export function fadeCopies(selector: string) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+    const { top, left, width, height } = element.getBoundingClientRect();
+    if (!height) continue;
+    const copy = element.cloneNode(true);
+    if (!(copy instanceof HTMLElement)) continue;
+    copy.inert = true;
+    copy.setAttribute("data-copy", "");
+    Object.assign(copy.style, { position: "fixed", top: top + "px", left: left + "px", width: width + "px", height: height + "px", margin: "0", pointerEvents: "none" });
+    document.body.append(copy);
+    copy.scrollTop = element.scrollTop;
+    copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out" }).onfinish = () => copy.remove();
+  }
+}
+
+export function Placeholder({ text, pending = true, children }: { text: string; pending?: boolean; children?: React.ReactNode }) {
+  return (
+    <span aria-hidden={pending} data-loaded={pending ? undefined : ""} className="skeleton-text">
+      {pending ? text : <span className="ui-enter">{children}</span>}
+    </span>
   );
 }
 
-export function RollingNumber({ value, reserve }: { value: number | undefined; reserve: string }) {
-  const text = value?.toLocaleString("ja-JP");
+export function Crossfade({ pending, loading, className = "", children }: {
+  pending: boolean;
+  loading: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [leaving, leave] = useState(pending);
+  if (pending && !leaving) leave(true);
   return (
-    <span className="relative inline-grid justify-items-start tabular-nums *:[grid-area:1/1]">
-      <span aria-hidden className="invisible flex"><Digits text={reserve} /></span>
-      {text === undefined ? (
-        <span aria-hidden className="flex select-none"><Digits text="0" /></span>
-      ) : (
-        <>
-          <span className="sr-only">{text}</span>
-          <span aria-hidden className="flex select-none"><Digits text={text} roll /></span>
-        </>
+    <div className={"relative flow-root " + className}>
+      {!pending && <div className={"ui-enter " + className}>{children}</div>}
+      {(pending || leaving) && (
+        <div
+          key="loading"
+          inert={!pending}
+          className={pending ? className : "skeleton-exit"}
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget) leave(false);
+          }}
+        >
+          {loading}
+        </div>
       )}
+    </div>
+  );
+}
+
+export function RollingNumber({ value, reserve, failed = false }: { value: number | undefined; reserve: string; failed?: boolean }) {
+  const text = value?.toLocaleString("ja-JP") ?? "0";
+  const columns = text.padStart(reserve.length, reserve);
+  return (
+    <span className="relative inline-flex tabular-nums">
+      {value !== undefined && <span className="sr-only">{text}</span>}
+      {failed && <span className="ui-enter absolute right-0">—</span>}
+      {Array.from(columns, (character, i) => {
+        const place = columns.length - i;
+        const hidden = failed || place > text.length ? " opacity-0" : "";
+        const timing = { transitionDelay: (place - 1) * 60 + "ms" };
+        return /\d/.test(character) ? (
+          <span key={place} aria-hidden className={"digit" + hidden} style={timing}>
+            <span className="roll" style={{ ...timing, translate: "0 -" + character + "0%" }}>
+              {Array.from("0123456789", (digit) => <span key={digit} className="block">{digit}</span>)}
+            </span>
+          </span>
+        ) : (
+          <span key={place} aria-hidden className={"transition-opacity duration-300 motion-reduce:transition-none" + hidden}>{character}</span>
+        );
+      })}
     </span>
   );
 }

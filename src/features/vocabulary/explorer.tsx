@@ -1,6 +1,6 @@
 import { api } from "../../contracts.ts";
 import { useState, type ReactNode } from "react";
-import { Button, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
+import { Button, Crossfade, smoothly, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
@@ -76,7 +76,7 @@ export function Entry({
             aria-label="再生"
             variant="default"
             size="icon"
-            className="shrink-0"
+            className="ui-enter shrink-0"
             onClick={() => {
               if (voice.audio) access.play(voice.audio, report);
             }}
@@ -86,7 +86,7 @@ export function Entry({
         )}
         <span className="ml-auto flex shrink-0 flex-col items-end gap-2">
           {level !== undefined && (
-            <span role="img" aria-label={"推定想起率 " + Math.round(recall ?? 0) + "%"} className="flex gap-1.5">
+            <span role="img" aria-label={"推定想起率 " + Math.round(recall ?? 0) + "%"} className="ui-enter flex gap-1.5">
               {[1, 2, 3, 4, 5].map((n) => (
                 <span key={n} className={"size-2 rounded-full " + (n <= level ? "bg-leaf" : "bg-track")} />
               ))}
@@ -96,10 +96,9 @@ export function Entry({
         </span>
       </div>
       <div className="mt-3">{children}</div>
-      {!data ? (
-        error ? <p className="my-5">取得できませんでした</p> : <EntryLoading />
-      ) : (
-        <>
+      {error && !data ? <p className="my-5">取得できませんでした</p> : (
+      <Crossfade pending={!data} loading={<EntryLoading />}>
+        {data && <>
           <div className="my-4 grid gap-2 rounded-panel bg-surface p-4 text-sm">
             {data.skills.map((s) => (
               <div key={s.skill}>
@@ -135,7 +134,7 @@ export function Entry({
             onValueChange={(t) => {
               if (!t) return;
               access.stop();
-              show(t);
+              smoothly(() => show(t));
             }}
           >
             {["用例", "履歴"].map((t) => (
@@ -210,7 +209,8 @@ export function Entry({
               <p className="py-4">履歴なし</p>
             )}
           </div>
-        </>
+        </>}
+      </Crossfade>
       )}
     </section>
   );

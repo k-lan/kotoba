@@ -35,14 +35,18 @@ export function WordsLoading() {
 }
 
 export function NotesLoading() {
-  return ["It might rain later today.", "I was about to leave.", "That reminds me of home."].map((text) => (
-    <li key={text}>
+  return (
+    <Loading className="divide-y divide-ink/10">
+      {["It might rain later today.", "I was about to leave.", "That reminds me of home."].map((text) => (
+    <div key={text}>
       <div className="flex min-h-12 items-center gap-3 px-1 py-2">
         <span className="min-w-0 flex-1 truncate"><Placeholder text={text} /></span>
         <span className="text-xs"><Placeholder text="00月00日" /></span>
       </div>
-    </li>
-  ));
+    </div>
+      ))}
+    </Loading>
+  );
 }
 
 export function ExpressionsLoading() {
@@ -60,12 +64,14 @@ export function ExpressionsLoading() {
       <div className="mb-2 h-11 rounded-full bg-surface" />
       <div className="divide-y divide-ink/10">
         {["It might rain later today.", "I was about to leave.", "That reminds me of home.", "I should have told you."].map((text) => (
-          <div key={text} className="flex items-start gap-4 px-2 py-3.5">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium"><Placeholder text={text} /></span>
-              <span className="mt-1 block truncate font-card"><Placeholder text="雨が降るかもしれない。" /></span>
-            </span>
-            <span className="pt-0.5 text-xs"><Placeholder text="00月00日" /></span>
+          <div key={text}>
+            <div className="flex items-start gap-4 px-2 py-3.5">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium"><Placeholder text={text} /></span>
+                <span className="mt-1 block truncate font-card"><Placeholder text="雨が降るかもしれない。" /></span>
+              </span>
+              <span className="pt-0.5 text-xs"><Placeholder text="00月00日" /></span>
+            </div>
           </div>
         ))}
       </div>
@@ -84,7 +90,7 @@ export function DictionaryLoading() {
           <div className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-subtle">
             {dictionaryTabs.map((title) => <span key={title} className="flex min-h-10 items-center px-3">{title}</span>)}
           </div>
-          <span className="ml-auto text-xs"><Placeholder text="0件" /></span>
+          <span className="ml-auto min-w-16 text-right text-xs"><Placeholder text="0件" /></span>
         </div>
         <LoadingRows />
       </div>

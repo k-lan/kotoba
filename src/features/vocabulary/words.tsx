@@ -1,8 +1,9 @@
 import { api } from "../../contracts.ts";
-import { type ReactNode, lazy, Suspense, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
+  Crossfade,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -11,9 +12,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Input,
-  LoadingRows,
   Placeholder,
   RollingNumber,
+  smoothly,
   ToggleGroup,
   ToggleGroupItem,
 } from "../../ui.tsx";
@@ -34,7 +35,6 @@ import { Entry } from "./explorer.tsx";
 import { NotesLoading, WordsLoading, wordExample, wordRow, wordSource, wordTitle } from "./loading.tsx";
 import { detail, post, seconds, type Access } from "./learning.ts";
 
-const Results = lazy(async () => ({ default: (await import("./dictionary-entry.tsx")).Results }));
 
 const japanese = /[ぁ-ヿ\p{Script=Han}]/u;
 const day = new Intl.DateTimeFormat("ja-JP", { month: "short", day: "numeric" });
@@ -65,16 +65,22 @@ export function Words({
     [data, history.data],
   );
   const { record, save } = useRecorder(access.session, "vocabulary");
+  const client = useQueryClient();
   const terms = useQuery({
-    queryKey: ["jmdictSearch", input],
+    queryKey: ["vocabularySearch", input],
     enabled: !!data && query.length <= 100 && (query.length > 1 || /\p{Script=Han}/u.test(query)),
     staleTime: Infinity,
     queryFn: async ({ signal }) => {
       await new Promise((resolve) => setTimeout(resolve, 350));
       signal.throwIfAborted();
-      return (await import("./lexicon.ts")).search(input);
+      const [{ search }, { Results }] = await Promise.all([import("./lexicon.ts"), import("./dictionary-entry.tsx")]);
+      const found = { hits: await search(input), Results };
+      signal.throwIfAborted();
+      smoothly(() => client.setQueryData(["vocabularySearch", input], found));
+      return found;
     },
   });
+  const Results = terms.data?.Results;
   const searched = useCallback(() => {
     record([{ kind: "dictionarySearch", source: "vocabulary", query: input }]);
   }, [input, record]);
@@ -84,18 +90,19 @@ export function Words({
   const waiting = !error && (!data || stats.isPending || variants.isPending);
   const [restore, setRestore] = useState("");
   const [lastHidden, remember] = useState<Word>();
-  const client = useQueryClient();
   const update = useMutation({
     mutationFn: (change: { id: string; choice: Choice }) => post(api.wordChoice, change),
     onSuccess: (_, change) => {
-      remember(change.choice === "exclude" ? data?.words.find(w => w.id === change.id) : undefined);
-      select(undefined);
+      smoothly(() => {
+        remember(change.choice === "exclude" ? data?.words.find(w => w.id === change.id) : undefined);
+        select(undefined);
+      });
       client.setQueryData(wordsQuery.queryKey, previous => previous && indexWords(
         previous.words.map(item => item.id === change.id ? { ...item, choice: change.choice } : item),
       ));
     },
   });
-  const pieces = terms.data?.filter((hit) => hit.surface).length ?? 0;
+  const pieces = terms.data?.hits.filter((hit) => hit.surface).length ?? 0;
   const phrase =
     input.length <= 1000 && (japanese.test(input) ? pieces > 1 || input.length > 100 : /\S\s+\S/.test(input))
       ? input
@@ -116,11 +123,11 @@ export function Words({
   const recoverable = restore.trim() ? data?.words.filter(w => hidden(w) &&
     normalize(w.word) === normalize(restore.trim())) : [];
   const siblings = word && counts.members.get(counts.keys.get(word.id) ?? "");
-  if (word) return <Entry key={word.id} word={word} access={access} progress={progress} back={() => select(undefined)}>
+  if (word) return <Entry key={word.id} word={word} access={access} progress={progress} back={() => smoothly(() => select(undefined))}>
     {siblings && siblings.length > 1 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
       <span className="text-subtle">表記別の履歴</span>
       <ToggleGroup type="single" aria-label="表記" value={word.id} className="justify-start gap-1.5"
-        onValueChange={id => { if (id) select(id); }}>
+        onValueChange={id => { if (id) smoothly(() => select(id)); }}>
         {siblings.map(item => <ToggleGroupItem key={item.id} value={item.id}>{item.word}</ToggleGroupItem>)}
       </ToggleGroup>
     </div>}
@@ -134,7 +141,7 @@ export function Words({
     extend(50);
   }
   const { hits, sentence, profile, extra, count } = searchWords({
-    data, counts, expressions, progress, query, terms: terms.data, group, statusFilter, sort,
+    data, counts, expressions, progress, query, terms: terms.data?.hits, group, statusFilter, sort,
   });
   function status(w?: Word) {
     if (!w) return null;
@@ -146,7 +153,7 @@ export function Words({
         variant="row"
         size="none"
         className="min-h-12 gap-3 px-2 text-right text-xs text-subtle"
-        onClick={() => select(w.id)}
+        onClick={() => smoothly(() => select(w.id))}
       >
         <span>
           <span className="text-leaf">{counts.states.get(w.id)}</span>
@@ -206,17 +213,15 @@ export function Words({
         {([["語彙", counts.estimate], ["聞き取り", counts.heard]] satisfies [string, number][]).map(([name, n]) => (
           <span key={name} className="flex items-baseline gap-2">
             <strong className={"font-card font-normal leading-none text-oak tabular-nums " + (external === undefined ? "text-3xl" : "text-5xl sm:text-6xl")}>
-              {ready || waiting ? <RollingNumber value={ready ? n : undefined} reserve="0,000" /> : "—"}
+              <RollingNumber value={ready ? n : undefined} reserve="0,000" failed={!ready && !waiting} />
             </strong>
             {name}
           </span>
         ))}
         <span id="matches" className="ml-auto min-w-13 self-center text-right tabular-nums">
-          {error
-            ? "取得失敗"
-            : waiting || (terms.isFetching && !hits.length)
-              ? <Placeholder text="0,000件" />
-              : count.toLocaleString() + "件"}
+          {error ? "取得失敗" : (
+            <Placeholder text="0,000件" pending={waiting || (terms.isFetching && !hits.length)}>{count.toLocaleString()}件</Placeholder>
+          )}
         </span>
         {external !== undefined && browse && (
           <Button
@@ -243,8 +248,10 @@ export function Words({
                   key={name}
                   value={[statusFilter, group, sort][i]}
                   onValueChange={(value) => {
-                    pick[i]?.(value);
-                    extend(50);
+                    smoothly(() => {
+                      pick[i]?.(value);
+                      extend(50);
+                    });
                   }}
                 >
                   <DropdownMenuLabel>{name}</DropdownMenuLabel>
@@ -259,12 +266,12 @@ export function Words({
             {active.length > 0 && (
               <DropdownMenuItem
                 className="mt-1 justify-center text-subtle"
-                onSelect={() => {
+                onSelect={() => smoothly(() => {
                   setStatus("すべて");
                   filter("すべての習熟度");
                   order("標準");
                   extend(50);
-                }}
+                })}
               >
                 リセット
               </DropdownMenuItem>
@@ -298,7 +305,7 @@ export function Words({
           <div role="status" className="flex items-start gap-3 px-1 pb-3">
             {translation.data ? (
               <>
-                <p lang={translation.data.target} className="min-w-0 flex-1 font-card text-lg leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                <p lang={translation.data.target} className="ui-enter min-w-0 flex-1 font-card text-lg leading-relaxed wrap-anywhere whitespace-pre-wrap">
                   {translation.data.output}
                 </p>
                 <Button
@@ -329,12 +336,12 @@ export function Words({
             <div className="flex items-center justify-between">
               <h2 className="px-1 text-xs text-subtle">言えなかった表現</h2>
               <Button variant="ghost" size="sm" onClick={() => browse("expressions")}>
-                {history.isPending ? <Placeholder text="すべて 0" /> : notes.length ? "すべて " + notes.length : "追加"}
+                <Placeholder text="すべて 0" pending={history.isPending}>{notes.length ? "すべて " + notes.length : "追加"}</Placeholder>
                 <CaretRightIcon size={14} />
               </Button>
             </div>
+            <Crossfade pending={history.isPending} loading={<NotesLoading />}>
             <ul className="divide-y divide-ink/10">
-              {history.isPending && <NotesLoading />}
               {notes.slice(0, 3).map((entry) => (
                 <li key={entry.id}>
                   <Button variant="row" size="none" className="min-h-12 w-full gap-3 px-1 py-2" onClick={() => browse("expressions")}>
@@ -344,10 +351,10 @@ export function Words({
                 </li>
               ))}
             </ul>
+            </Crossfade>
             <h2 className="mt-4 px-1 text-xs text-subtle">単語</h2>
           </section>
         )}
-        {waiting && <WordsLoading />}
         {extra.length > 0 && (
           <ul aria-label="言えなかった表現の単語" className="divide-y divide-ink/10">
             {extra.slice(0,limit).map(term => (
@@ -365,24 +372,22 @@ export function Words({
             ))}
           </ul>
         )}
-        {sentence && (
+        {sentence && Results && (
           <div ref={searched}>
-            <Suspense fallback={<LoadingRows tall />}>
-              <Results
-                key={group + sort}
-                query={input}
-                source="vocabulary"
-                hits={sentence.slice(0, limit)}
-                record={record}
-                extra={(hit) => status(profile(hit))}
-                choose={(hit, source, rank) => {
-                  record([
-                    { kind: "dictionaryOpen", word: hit.word, query: input, source, path: hit.path, rank },
-                  ]);
-                  openEntry(input, hit);
-                }}
-              />
-            </Suspense>
+            <Results
+              key={group + sort}
+              query={input}
+              source="vocabulary"
+              hits={sentence.slice(0, limit)}
+              record={record}
+              extra={(hit) => status(profile(hit))}
+              choose={(hit, source, rank) => {
+                record([
+                  { kind: "dictionaryOpen", word: hit.word, query: input, source, path: hit.path, rank },
+                ]);
+                openEntry(input, hit);
+              }}
+            />
             {save.isError && (
               <Button size="sm" onClick={() => save.variables && save.mutate(save.variables)}>
                 履歴の保存を再試行
@@ -401,7 +406,8 @@ export function Words({
         {data && !waiting && !count && !terms.isFetching && (
           <p className="py-12 text-center text-sm text-subtle">該当する単語はありません。</p>
         )}
-        {!waiting && <ul key={group + sort} className="divide-y divide-ink/10">
+        <Crossfade pending={waiting} loading={<WordsLoading />}>
+        <ul key={group + sort} className="divide-y divide-ink/10">
           {Array.from({ length: Math.ceil(Math.min(hits.length, limit) / 50) }, (_, i) => (
             <WordRows key={i} words={hits.slice(i * 50, (i + 1) * 50)} access={access} status={status} />
           ))}
@@ -412,7 +418,8 @@ export function Words({
               </Button>
             </li>
           )}
-        </ul>}
+        </ul>
+        </Crossfade>
         <details className="mt-4 text-xs leading-relaxed text-subtle">
           <summary>非表示の語</summary>
           <div className="my-2 flex flex-wrap items-center gap-2">
@@ -464,10 +471,10 @@ function WordRows({
             )}
           </span>
           <span className={wordExample}>
-            {examples.isPending ? <Placeholder text="もう一度お願いします。" /> : example ? access.clean(example.sentence) : "\u00a0"}
+            <Placeholder text="もう一度お願いします。" pending={examples.isPending}>{example ? access.clean(example.sentence) : "\u00a0"}</Placeholder>
           </span>
           <span className={wordSource}>
-            {examples.isPending ? <Placeholder text="YouTube" /> : example && sourceName(example.source)}
+            <Placeholder text="YouTube" pending={examples.isPending}>{example && sourceName(example.source)}</Placeholder>
           </span>
         </Button>
         {status(word)}

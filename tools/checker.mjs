@@ -39,7 +39,7 @@ export function createChecker() {
     ["src/features/vocabulary/explorer.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],
     ["src/features/vocabulary/learning.ts", ["@tanstack/react-query"]],
     ["src/features/study/index.ts", ["react","@tanstack/react-query"]],
-    ["src/ui.tsx", ["react", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
+    ["src/ui.tsx", ["react", "react-dom", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
     ["src/features/mining/mining.tsx", ["react"]],
     ["src/features/mining/captions.tsx", ["react"]],
     ["src/features/mining/cards.tsx", ["react", "@tanstack/react-query"]],

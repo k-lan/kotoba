@@ -2,7 +2,7 @@ import { queueLookups, startLookupSync } from "./lookup-queue.ts";
 import { api } from "./contracts.ts";
 import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   createRootRoute,
   createRoute,
@@ -13,8 +13,9 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
+import { smoothly } from "./ui.tsx";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { Celebration, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, WeekLoading } from "./features/controls/index.ts";
+import { Celebration, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
@@ -26,7 +27,6 @@ import {
   loadStats,
   statsQuery,
   useStudy,
-  loadWeek,
 } from "./features/study/index.ts";
 import {
   DictionaryLoading,
@@ -55,7 +55,6 @@ const root = createRootRoute({ component: Shell });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Home });
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
 const Stats = lazy(loadStats);
-const Week = lazy(loadWeek);
 const GeneratedCards = lazy(loadGenerated);
 const Dictionary = lazy(loadDictionary);
 const RecentCards = lazy(loadRecentCards);
@@ -72,6 +71,7 @@ const words = createRoute({
 const router = createRouter({
   routeTree: root.addChildren([home, review, mining, words]),
   defaultPendingMs: 0,
+  defaultViewTransition: true,
 });
 const StudyContext = createContext<ReturnType<typeof useShell> | null>(null);
 
@@ -87,6 +87,7 @@ function useShell() {
   const study = useStudy(reviewing);
   const [dialog, open] = useState<"words" | "statistics" | "generated">();
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [dictionary, showDictionary] = useState<{ term: string; hit?: Hit }>();
   const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
   function observe(kind: string, data: object) {
@@ -189,7 +190,12 @@ function useShell() {
   };
   return {
     search,
-    setSearch,
+    query,
+    find: (text: string) => {
+      setSearch(text);
+      if (!text === !query) setQuery(text);
+      else smoothly(() => setQuery(text));
+    },
     dictionary,
     showDictionary,
     observe,
@@ -231,7 +237,7 @@ function Shell() {
         <p
           role="status"
           id="notice"
-          className="absolute top-16 z-10 rounded-full bg-surface px-4 py-2 text-center text-sm text-ink empty:hidden"
+          className="ui-enter absolute top-16 z-10 rounded-full bg-surface px-4 py-2 text-center text-sm text-ink empty:hidden"
         >
           {study.error}
         </p>
@@ -239,9 +245,9 @@ function Shell() {
           <Navigation
             text={page.search}
             mining={canMine}
-            leave={() => page.setSearch("")}
+            leave={() => page.find("")}
             search={(text) => {
-              page.setSearch(text);
+              page.find(text);
               if (router.state.location.pathname !== "/words" || router.state.location.search.tab)
                 void router.navigate({ to: "/words", search: { tab: undefined } });
             }}
@@ -295,11 +301,11 @@ function Shell() {
 }
 
 function Vocabulary({ browse }: { browse?: (view: string) => void }) {
-  const { showDictionary, lookup, actions, search } = usePage();
+  const { showDictionary, lookup, actions, query } = usePage();
   return (
     <Words
       browse={browse}
-      {...(browse ? { query: search } : {})}
+      {...(browse ? { query } : {})}
       openEntry={(term, hit) => showDictionary({ term, hit })}
       lookup={lookup}
       play={actions.pronounce}
@@ -378,6 +384,7 @@ function Home() {
   const {
     study: { card, refresh, busy, error, celebrated },
   } = usePage();
+  const week = useQuery(statsQuery);
   function start() {
     if (card?.due === 0) {
       if (window.kotoba) void router.navigate({ to: "/mine" });
@@ -395,9 +402,7 @@ function Home() {
       start={start}
       emptyAction={window.kotoba ? "例文を追加" : "復習リストを更新"}
       week={
-        <Suspense fallback={<WeekLoading />}>
-          <Week loading={<WeekLoading />} />
-        </Suspense>
+        <Week days={week.data} failed={!week.data && week.isError} />
       }
     >
       <Suspense fallback={<RecentLoading />}>
@@ -411,6 +416,9 @@ function Home() {
 function Study() {
   const { study, lookup, observe, actions, open } = usePage();
   const { card, last, undo } = study;
+  const view = card?.id + "-" + card?.revision + "-" + actions.wordFirst;
+  const [first, arrive] = useState<string>();
+  if (!study.loading && !first) arrive(view);
   const back = () => {
     if (router.history.canGoBack()) router.history.back();
     else void router.navigate({ to: "/", replace: true });
@@ -418,7 +426,8 @@ function Study() {
   return (
     <>
     <Review
-      key={study.loading ? "pending" : card?.id + "-" + card?.revision + "-" + actions.wordFirst}
+      key={study.loading ? "pending" : view}
+      arriving={first === view}
       wordFirst={actions.wordFirst}
       audioPending={study.audioPending}
       loading={study.loading}

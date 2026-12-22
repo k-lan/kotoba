@@ -41,7 +41,7 @@ export async function post(path: StudyPath, body?: string | FormData, priority: 
   return response;
 }
 
-type Day = { day: string; total: number; again: number; elapsed: number; timed: number };
+export type Day = { day: string; total: number; again: number; elapsed: number; timed: number };
 
 export const statsQuery = queryOptions({
   queryKey: ["stats"],

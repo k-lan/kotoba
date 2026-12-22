@@ -9,7 +9,7 @@ import { commonWords, initials, loadPage, pageFor, prefixes, search, unique, typ
 import { DictionaryEntry, Results } from "./dictionary-entry.tsx";
 import { useActivity, type Totals } from "./activity.ts";
 import { dictionaryTabs } from "./loading.tsx";
-import { Button, LoadingRows, Select, Toggle, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
+import { Button, Crossfade, LoadingRows, Placeholder, smoothly, Select, Toggle, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 
 type Props = {
   card: string | undefined;
@@ -82,7 +82,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     return prepareDictionary(progress);
   }, [online, retryDownload]);
   const [text, type] = useState(initial);
-  const query = text.trim();
+  const [query, ask] = useState(initial.trim());
   const [tab, select] = useState("検索履歴");
   const [section, browse] = useState("頻出語");
   const [limit, extend] = useState(40);
@@ -137,6 +137,8 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     request.current++;
     const term = value.trim();
     type(typing ? value : term);
+    if (!term === !query) ask(term);
+    else smoothly(() => ask(term));
     filter(false);
     extend(40);
     fail(false);
@@ -162,14 +164,14 @@ export default function Dictionary({ card, initial, initialHit, session, source,
       },
     ]);
     positions.current.push(scroll.current?.scrollTop ?? 0);
-    navigate((previous) => [...previous, hit]);
+    smoothly(() => navigate((previous) => [...previous, hit]));
     input.current?.blur();
   }
   function back() {
     request.current++;
     fail(false);
     restore.current = positions.current.pop() ?? 0;
-    navigate((s) => s.slice(0, -1));
+    smoothly(() => navigate((s) => s.slice(0, -1)));
   }
   async function follow(term: string, reading?: string) {
     const token = ++request.current;
@@ -319,8 +321,10 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                   onValueChange={(t) => {
                     if (!t) return;
                     request.current++;
-                    select(t);
-                    extend(40);
+                    smoothly(() => {
+                      select(t);
+                      extend(40);
+                    });
                   }}
                 >
                   {dictionaryTabs.map((t) => (
@@ -330,8 +334,8 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                   ))}
                 </ToggleGroup>
               )}
-              <span className="ml-auto text-xs text-subtle" role="status">
-                {count.toLocaleString()}件
+              <span className="ml-auto min-w-16 text-right text-xs text-subtle" role="status">
+                <Placeholder text="0件" pending={!list && online && history.isPending}>{count.toLocaleString()}件</Placeholder>
               </span>
             </div>
             {browsing && (
@@ -342,8 +346,10 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                   options={["頻出語", ...(directory.data ?? [])]}
                   disabled={!directory.data}
                   onValueChange={(value) => {
-                    browse(value);
-                    extend(40);
+                    smoothly(() => {
+                      browse(value);
+                      extend(40);
+                    });
                   }}
                 />
                 {directory.error ? (
@@ -374,9 +380,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                     頻出語を再取得
                   </Button>
                 )}
-                {(query && terms.isPending) || (browsing && (byReading ? heads.isPending : common.isPending)) ? (
-                  <LoadingRows tall />
-                ) : (
+                <Crossfade pending={(!!query && terms.isPending) || (browsing && (byReading ? heads.isPending : common.isPending))} loading={<LoadingRows tall />}>
                   <Results
                     key={query}
                     hits={visible}
@@ -386,15 +390,17 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                     trackViews={!recordPending}
                     choose={choose}
                   />
-                )}
+                </Crossfade>
                 {query && terms.data && !count && !heads.isFetching && (
                   <p className={muted}>該当する単語がありません</p>
                 )}
               </>
-            ) : !history.data ? (
+            ) : (
+              <Crossfade pending={online && history.isPending} loading={<LoadingRows />}>
+              {!history.data ? (
               !online ? (
                 <p className={muted}>オフラインでも検索できます。履歴は接続時に同期します。</p>
-              ) : history.isPending && <LoadingRows />
+              ) : null
             ) : !count ? (
               <div className="mt-12 text-center">
                 <ClockCounterClockwiseIcon className="mx-auto text-subtle" size={32} />
@@ -452,6 +458,8 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                       </li>
                     ))}
               </ul>
+            )}
+              </Crossfade>
             )}
             {count > limit && (
               <Button size="sm" className="my-2 w-full" onClick={() => extend((n) => n + 40)}>

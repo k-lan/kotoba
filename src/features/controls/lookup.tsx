@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
-import { Button, WordPopover } from "../../ui.tsx";
+import { Button, smoothly, WordPopover } from "../../ui.tsx";
 
 interface Insight {
   examples: { sentence: string }[];
@@ -140,10 +140,10 @@ export function Lookup({
             aria-expanded={!!info}
             disabled={info === "loading"}
             onClick={() => {
-              if (info) return setInfo(undefined);
-              setInfo("loading");
+              if (info) return smoothly(() => setInfo(undefined));
+              smoothly(() => setInfo("loading"));
               actions.track("examples", detail);
-              void actions.examples(term, reading).then(setInfo, () => setInfo("error"));
+              void actions.examples(term, reading).then((result) => smoothly(() => setInfo(result)), () => smoothly(() => setInfo("error")));
             }}
           >
             {info ? "閉じる" : "用例・履歴"}

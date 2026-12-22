@@ -1,32 +1,8 @@
 import type { ReactNode } from "react";
 import { Placeholder } from "../../ui.tsx";
 
-const weekday = new Intl.DateTimeFormat("ja-JP", { weekday: "short", timeZone: "Asia/Tokyo" });
-const bars = [24, 40, 32, 52, 36, 46, 28];
-
 function Loading({ className, children }: { className?: string; children: ReactNode }) {
   return <div role="status" aria-label="読み込み中…" className={className}>{children}</div>;
-}
-
-export function WeekLoading() {
-  const now = Date.now();
-  return (
-    <Loading className="w-51 text-xs text-subtle">
-      <div className="flex items-end gap-5">
-        {bars.map((height, i) => (
-          <div key={i} className="flex w-3 flex-col items-center gap-2">
-            <span className="flex h-16 items-end">
-              <span className="skeleton w-1.5" style={{ height }} />
-            </span>
-            <span className={i === bars.length - 1 ? "font-semibold text-ink" : ""}>
-              {weekday.format(now - (bars.length - 1 - i) * 86400000)}
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="mt-3 whitespace-nowrap tabular-nums"><Placeholder text="000 回 · 正答率 00% · 0.0 秒/枚" /></p>
-    </Loading>
-  );
 }
 
 export function RecentLoading() {
@@ -64,7 +40,7 @@ export function StatsLoading() {
           ))}
         </div>
         <Placeholder text="直近7日間 · 000回 · 正答率 00%" />
-        {bars.map((_, i) => (
+        {Array.from({ length: 7 }, (_, i) => (
           <div key={i} className="mt-3 grid grid-cols-[52px_1fr_44px] items-center gap-2 text-right tabular-nums">
             <span><Placeholder text="00-00" /></span>
             <span className="h-2 rounded-full bg-track" />
