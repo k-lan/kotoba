@@ -62,4 +62,4 @@ Run `./run control close`. It stops only what `open` started.
 
 ## Features
 
-Read [the feature map](features/README.md) before driving. Update it when you change how a feature is reached or behaves.
+Read [the feature map](features/README.md) before driving. When you add or change a feature, run its steps and correct them in the same commit.

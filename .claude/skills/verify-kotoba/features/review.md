@@ -8,6 +8,9 @@ Grade due cards one at a time until none are left. The next card appears at once
 - `grade` records もう一度, 難しい, 正解 or 簡単 and moves on.
 - `undo` returns the last card.
 - `finish` shows 復習完了 when the queue is empty.
+- `edit` changes the sentence, target or definition of the current card.
+- `popup` shows a word's reading, history and examples when you choose it.
+- `tools` opens 辞書 and 単語帳 over the review without leaving it.
 
 ## How to get to it (user POV)
 
@@ -23,10 +26,15 @@ Preconditions: a new session. The home page shows 5 cards due.
 - **Grade.** `press Space` again for 正解, or `press 1` to `press 4`. The count at the top drops by one.
 - **Undo.** `press Mod+z`. The count goes back up and the same card returns.
 - **Finish.** `press Space`, then `press 4`, once per card, until `wait "復習完了"` succeeds. Always run this step after changing review code: an empty queue has no card and has crashed before.
+- **Edit.** On an answer, `click "メニュー"`, `click "カードを編集"`, `click "語義" --role textbox`, `type "テスト"`, then `click "完了"`. The answer shows テスト. `go /review` and reveal again to confirm it was saved.
+- **Pop-up.** On the 朝 answer, `click "朝" --role button --nth 1`. The dialog 単語の読み shows あさ. `click "用例・履歴"` loads its history, which is 記録なし in a new session. `press Escape` closes it.
+- **Tools.** `click "メニュー"`, then `click "辞書"` or `click "単語帳"`. A dialog opens and the address stays `/review`. `press Escape` returns to the card.
 - **Proof.** `shot review-answer` on an answer and `shot review-finished` at the end.
 
 ## Gotchas
 
+- With nothing open, `press Escape` leaves the review for home.
+- Generated cards also show 知っている and 却下 under the answer. Turn them on from the [menu](menu.md) first.
 - Listening cards show no text before the reveal.
 - Only 簡単 clears a new card for the day. The other grades bring it back within ten minutes.
 - The last undo can't be repeated: the button is disabled until another card is graded.

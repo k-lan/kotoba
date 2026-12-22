@@ -160,8 +160,19 @@ async function point(page, name) {
     throw new Error("Several match. Add --role or --nth:\n" + found.map((node, i) => i + 1 + ". " + line(node)).join("\n"));
   const node = found[Number(flags.nth ?? 1) - 1];
   if (!node) throw new Error("Only " + found.length + " match");
-  await page.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: node.node });
-  const { quads: [quad] } = await page.send("DOM.getContentQuads", { backendNodeId: node.node });
+  const place = async () => {
+    await page.send("DOM.scrollIntoViewIfNeeded", { backendNodeId: node.node });
+    return (await page.send("DOM.getContentQuads", { backendNodeId: node.node })).quads[0];
+  };
+  const moving = `document.getAnimations().some(({ effect, playState }) =>
+    playState === "running" && effect.pseudoElement?.startsWith("::view-transition"))`;
+  let quad = await place();
+  await until(async () => {
+    const before = quad;
+    await wait(50);
+    quad = await place();
+    return String(before) === String(quad) && !await page.run(moving);
+  }, '"' + name + '" did not stop moving', 5000);
   if (!quad) throw new Error('"' + name + '" is not on screen');
   const at = { x: (quad[0] + quad[4]) / 2, y: (quad[1] + quad[5]) / 2 };
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
