@@ -23,8 +23,7 @@ const preview = {
   ...shared,
   DB: bindings.d1({ id: previews.database }),
   MEDIA: bindings.r2({ name: previews.bucket }),
-  ACCESS_TEAM: bindings.text(previews.accessTeam),
-  ACCESS_AUD: bindings.text(previews.accessAudience),
+  PREVIEW_KEY: stored("KOTOBA_PREVIEW_KEY"),
 };
 
 export default defineConfig(({ isPreview }) => ({

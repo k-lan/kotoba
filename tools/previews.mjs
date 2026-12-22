@@ -22,8 +22,7 @@ assert.deepEqual(Object.fromEntries(Object.entries(env).map(([name, value]) => [
   AI: "ai",
   DB: "d1",
   MEDIA: "r2",
-  ACCESS_TEAM: "text",
-  ACCESS_AUD: "text",
+  PREVIEW_KEY: "KOTOBA_PREVIEW_KEY",
 });
 assert.deepEqual([env.DB.id, env.MEDIA.name], [previews.database, previews.bucket]);
 assert.notEqual(previews.database, "8530cf23-9eb2-45c5-9767-34c0a2abc3c7");

@@ -89,10 +89,32 @@ async function sharedStudy() {
   };
 }
 
+export function hostedStudy(address, key) {
+  const { origin: home, protocol, hostname } = new URL(address);
+  if (protocol !== "https:" || !/^[a-z0-9-]+-kotoba\.[a-z0-9-]+\.workers\.dev$/.test(hostname))
+    throw new Error("KOTOBA_PREVIEW_URL must be a Kotoba Preview address");
+  if (!key) throw new Error("Set KOTOBA_PREVIEW_KEY");
+  return {
+    close() {},
+    async handle(request) {
+      const { pathname, search } = new URL(request.url);
+      const headers = { Authorization: "Bearer " + key };
+      const type = request.headers.get("Content-Type");
+      if (type) headers["Content-Type"] = type;
+      const response = await fetch(home + pathname + search, { method: "POST", headers, body: await request.arrayBuffer(), redirect: "error" });
+      const kept = new Headers(response.headers);
+      for (const name of ["Content-Encoding", "Content-Length", "Transfer-Encoding"]) kept.delete(name);
+      return new Response(response.body, { status: response.status, headers: kept });
+    },
+  };
+}
+
 export async function devStudy(server) {
   const shared = server.config.mode === "shared";
   const modelConfig = shared ? {} : loadEnv(server.config.mode, process.cwd(), "ANTHROPIC_");
-  const fixture = shared ? await sharedStudy() : studyFixture({ sample: true, modelConfig });
+  const hosted = shared ? loadEnv(server.config.mode, process.cwd(), "KOTOBA_PREVIEW_") : {};
+  const fixture = hosted.KOTOBA_PREVIEW_URL ? hostedStudy(hosted.KOTOBA_PREVIEW_URL, hosted.KOTOBA_PREVIEW_KEY)
+    : shared ? await sharedStudy() : studyFixture({ sample: true, modelConfig });
   server.httpServer?.once("close", fixture.close);
   server.middlewares.use(async (req, res, next) => {
     if (req.method !== "POST") return next();

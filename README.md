@@ -203,6 +203,7 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 | `ANTHROPIC_API_KEY` | `ANTHROPIC_KEY` | Missed expressions, generated cards and sample sentences |
 | `AZURE_SPEECH_KEY` | `AZURE_KEY` | Generated subtitles, generated cards and sample audio |
 | `GEMINI_API_KEY` | `GEMINI_KEY` | Ambiguous subtitle words |
+| `KOTOBA_PREVIEW_KEY` | `PREVIEW_KEY` | Signing in to Previews. Never bound in production |
 
 `cloudflare.config.ts` holds the store ID and the bindings. Neither is secret. `AZURE_SPEECH_REGION` is a plain text binding there. Worker code reads keys only through `readKey` in `worker/keys.ts`.
 
@@ -216,37 +217,43 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 
 ### Previews
 
-A Preview runs a branch of the app on its own `workers.dev` address. All Previews, and `pnpm dev:shared` on your computer, use one shared preview database (`kotoba-preview`) and bucket (`kotoba-preview-media`). The live library is never bound to either. The IDs live in `previews.ts`. None of them is secret.
+A Preview runs a branch of the app on its own `workers.dev` address. All Previews, and `pnpm dev:shared` on your computer, use one shared preview database (`kotoba-preview`) and bucket (`kotoba-preview-media`). The live library is never bound to either. The IDs live in `previews.ts`. Neither is secret.
 
-- **Sign-in:** Cloudflare Access protects every Preview address, so Previews need no passkey or invitation. The Worker also checks the signed Access token against `accessTeam` and `accessAudience` and answers 403 without a valid one. An empty value keeps every Preview closed. **ログアウト** has no effect there because Access holds the sign-in.
-- **Bindings:** `cloudflare.config.ts` returns separate bindings when `isPreview` is true. A Preview gets the three provider keys, `AZURE_SPEECH_REGION`, `AI` and the web assets, plus the preview database and bucket. It has no hourly timer. `pnpm check` builds the Preview configuration and fails if a binding is added or the live database or bucket is used.
+- **Sign-in:** a single preview key, separate from the passkey. People type it once per Preview address and stay signed in for seven days. Cloud agents send it in a header. The Worker answers 403 when the key is missing or shorter than 32 characters. `https://fluffest.com` never accepts it, even if the secret were bound there by mistake.
+- **Bindings:** `cloudflare.config.ts` returns separate bindings when `isPreview` is true. A Preview gets the three provider keys, `AZURE_SPEECH_REGION`, `AI` and the web assets, plus the preview database and bucket and the preview key. It has no hourly timer. `pnpm check` builds the Preview configuration and fails if a binding is added or the live database or bucket is used.
 - **Addresses:** `previewUrls: true` also gives each production version its own address. The production Worker answers only `https://fluffest.com`, so those return 404.
 - **Shared data:** every branch and computer sees the same cards. Use synthetic data only. A migration applied for one branch affects all of them.
 - Code in a Preview can use the real keys and spends the same allowances. Upload only branches you trust.
 - A service binding always calls the deployed Worker, so `pnpm samples` reaches production and never a Preview.
 - Don't add keys to **Previews Base** in the dashboard. The bindings come from the configuration file.
 
+#### Cloud agents
+
+A cloud agent (Claude, Cursor, OpenAI or similar) needs one secret, `KOTOBA_PREVIEW_KEY`, saved in that service's own secret settings. Allow `*.workers.dev` if its network is restricted. It needs no passkey and no Cloudflare credentials. Never give an agent a Cloudflare API token for this: a D1 token covers every database in the account, including the live one.
+
+- **API:** `curl -X POST -H "Authorization: Bearer $KOTOBA_PREVIEW_KEY" "$KOTOBA_PREVIEW_URL/api/home"`
+- **Browser tests:** open the Preview and submit the key in the sign-in form.
+- **Local interface:** set `KOTOBA_PREVIEW_URL` to a Preview address and run `pnpm dev:shared`. The interface runs locally and API requests go to that Preview, which uses the shared database. Changes under `worker/` need a pushed branch and its own Preview, or `pnpm dev`.
+
+The key allows reading, changing and deleting preview data, and using every feature that spends the provider allowances, including paid Gemini. It can't deploy, read the provider keys or reach the live library. All agents share it, so replacing it in Secrets Store signs everyone out, including browsers.
+
 #### Local development with the preview database
 
-`pnpm dev` keeps its in-memory sample deck. `pnpm dev:shared` serves the same interface with live reload, but reads and writes the preview database and bucket. Run `./node_modules/.bin/cf auth login` once first. It accepts requests only from this computer and has no provider keys, so translation, speech and suggestions stay unavailable.
+`pnpm dev` keeps its in-memory sample deck. `pnpm dev:shared` serves the same interface with live reload, but uses the shared preview data. It accepts requests only from this computer. There are two ways to connect:
 
-`pnpm preview:database` applies pending migrations to the preview database and adds the sample deck if it has no cards. It stops unless the database is named `kotoba-preview`. Run it after adding a migration. Never run `cf d1 migrations apply` on the live database: its migrations were applied by hand, so the command would run them all again.
+- **Through a Preview:** set `KOTOBA_PREVIEW_URL` and `KOTOBA_PREVIEW_KEY` in the environment or in the ignored `.env.shared.local`. The server code is the Preview's.
+- **Directly:** leave `KOTOBA_PREVIEW_URL` unset and run `./node_modules/.bin/cf auth login` once. Local server code reads and writes the preview database and bucket. It has no provider keys, so translation, speech and suggestions stay unavailable.
+
+`pnpm preview:database` applies pending migrations to the preview database and adds the sample deck if it has no cards. It stops unless the database is named `kotoba-preview`. Run it from your own computer after adding a migration. Never run `cf d1 migrations apply` on the live database: its migrations were applied by hand, so the command would run them all again.
 
 #### First-time setup
 
-1. Create the storage, then put the database ID in `previews.ts`:
+The database and bucket already exist.
 
-   ```sh
-   ./node_modules/.bin/cf auth login
-   ./node_modules/.bin/cf d1 create --name kotoba-preview
-   ./node_modules/.bin/cf r2 buckets create --name kotoba-preview-media
-   pnpm preview:database
-   ```
-
-2. In **Workers & Pages → kotoba → Access**, choose **Protect this Worker behind Access**, then **Previews only**, with a policy that allows only your email. This needs Zero Trust on the account.
-3. In **Zero Trust → Access controls → Applications**, open that application and copy its **Application Audience (AUD) Tag** to `accessAudience`. Set `accessTeam` to the part of your team domain before `.cloudflareaccess.com`.
-4. Deploy `main` once. This turns on Preview addresses.
-5. In **kotoba → Settings → Builds**, set up Worker Previews and enable preview builds. Keep the build command and set the preview command to `./node_modules/.bin/cf previews deploy --mode release`. Cloudflare says this switch can't be reversed. To upload one by hand instead, run `node tools/check.mjs --web` and then the preview command.
+1. Run `./node_modules/.bin/cf auth login` and `pnpm preview:database`.
+2. Generate a random key of 64 letters and digits in a password manager. In **Secrets Store**, save it as `KOTOBA_PREVIEW_KEY` with the **Workers** scope. Save the same value in each cloud agent's secret settings.
+3. Deploy `main` once. This turns on Preview addresses.
+4. In **kotoba → Settings → Builds**, set up Worker Previews and enable preview builds. Keep the build command and set the preview command to `./node_modules/.bin/cf previews deploy --mode release`. Cloudflare says this switch can't be reversed. To upload one by hand instead, run `node tools/check.mjs --web` and then the preview command.
 
 ### Prerequisites
 

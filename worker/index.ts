@@ -1,5 +1,5 @@
 import { api, pagePaths } from "../src/contracts.ts";
-import { admitted, type AccessSettings } from "./access.ts";
+import { guardPreview } from "./preview.ts";
 import { readKey, type StoredKeys } from "./keys.ts";
 import { active } from "./daily.ts";
 import { generated } from "./generated.ts";
@@ -13,7 +13,7 @@ import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
 
-export interface Env extends StoredKeys, AccessSettings {
+export interface Env extends StoredKeys {
   AI?: Ai;
   ANTHROPIC_MODEL?: string;
   AZURE_SPEECH_REGION?: string;
@@ -30,28 +30,30 @@ function asset(path: string) {
   return new Response(content,{headers:{"Content-Type":type+"; charset=utf-8"}});
 }
 
-type Admit = () => boolean | Promise<boolean>;
+type Guard = () => Response | undefined | Promise<Response | undefined>;
 
-async function route(request: Request, env: Env, admit?: Admit) {
+async function route(request: Request, env: Env, guard?: Guard) {
   const {DB,MEDIA,ASSETS} = env;
   const url = new URL(request.url);
   const path = url.pathname;
-  if (admit) {
-    if (!await admit()) return new Response(null,{status:403});
+  if (guard) {
+    const refusal = await guard();
+    if (refusal) return refusal;
   } else if (url.origin !== origin) return new Response(null,{status:404});
   if (request.method === "POST") {
-    if (request.headers.get("Origin") !== url.origin) return new Response(null,{status:403});
-    if (path === "/auth" && !admit) {
+    const keyed = guard && request.headers.has("Authorization") && !request.headers.has("Origin");
+    if (!keyed && request.headers.get("Origin") !== url.origin) return new Response(null,{status:403});
+    if (path === "/auth" && !guard) {
       if (Number(request.headers.get("content-length")) > 32768) return new Response(null,{status:413});
       return authenticate(request, DB);
     }
   } else if (request.method !== "GET" && request.method !== "HEAD") return new Response(null,{status:405});
-  if (!admit) {
+  if (!guard) {
     if (path === "/desktop" && request.method === "GET") return asset("/login.html");
     if (path === "/login.js") return asset(path);
   }
   const page = pagePaths.includes(path);
-  if (!admit && !await session(request, DB)) {
+  if (!guard && !await session(request, DB)) {
     return page ? asset("/login.html") : new Response(null,{status:401});
   }
   if (request.method === "POST") {
@@ -109,8 +111,8 @@ async function route(request: Request, env: Env, admit?: Admit) {
   return asset(page ? "/index.html" : path);
 }
 
-export async function serve(request: Request, env: Env, admit?: Admit) {
-  const response = await route(request,env,admit).catch(() => new Response(null,{status:400}));
+export async function serve(request: Request, env: Env, guard?: Guard) {
+  const response = await route(request,env,guard).catch(() => new Response(null,{status:400}));
   response.headers.set("Cache-Control","private, no-store");
   response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   response.headers.set("Referrer-Policy","same-origin");
@@ -120,6 +122,7 @@ export async function serve(request: Request, env: Env, admit?: Admit) {
 
 export default {
   fetch(request: Request, env: Env) {
-    return serve(request, env, env.ACCESS_AUD === undefined ? undefined : () => admitted(request, env));
+    if (!env.PREVIEW_KEY || new URL(request.url).origin === origin) return serve(request, env);
+    return serve(request, env, async () => guardPreview(request, await readKey(env, "PREVIEW_KEY"), () => asset("/preview.html")));
   },
 };
