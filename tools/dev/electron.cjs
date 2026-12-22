@@ -20,7 +20,6 @@ function hide() {
   app.commandLine.appendSwitch("disable-renderer-backgrounding");
   app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
   app.commandLine.appendSwitch("mute-audio");
-  if (process.platform !== "darwin") return;
   app.setActivationPolicy("accessory");
   BrowserWindow = class extends BrowserWindow {
     constructor(options) {

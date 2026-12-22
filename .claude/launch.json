@@ -1,7 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "kotoba", "runtimeExecutable": "./run", "runtimeArgs": ["dev"], "port": 5173, "autoPort": true },
-    { "name": "kotoba-mine", "runtimeExecutable": "./run", "runtimeArgs": ["mine"], "port": 5183, "autoPort": true }
+    { "name": "kotoba", "runtimeExecutable": "./run", "runtimeArgs": ["dev"], "port": 5173, "autoPort": true }
   ]
 }

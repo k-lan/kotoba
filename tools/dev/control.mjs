@@ -6,8 +6,8 @@ import { parseArgs } from "node:util";
 
 const help = `Drive the real app with sample data. One session per checkout stays open between commands.
 
-  ./run control open [app|web|mine]   Start it hidden. app: Mac app. web: website. mine: website with MKV mining
-       --phone                        Phone-sized window (web and mine)
+  ./run control open [app|web]        Start it hidden. app: Mac app. web: website
+       --phone                        Phone-sized window (web)
        --live                         Real YouTube instead of the stand-in video (app)
   ./run control doctor                Is a session up, which kind, and has it logged errors
   ./run control snapshot              Every visible role and name, including the YouTube overlay
@@ -45,7 +45,6 @@ function read() {
 const { values: flags, positionals: [command, ...args] } = read();
 const state = resolve(".build/control");
 const file = state + "/session.json";
-const modifier = process.platform === "darwin" ? 4 : 2;
 
 function session() {
   if (!existsSync(file)) return;
@@ -172,7 +171,7 @@ async function click(page, name) {
 async function press({ send }, chord) {
   const parts = chord.split("+");
   const name = parts.pop();
-  const bits = { Mod: modifier, Alt: 1, Control: 2, Meta: 4, Shift: 8 };
+  const bits = { Mod: 4, Alt: 1, Control: 2, Meta: 4, Shift: 8 };
   const modifiers = parts.reduce((sum, part) => {
     if (!bits[part]) throw new Error("Unknown modifier " + part + ". Use Mod, Shift, Alt, Control or Meta");
     return sum | bits[part];
@@ -196,7 +195,8 @@ function prepare(program, ...args) {
 }
 
 async function open(kind = "app") {
-  if (!["app", "web", "mine"].includes(kind)) throw new Error("Open app, web or mine");
+  if (process.platform !== "darwin") throw new Error("This only runs on the user's Mac. Use ./run check here and say the app is unverified");
+  if (!["app", "web"].includes(kind)) throw new Error("Open app or web");
   const current = session();
   if (current) throw new Error("A " + current.kind + " session is already open. Use it, or run ./run control close");
   mkdirSync(state, { recursive: true });
@@ -236,7 +236,7 @@ const actions = {
     return { went: to };
   },
   async load(page, video, current) {
-    await until(() => page.run("!!document.querySelector('#movieFile')"), "This page has no video picker. Run ./run control go /mine first");
+    await until(() => page.run("!!document.querySelector('#movieFile')"), "This page has no video picker. In an app session, run ./run control go /mine first");
     const { root } = await page.send("DOM.getDocument");
     const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#movieFile" });
     const path = resolve(video ?? current.mkv);

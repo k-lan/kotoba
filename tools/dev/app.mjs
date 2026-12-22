@@ -50,7 +50,7 @@ async function desktop() {
 }
 
 async function web() {
-  const server = await createVite({ mode: kind === "mine" ? "mine" : "development", logLevel: "error" });
+  const server = await createVite({ logLevel: "error" });
   await server.listen();
   return { origin: "http://127.0.0.1:" + server.httpServer.address().port, close: () => server.close() };
 }
@@ -58,11 +58,7 @@ async function web() {
 const { origin, close } = await (kind === "app" ? desktop : web)();
 await rm(state, { recursive: true, force: true });
 await mkdir(state, { recursive: true });
-const display = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", "-a"] : [];
-const [program, ...before] = [...display, electron];
-const child = spawn(program, [
-  ...before,
-  ...(process.platform === "linux" && process.getuid() === 0 ? ["--no-sandbox"] : []),
+const child = spawn(electron, [
   "--remote-debugging-port=0", "--user-data-dir=" + join(dir, "profile"), "tools/dev/electron.cjs",
 ], {
   detached: true, stdio: ["ignore", "pipe", "pipe"],

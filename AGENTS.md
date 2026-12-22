@@ -5,18 +5,17 @@ Run every command through `./run`. It finds Node 24 and pnpm, and installs depen
 | `./run check` | Required before committing. About 15 seconds |
 | `./run control` | Drives the real Mac app or website with sample data, one command at a time. `--help` lists the commands |
 | `./run dev` | Web version with a sample deck |
-| `./run mine` | Web version with MKV mining, for testing only |
 | `./run app` | Mac app with a sample library and a stand-in YouTube page. Add `--live` for real YouTube. Cards still go to the sample library |
 
 After changing the interface, mining or `tools/desktop`, follow `.claude/skills/verify-kotoba/SKILL.md` to prove the change in the running app. Don't write a separate browser or Electron script. Say what you didn't verify.
 
-`./run control` opens the app invisibly and without focus, so it may run while the user works. Ask before `./run app` or `./run desktop`: they open a real window.
+`./run control` and mining tests run only on the user's Mac. In a cloud session, run `./run check` and say the app is unverified. On the Mac it opens the app invisibly and without focus, so it may run while the user works. Ask before `./run app` or `./run desktop`: they open a real window.
 
 `./run desktop` and the installed app, `~/Applications/復習.app`, use the real library. Don't create or grade cards there.
 
 `tools/checker.mjs` rejects code comments, `any`, type assertions, unlisted dependencies, unregistered effects and imports that skip a feature's `index.ts`.
 
-No feature may exist only in local development. `./run mine` is a test tool, so keep it out of `src/`. Guard desktop features on `window.kotoba`, never on `localhost`.
+No feature may exist only in local development. Mining runs only in the Mac app, so don't add a browser version for testing. Guard desktop features on `window.kotoba`, never on `localhost`.
 
 Pushing to `main` deploys the website. Apply new files in `migrations/` first. Fetch before starting a large change.
 
