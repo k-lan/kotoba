@@ -20,6 +20,16 @@ contextBridge.exposeInMainWorld("kotoba", {
   },
   open: file => ipcRenderer.invoke("movie", webUtils.getPathForFile(file)),
   navigate: (action, value) => ipcRenderer.send("navigate", action, value),
+  updates: {
+    prepare: () => ipcRenderer.send("update", "prepare"),
+    restart: () => ipcRenderer.send("update", "restart"),
+    listen(listener) {
+      const update = (_, state) => listener(state);
+      ipcRenderer.on("update", update);
+      ipcRenderer.send("update", "state");
+      return () => ipcRenderer.removeListener("update", update);
+    },
+  },
   listen(listener) {
     const update = (_, value) => listener(value);
     ipcRenderer.on("browser", update);

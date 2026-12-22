@@ -71,7 +71,7 @@ export function Navigation({
           className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
         />
       </form>}
-      <div className="flex justify-end max-sm:col-start-2 max-sm:row-start-1">{children}</div>
+      <div className="flex items-center justify-end max-sm:col-start-2 max-sm:row-start-1">{children}</div>
     </header>
   );
 }

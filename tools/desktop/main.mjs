@@ -6,6 +6,7 @@ import { desktopMedia } from "./media.mjs";
 import { browserLogin, hostedLibrary } from "./hosted.mjs";
 import { dictionaryVersion, fetchInterface } from "./interface.mjs";
 import { desktopService } from "./service.mjs";
+import { builtFrom, desktopUpdates } from "./updates.mjs";
 import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubeOrigin, youtubePage } from "./policy.mjs";
 
 if (!app.commandLine.hasSwitch("user-data-dir")) {
@@ -84,7 +85,20 @@ async function start() {
     senses: join(app.getPath("userData"), "word-senses.json"),
     root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: (event = "created") => local.send(event),
   });
+  const updates = desktopUpdates({
+    build: builtFrom(join(__dirname, "build.json")), source: join(app.getPath("userData"), "source"),
+    log: join(app.getPath("userData"), "update.log"), changed: state => { if (!local.isDestroyed()) local.send("update", state); },
+  });
+  let checked = 0;
+  function checkUpdates() {
+    if (Date.now() - checked < 60000) return;
+    checked = Date.now();
+    void updates.check();
+  }
+  const checks = setInterval(checkUpdates, 900000);
   app.once("will-quit", () => {
+    clearInterval(checks);
+    updates.close();
     service.subtitles.cancel();
     attempt?.abort();
     rmSync(temp, { recursive: true, force: true });
@@ -185,6 +199,12 @@ async function start() {
   ipcMain.on("navigate", (event, action, value) => {
     if (isLocal(event)) navigate(action, value);
   });
+  ipcMain.on("update", (event, action) => {
+    if (!isLocal(event)) return;
+    if (action === "prepare") void updates.prepare();
+    else if (action === "restart") updates.restart(() => app.quit());
+    else local.send("update", updates.state);
+  });
   ipcMain.handle("movie", (event, file) => {
     if (!isLocal(event)) throw new Error("Invalid source");
     return media.open(file);
@@ -213,6 +233,8 @@ async function start() {
   local.on("did-start-navigation", (_event, _url, inPlace, mainFrame) => {
     if (mainFrame && !inPlace) void media.clear();
   });
+  local.on("will-prevent-unload", () => updates.stay());
+  win.on("focus", checkUpdates);
   win.on("resize", resize);
   win.on("closed", () => {
     browser?.webContents.close();
@@ -222,6 +244,7 @@ async function start() {
   local.on("did-finish-load", () => { if (login) local.send("sign-in"); });
   await loadInterface();
   if (!win.isDestroyed()) void win.loadURL(libraryOrigin + "/");
+  checkUpdates();
 }
 
 if (app.requestSingleInstanceLock()) app.whenReady().then(start);

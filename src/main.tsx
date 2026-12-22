@@ -15,7 +15,7 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { useYoutube, YoutubeAccount, YoutubeTools } from "./features/desktop/index.ts";
+import { useYoutube, YoutubeAccount, UpdateButton, YoutubeTools } from "./features/desktop/index.ts";
 import { Celebration, DeletedLoading, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
@@ -293,6 +293,7 @@ function Shell() {
                 void router.navigate({ to: "/words", search: { tab: undefined } });
             }}
           >
+            <UpdateButton />
             {youtube.page ? <YoutubeTools page={youtube.page} leave={youtube.leave} /> : <Menu actions={actions} />}
           </Navigation>
         )}
