@@ -164,3 +164,41 @@ test("only Japanese subtitle tracks are checked online", async () => {
   for (const texts of [[], ["Good morning"], ["你好，我们走吧"], ["안녕하세요"], ["This is the word 花見 (はな) in a very long English explanation of it"]])
     assert.equal(japanese(texts), false);
 });
+
+test("a marked word changes before the save and only a failed one is put back", async () => {
+  const { QueryClient } = await import("@tanstack/react-query");
+  const { previewMark } = await import("../src/features/vocabulary/queries.ts");
+  const { indexWords, wordsQuery } = await import("../src/features/vocabulary/data.ts");
+  const { progressQuery, summarize } = await import("../src/features/vocabulary/learning.ts");
+  const { captionWords } = await import("../src/features/vocabulary/coverage.ts");
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const client = new QueryClient();
+  client.setQueryData(wordsQuery.queryKey, indexWords([
+    { id: "cat", word: "猫", reading: "ねこ", status: "UNKNOWN", marked: 1 },
+    { id: "raw", word: "生", reading: "なま", status: "UNKNOWN" },
+    { id: "life", word: "生", reading: "せい", status: "UNKNOWN" },
+  ]));
+  const score = { id: "cat", total: 5, last: 1, lapses: 2, recent: 5, misses: 2, hard: 0, assisted: 0, listeningDays: 0, latency: null };
+  client.setQueryData(progressQuery.queryKey, summarize({ reviews: [score] }));
+  const tokens = [{ text: "猫", word: true }, { text: "と", word: false }, { text: "傘", word: true }];
+  const green = () => annotator(captionWords(client.getQueryData(wordsQuery.queryKey).words, client.getQueryData(progressQuery.queryKey)))(tokens)
+    .filter(part => part.unknown).map(part => part.text);
+  const mark = (word, status, reading = "") => previewMark(client, { word, reading, status });
+
+  mark("猫", "UNKNOWN");
+  assert.deepEqual(green(), ["猫", "傘"]);
+  const undoCat = mark("猫", "KNOWN");
+  assert.deepEqual(green(), ["傘"]);
+  const undoUmbrella = mark("傘", "KNOWN");
+  assert.deepEqual(green(), []);
+  undoCat();
+  assert.deepEqual(green(), ["猫"]);
+  undoUmbrella();
+  assert.deepEqual(green(), ["猫", "傘"]);
+  mark("傘", "IGNORED");
+  assert.deepEqual(green(), ["猫"]);
+  assert.equal(mark("生", "KNOWN"), undefined);
+  mark("生", "KNOWN", "なま");
+  const raw = client.getQueryData(wordsQuery.queryKey).words.filter(word => word.word === "生");
+  assert.deepEqual(raw.map(word => word.status), ["KNOWN", "UNKNOWN"]);
+});

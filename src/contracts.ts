@@ -33,7 +33,11 @@ export type WordMark = { word: string; reading: string; status: (typeof wordStat
 export type Token = { text: string; word: boolean; lemma?: string };
 export type SplitLines = (texts: string[], names: readonly string[]) => Promise<Token[][]>;
 export type WordQuestion = { kind: "word" | "cut"; before: string; target: string; after: string; options: string[] };
-export type MarkWord = (mark: WordMark) => Promise<void>;
+export type MarkWord = {
+  preview: (mark: WordMark) => (() => void) | undefined;
+  save: (mark: WordMark) => Promise<void>;
+  refresh: () => void;
+};
 
 export type GeneratedAction =
   | { action: "state" | "make" | "celebrated" }

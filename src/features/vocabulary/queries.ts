@@ -1,10 +1,10 @@
-import { api, japaneseText, loadAsset, type SplitLines, type WordPiece, type WordQuestion } from "../../contracts.ts";
+import { api, japaneseText, loadAsset, type SplitLines, type WordMark, type WordPiece, type WordQuestion } from "../../contracts.ts";
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { annotator } from "./annotate.ts";
 import { captionWords, variantKeys } from "./coverage.ts";
-import { variantsQuery, wordsQuery } from "./data.ts";
-import { post, progressQuery } from "./learning.ts";
+import { applyMark, indexWords, variantsQuery, wordsQuery } from "./data.ts";
+import { post, progressQuery, summarize } from "./learning.ts";
 
 export function useVocabulary() {
   const { data, error } = useQuery(wordsQuery);
@@ -23,6 +23,25 @@ export function useCaptionAnnotator() {
     () => data && annotator(captionWords(data.words, progress, keys)),
     [data, progress, keys],
   );
+}
+
+export function previewMark(client: QueryClient, mark: WordMark) {
+  const words = client.getQueryData(wordsQuery.queryKey)?.words;
+  const applied = words && applyMark(words, mark, fields => ({ ...fields, id: "marked:" + fields.word }));
+  if (!applied) return;
+  const { id } = applied.after;
+  for (const { queryKey } of [wordsQuery, progressQuery]) void client.cancelQueries({ queryKey });
+  const score = client.getQueryData(progressQuery.queryKey)?.map.get(id);
+  function rescore(restored: NonNullable<typeof score>[]) {
+    client.setQueryData(progressQuery.queryKey, current => current &&
+      summarize({ reviews: [...Array.from(current.map.values()).filter(review => review.id !== id), ...restored] }));
+  }
+  client.setQueryData(wordsQuery.queryKey, indexWords(applied.words));
+  if (score) rescore([]);
+  return () => {
+    client.setQueryData(wordsQuery.queryKey, current => current && indexWords(applied.revert(current.words)));
+    if (score) rescore([score]);
+  };
 }
 
 function lazily(load: () => Promise<SplitLines>): SplitLines {
