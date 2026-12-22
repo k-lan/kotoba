@@ -5,6 +5,7 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "vite",
+    "samples": "vite --config tools/samples/vite.config.mjs",
     "clean": "node tools/clean.mjs",
     "desktop:bundle": "vite build && node tools/desktop/build.mjs",
     "desktop": "pnpm desktop:bundle && electron .build/desktop/stage",

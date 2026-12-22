@@ -22,8 +22,12 @@ function run(label, file, ...args) {
 async function build() {
   await run("Web", binary("vite"), "build", "--logLevel", "error");
   await run("Worker", process.execPath, "tools/build-worker.mjs");
+  async function cloudflare() {
+    if (!web) await run("Previews", process.execPath, "tools/previews.mjs");
+    await run("Cloudflare", binary("cf"), "build", "--mode", "release");
+  }
   await Promise.all([
-    run("Cloudflare", binary("cf"), "build", "--mode", "release"),
+    cloudflare(),
     !web && run("Desktop", process.execPath, "tools/desktop/build.mjs"),
   ]);
 }

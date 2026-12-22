@@ -1,6 +1,7 @@
 import { api, pagePaths } from "../src/contracts.ts";
-import { quickTranslation, translationModel, type ModelConfig } from "./translate.ts";
-import { subtitleBreaks, transcribe, type SpeechConfig } from "./subtitles.ts";
+import { readKey, type StoredKeys } from "./keys.ts";
+import { quickTranslation, translationModel } from "./translate.ts";
+import { subtitleBreaks, transcribe } from "./subtitles.ts";
 import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
 import { create, dictionaryTarget, savedCards, undoCreation } from "./create.ts";
@@ -8,7 +9,14 @@ import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, home, media, rate, stats, today, undo } from "./study.ts";
 
-interface Env extends ModelConfig, SpeechConfig { ASSETS:Fetcher; DB:D1Database; MEDIA:R2Bucket }
+export interface Env extends StoredKeys {
+  AI?: Ai;
+  ANTHROPIC_MODEL?: string;
+  AZURE_SPEECH_REGION?: string;
+  ASSETS: Fetcher;
+  DB: D1Database;
+  MEDIA: R2Bucket;
+}
 declare const FILES: Record<string,string>;
 
 function asset(path: string) {
@@ -39,9 +47,15 @@ async function route(request: Request, env: Env) {
   if (request.method === "POST") {
     if (path === api.logout) return logout(request, DB);
     if (path === api.translate) return quickTranslation(env.AI, request);
-    if (path === api.speech) return transcribe(env, request);
+    if (path === api.speech) {
+      const key = await readKey(env, "AZURE_KEY");
+      return transcribe(key ? { ...env, AZURE_SPEECH_KEY: key } : {}, request);
+    }
     if (path === api.subtitleBreaks) return subtitleBreaks(env.AI, request);
-    if (path === api.expressions) return expressions(DB, request, translationModel(env));
+    if (path === api.expressions) {
+      const key = await readKey(env, "ANTHROPIC_KEY");
+      return expressions(DB, request, translationModel(key ? { ...env, ANTHROPIC_API_KEY: key } : {}));
+    }
     if (path === api.dictionary) return dictionaryHistory(DB);
     if (path === api.events) return ingest(DB,request);
     if (path === api.examples) return examples(DB, request);
