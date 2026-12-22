@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createEmptyCard } from "ts-fsrs";
 import { api } from "../src/contracts.ts";
+import { madeMessage } from "../src/features/study/card.ts";
 import { memoryD1 } from "../tools/dev/d1.mjs";
 import { addModel } from "./database.mjs";
 import { dayStart } from "../worker/daily.ts";
@@ -247,6 +248,25 @@ test("a provider outage stops the run and leaves nothing half made", async t => 
   assert.doesNotMatch(JSON.stringify(log.mock.calls.map(call => call.arguments)), /synthetic/);
   env.AZURE_KEY = undefined;
   assert.equal(await act({ action: "make" }), 503);
+});
+
+test("making cards says when they failed, not that there are none", async t => {
+  const { act, behavior } = setup(t, words.slice(0, 15));
+  const press = async () => madeMessage(await act({ action: "make" }));
+  const failure = "カードを作成できませんでした。もう一度お試しください。";
+  behavior.azure = 500;
+  assert.equal(await press(), failure);
+  behavior.azure = 200;
+  const { sentence } = behavior;
+  behavior.sentence = () => { throw new Error("Claude is down"); };
+  assert.equal(await press(), failure);
+  behavior.sentence = () => written("公園を見た。", "公園 を 見た/見る");
+  assert.equal(await press(), failure);
+  behavior.sentence = (word, input) => word === words[5][0] ? written("公園を見た。", "公園 を 見た/見る") : sentence(word, input);
+  assert.equal(await press(), "4枚作成しました。1枚は作成できませんでした。");
+  behavior.sentence = sentence;
+  assert.equal(await press(), "5枚作成しました。");
+  assert.equal(await press(), "新しいカードはありません。");
 });
 
 test("the celebration waits for the last new card and shows once", async t => {
