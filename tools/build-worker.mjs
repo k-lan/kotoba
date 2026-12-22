@@ -11,7 +11,7 @@ const files = {
   "/index.html": readFileSync(".build/web/index.html","utf8"),
 };
 files["/dictionary-sw.js"] = await offlineWorker(".build/web/assets", files["/index.html"]);
-await build({...bundle,entryPoints:["worker/index.ts"],define:{FILES:JSON.stringify(files)},outfile:".build/worker/index.mjs"});
+await build({...bundle,entryPoints:["worker/entry.ts"],external:["cloudflare:workers"],define:{FILES:JSON.stringify(files)},outfile:".build/worker/index.mjs"});
 
 const assets = ".build/web/assets/";
 const names = readdirSync(assets);

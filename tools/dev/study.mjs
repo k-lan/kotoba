@@ -6,6 +6,8 @@ import { origin } from "../../worker/auth.ts";
 import worker from "../../worker/index.ts";
 import { memoryD1 } from "./d1.mjs";
 
+const stored = { ANTHROPIC_API_KEY: "ANTHROPIC_KEY", AZURE_SPEECH_KEY: "AZURE_KEY" };
+
 function examples(db) {
   for (const [word, reading, suffix] of [["朝", "あさ", "になった。"], ["雨", "あめ", "が降っている。"]]) {
     const detail = [word, reading, "", "", "", ""];
@@ -17,6 +19,8 @@ function examples(db) {
 }
 
 export function studyFixture({ sample = false, modelConfig = {} } = {}) {
+  const bindings = Object.fromEntries(Object.entries(modelConfig).map(([name, value]) =>
+    name in stored ? [stored[name], { get: async () => value }] : [name, value]));
   const DB = memoryD1();
   const packs = new Map();
   const MEDIA = {
@@ -49,7 +53,7 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
     },
     handle(request) {
       request.headers.set("Cookie", "__Host-kotoba=" + token);
-      return worker.fetch(request, { DB, MEDIA, ...modelConfig });
+      return worker.fetch(request, { DB, MEDIA, ...bindings });
     },
   };
 }

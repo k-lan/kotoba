@@ -39,9 +39,9 @@ Open an entry for its own page with the suggestions and terms. Tap a word in a J
 
 ### Translation setup
 
-- Apply `migrations/0011_expressions.sql` to the existing D1 database before deploying. In Cloudflare Workers & Pages, open **kotoba → Settings → Variables and Secrets** and add `ANTHROPIC_API_KEY` as a **Secret**. The expressions feature reads it at runtime. A variable under **Build** is only available during the build.
-- For local translation, put `ANTHROPIC_API_KEY=…` in the ignored `.env.local` at the repository root and restart `pnpm dev`. Use a private localhost server. Development data resets on restart. Without a key, saving, browsing and importing work and the tests simulate the provider.
-- The Vercel AI SDK calls Anthropic directly. The model defaults to `claude-opus-5-5`. Set `ANTHROPIC_MODEL` in `.env.local` for development or add an `ANTHROPIC_MODEL` text binding in `cloudflare.config.ts` for production. To switch providers, change `translationModel` in `worker/translate.ts` to return another SDK language model and update its secret and the in-app disclosure.
+- Apply `migrations/0011_expressions.sql` to the existing D1 database before deploying. The Claude key comes from Secrets Store. See [Provider keys](#provider-keys).
+- `pnpm dev` runs without a key. Saving, browsing and importing work, and the tests simulate the provider. Development data resets on restart.
+- The Vercel AI SDK calls Anthropic directly. The model defaults to `claude-opus-5-5`. Add an `ANTHROPIC_MODEL` text binding in `cloudflare.config.ts` to change it. To switch providers, change `translationModel` in `worker/translate.ts` to return another SDK language model and update its secret and the in-app disclosure.
 
 ## Mac desktop app
 
@@ -151,7 +151,7 @@ The player records only selected clips and skips ads and protected video. Naviga
 
 In the **字幕** panel, choose **AI字幕** on a normal YouTube watch page, even when captions already exist. The app checks its local cache first. For a new transcription, confirm the estimated charge and audio upload. **中止** stops pending work. An upload already sent may still be billed. Choose **YouTube** to return to the original track, or **再生成** for a fresh paid transcription. Use only videos you have permission to save and send for transcription. Sign-in-only videos, protected or live streams and videos longer than 119 minutes are unsupported.
 
-Configure the **kotoba** Worker once in Cloudflare under **Settings → Variables and Secrets**. Add `AZURE_SPEECH_KEY` as a Secret. The `AZURE_SPEECH_REGION` text binding in `cloudflare.config.ts` must match the [Azure Speech resource](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe) and currently uses `westus2`. Both Macs use their existing authenticated Kotoba sessions. They never receive the provider key. Deploy the updated Worker and rebuild the desktop shell on each Mac. Install yt-dlp, FFmpeg and ffprobe on both.
+The Azure key comes from Secrets Store. See [Provider keys](#provider-keys). The `AZURE_SPEECH_REGION` text binding in `cloudflare.config.ts` must match the [Azure Speech resource](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe) and currently uses `westus2`. Both Macs use their existing authenticated Kotoba sessions. They never receive the provider key. Deploy the updated Worker and rebuild the desktop shell on each Mac. Install yt-dlp, FFmpeg and ffprobe on both.
 
 The app prefers Japanese audio and falls back to other available audio without browser cookies. It sends compressed audio through the authenticated Worker to Microsoft. The Worker streams the audio without saving it to D1 or R2. Cloudflare Workers AI sees transcript fragments and suggests sentence boundaries. Local rules preserve the recognized text and use pauses, speaker changes and punctuation to refine clips.
 
@@ -180,7 +180,70 @@ The mining model uses seconds for cues, clip bounds and frame times. A source su
 
 Captions appear at once with the local splitter. When a track is Japanese, `src/features/vocabulary/doubts.ts` then lists the words with several dictionary entries (いった as 行く or 言う) and the cuts `Intl.Segmenter` disagrees with. The authenticated Worker sends each of these with up to one neighbouring line on either side to Gemini Decision 2, which picks an entry, a cut or neither. Answers below 0.8 confidence leave the local result in place, as does any failure. YouTube captions, AI subtitles and MKV or external files all take this path. Captions read from the YouTube player itself, used only when no timed track is available, keep the local result.
 
-The Mac app stores answers in `word-senses.json` in its data folder, keyed by a hash of the question, so replaying a video sends nothing. Add `GEMINI_API_KEY` as a Secret on the Worker. Use a key from a paid project: Google may use free tier requests to improve its products, and the free tier allows only 50,000 tokens a minute. Without the secret the local splitter works alone.
+The Mac app stores answers in `word-senses.json` in its data folder, keyed by a hash of the question, so replaying a video sends nothing. The key comes from Secrets Store. See [Provider keys](#provider-keys). Use a key from a paid project: Google may use free tier requests to improve its products, and the free tier allows only 50,000 tokens a minute. Without a key the local splitter works alone.
+
+## Provider keys
+
+Every provider key lives in one place: **Cloudflare dashboard → Secrets Store**, in the account that owns the **kotoba** Worker. Secrets Store never shows a value again after saving. Keep the originals with each provider or in a password manager. Never put a value in the repository, a chat, a command or a log.
+
+| Secret name | Worker binding | Used for |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | `ANTHROPIC_KEY` | Missed expressions and sample sentences |
+| `AZURE_SPEECH_KEY` | `AZURE_KEY` | Generated subtitles and sample audio |
+| `GEMINI_API_KEY` | `GEMINI_KEY` | Ambiguous subtitle words |
+
+`cloudflare.config.ts` holds the store ID and the bindings. Neither is secret. `AZURE_SPEECH_REGION` is a plain text binding there. Worker code reads keys only through `readKey` in `worker/keys.ts`.
+
+### How each environment gets a key
+
+- **Production** reads Secrets Store through its bindings.
+- **Local tools** never receive a key. `pnpm samples` starts a helper on `127.0.0.1:8788` that calls the `Samples` export of the deployed Worker through a remote binding. The binding needs a Cloudflare sign-in for this account. `Samples` has no public route. It accepts one standard Japanese voice with up to 120 characters, or one word to write a sentence for.
+- **`pnpm dev`, tests and GitHub Actions** use no real keys. Tests use the value `synthetic`.
+- **Previews** bind the same three secrets from the same store. See [Previews](#previews).
+- **Mac app** calls the production Worker with its Kotoba session.
+
+### Previews
+
+`cloudflare.config.ts` returns separate bindings when `isPreview` is true. A Preview gets the three provider keys, `AZURE_SPEECH_REGION` and the web assets. It has no `DB`, `MEDIA` or `AI` binding, so it can't read or change cards, sessions or recordings. `pnpm check` builds the Preview configuration and fails if a binding is added or a preview URL is enabled.
+
+- Preview URLs stay off through `previewUrls: false` and `workersDev: false`. A Preview upload follows the setting already on the Worker.
+- A Preview can't be used as a working copy of the app yet. The Worker answers only `https://fluffest.com` and needs `DB` to check a session. Testing in a Preview needs its own database, sign-in origin and protected URL.
+- Code in a Preview can use the real keys and spends the same free allowances. Upload only branches you trust.
+- A service binding always calls the deployed Worker, so `pnpm samples` reaches production and never a Preview.
+- Don't add keys to **Previews Base** in the dashboard. The bindings come from the configuration file.
+
+### Prerequisites
+
+- To add or edit a secret: the Super Administrator or Secrets Store Admin role. Give each secret the **Workers** scope.
+- To deploy the bindings: the Super Administrator or Secrets Store Deployer role, or an API token with **Account Secrets Store Edit**. The token used by Workers Builds needs this too.
+- For `pnpm samples`: Node 24, a deployed Worker that includes `Samples`, and `./node_modules/.bin/cf auth login`.
+
+### Billing
+
+Anthropic and Azure must never bill separately. The account settings enforce this, not the code. Check them before replacing a key:
+
+- **Anthropic:** the key's organization uses promotional credits and has auto-reload off. Requests stop when the organization has no credits left.
+- **Azure Speech:** the resource stays on **Free (F0)**. Sample audio uses only standard `Neural` voices, because the free allowance doesn't list HD or MAI voices.
+
+Gemini uses a paid project, so subtitle checks are billed there.
+
+### Add or replace a key
+
+1. In **Secrets Store**, create or edit the secret under the exact name above.
+2. For a new provider, add it to `StoredKeys` in `worker/keys.ts`, bind it under `shared` in `cloudflare.config.ts`, add it to `tools/previews.mjs` and add a row to the table.
+3. Create the secret before deploying a binding that refers to it.
+
+### Verify without showing values
+
+- **Names and scopes:** open **Secrets Store** in the dashboard, or run `./node_modules/.bin/cf secrets-store secrets list --store-id <STORE_ID>`. It returns metadata only.
+- **Bindings:** open **kotoba → Settings → Bindings** and look for the three binding names.
+- **Preview bindings:** run `pnpm check`. It reads the built Preview configuration and makes no Cloudflare calls.
+- **Failures:** the Worker logs `Secrets Store could not read <binding>` and the feature responds as if its key is unset.
+- **Live check:** with `pnpm samples` running, this uses a few characters of the free Azure allowance and saves the audio. An error is saved as JSON.
+
+```sh
+curl -H 'Content-Type: application/json' -d '{"text":"こんにちは。","voice":"ja-JP-NanamiNeural"}' -o private/voice.mp3 http://127.0.0.1:8788/
+```
 
 ## Hosting
 
