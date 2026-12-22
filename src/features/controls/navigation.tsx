@@ -13,7 +13,7 @@ const destinationStyle =
 
 export function Destinations({ current, go }: { current: string; go: (to: string) => void }) {
   return (
-    <div className="flex h-11 items-center gap-1">
+    <div className="-ml-3 flex h-11 items-center gap-1">
       {destinations.map(({ to, label }) => (
         <button key={to} type="button" className={destinationStyle} aria-current={to === current ? "page" : undefined} onClick={() => go(to)}>
           {label}
