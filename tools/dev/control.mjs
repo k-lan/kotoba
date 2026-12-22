@@ -8,6 +8,7 @@ const help = `Drive the real app with sample data. One session per checkout stay
 
   ./run control open [app|web]        Start it hidden. app: Mac app, on a Mac only. web: website, anywhere
        --phone                        Phone-sized window (web)
+       --size 780x560                 Window size. The app's smallest is 780x560
        --live                         Real YouTube instead of the stand-in video (app)
   ./run control doctor                Is a session up, which kind, and has it logged errors
   ./run control snapshot              Every visible role and name, including the YouTube overlay
@@ -33,7 +34,7 @@ function read() {
     return parseArgs({
       allowPositionals: true,
       options: {
-        phone: { type: "boolean" }, live: { type: "boolean" }, help: { type: "boolean", short: "h" },
+        phone: { type: "boolean" }, live: { type: "boolean" }, size: { type: "string" }, help: { type: "boolean", short: "h" },
         role: { type: "string" }, nth: { type: "string" }, view: { type: "string", default: "main" },
       },
     });
@@ -204,13 +205,14 @@ async function open(kind = "app") {
   if (!["app", "web"].includes(kind)) throw new Error("Open app or web");
   if (kind === "app" && process.platform !== "darwin")
     throw new Error("The Mac app and mining are tested only on the user's Mac. Use ./run control open web here, and say mining is unverified");
+  if (flags.size && !/^\d{3,4}x\d{3,4}$/.test(flags.size)) throw new Error("Give --size as widthxheight, such as 780x560");
   const current = session();
   if (current) throw new Error("A " + current.kind + " session is already open. Use it, or run ./run control close");
   mkdirSync(state, { recursive: true });
   prepare(process.execPath, "node_modules/electron/install.js");
   if (kind === "app") prepare("pnpm", "desktop:bundle");
   const log = openSync(".build/control.log", "w");
-  const child = spawn(process.execPath, ["tools/dev/app.mjs", kind, "--hidden", ...(flags.live ? ["--live"] : []), ...(flags.phone ? ["--phone"] : [])],
+  const child = spawn(process.execPath, ["tools/dev/app.mjs", kind, "--hidden", ...(flags.live ? ["--live"] : []), ...(flags.phone ? ["--phone"] : []), ...(flags.size ? ["--size", flags.size] : [])],
     { detached: true, stdio: ["ignore", log, log] });
   child.unref();
   const started = await until(() => {

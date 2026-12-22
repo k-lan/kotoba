@@ -17,6 +17,8 @@ Don't write a new Playwright or Electron script. If the CLI can't do something, 
 | `./run control open app --live` | The same with real YouTube. Playback can be refused without a sign-in |
 | `./run control open web` | The website, as deployed. Add `--phone` for phone size |
 
+Add `--size 780x560` to either to check another window size. That is the Mac app's smallest.
+
 In a cloud session, use `open web` for review, vocabulary, the menu and layout. `open app` and mining run only on the user's Mac, so report mining as unverified. Install the display packages first:
 
 ```sh
