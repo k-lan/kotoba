@@ -1,9 +1,5 @@
-import { hidden, normalize, type Word } from "./data.ts";
+import { hidden, key as spelling, normalize, type Word } from "./data.ts";
 import type { Progress } from "./learning.ts";
-
-function spelling(word: Word) {
-  return normalize(word.word.trim()) + "\n" + normalize(word.reading.trim() || word.word.trim());
-}
 
 export function variantKeys(words: Word[], groups: [string, ...string[]][]) {
   const keys = new Map<string, string>();
@@ -24,7 +20,6 @@ export function coverage(words: Word[], progress: Progress | undefined, variants
   const members = new Map<string,Word[]>();
   let heard = 0;
   let estimate = 0;
-  let overlaps = 0;
   for (const word of words) {
     if (hidden(word)) continue;
     const exact = spelling(word);
@@ -37,7 +32,6 @@ export function coverage(words: Word[], progress: Progress | undefined, variants
   for (const group of members.values()) {
     let marked = 0;
     let level = 0;
-    let knownRows = 0;
     let confirmed = false;
     for (const word of group) {
       const score = progress?.map.get(word.id);
@@ -48,7 +42,6 @@ export function coverage(words: Word[], progress: Progress | undefined, variants
       }
       const known = heardWord || progress?.category(word.id) === "安定" ||
         (word.status.toUpperCase() === "KNOWN" && !score?.misses && !score?.hard);
-      if (known) knownRows++;
       const value = known ? 2 : score || word.status.toUpperCase() === "DECK" ? 1 : 0;
       const order = word.marked ?? 0;
       if (order > marked || (order === marked && value > level)) {
@@ -58,10 +51,9 @@ export function coverage(words: Word[], progress: Progress | undefined, variants
     }
     if (confirmed) heard++;
     if (level === 2) estimate++;
-    overlaps += Math.max(0,knownRows-1);
     for (const word of group) states.set(word.id, level === 2 ? "習得済み" : level === 1 ? "学習中" : "未習得");
   }
-  return { states, listening, keys, members, overlaps, heard, estimate };
+  return { states, listening, keys, members, heard, estimate };
 }
 
 export function captionWords(words: Word[], progress: Progress | undefined, variants?: Map<string,string>) {

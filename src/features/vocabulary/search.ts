@@ -1,6 +1,6 @@
 import type { coverage } from "./coverage.ts";
-import { type indexWords, noise, normalize, type Word } from "./data.ts";
-import { type directory, key } from "./directory.ts";
+import { distinct, type indexWords, key, noise, normalize, type Word } from "./data.ts";
+import type { directory } from "./directory.ts";
 import type { Progress } from "./learning.ts";
 import type { Hit } from "./lexicon.ts";
 
@@ -22,17 +22,14 @@ export function searchWords({ data, counts, expressions, progress, terms, query,
     if (!w) return statusFilter === "すべて" || statusFilter === "未習得";
     const state = counts.states.get(w.id);
     if (!state) return false;
-    if (statusFilter === "推定語彙") return state === "習得済み";
     if (statusFilter === "聞き取り") return counts.listening.has(w.id);
     return statusFilter === "すべて" || state === statusFilter;
   }
   let statusMatch = false;
-  const unknown = new Set<string>();
   const groups: [Word[], Word[], Word[]] = [[], [], []];
   for (const { word: w, fields } of data?.index ?? []) {
     const status = counts.states.get(w.id) ?? "";
     if (query && status.includes(query)) statusMatch = true;
-    if (status === "未習得") unknown.add(counts.keys.get(w.id) ?? w.id);
     if (!matches(w)) continue;
     if (!query || fields.includes(query)) groups[0].push(w);
     else if (fields.some((f) => f.startsWith(query))) groups[1].push(w);
@@ -41,21 +38,15 @@ export function searchWords({ data, counts, expressions, progress, terms, query,
   }
   const parts = !statusMatch && terms?.length ? terms : undefined;
   const profile = ({ word }: Hit) =>
-    data?.bySpelling.get(normalize(word.written) + "\n" + normalize(word.reading));
+    data?.bySpelling.get(key({ word: word.written, reading: word.reading }));
   const sentence = parts?.filter(hit => {
     const w = profile(hit);
     return w ? matches(w) : !noise(hit.word.written) && !data?.suppressed.has(normalize(hit.word.written)) && matches();
   });
   const linked = sentence && new Set(sentence.map(profile));
-  const seen = new Set<string>();
-  for (const item of linked ?? []) if (item) seen.add(counts.keys.get(item.id) ?? item.id);
-  const hits = groups.flat().filter(w => {
-    if (linked?.has(w)) return false;
-    const key = counts.keys.get(w.id) ?? w.id;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const identify = (word: { id: string }) => counts.keys.get(word.id) ?? word.id;
+  const seen = new Set([...linked ?? []].flatMap(item => item ? [identify(item)] : []));
+  const hits = distinct(groups.flat().filter(w => !linked?.has(w)), identify, seen);
   const extra = query && statusFilter === "すべて" && group === "すべての習熟度"
     ? [...expressions.values()].filter(term => !data?.bySpelling.has(key(term)) &&
         [term.word,term.reading,term.meaning].some(value => normalize(value).includes(query)))
@@ -70,5 +61,5 @@ export function searchWords({ data, counts, expressions, progress, terms, query,
     hits.sort((a, b) => score(b) - score(a));
     sentence?.sort((a, b) => score(profile(b)) - score(profile(a)));
   }
-  return { hits, sentence, profile, extra, unknown: unknown.size, count };
+  return { hits, sentence, profile, extra, count };
 }

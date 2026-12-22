@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { database } from "./database.mjs";
+import { addModel, database } from "./database.mjs";
 import { createHash } from "node:crypto";
 import { origin, authenticate, session, logout } from "../worker/auth.ts";
-import { createEmptyCard, generatorParameters } from "ts-fsrs";
-import { edit, home, media, rate, stats, today, undo } from "../worker/study.ts";
+import { createEmptyCard } from "ts-fsrs";
+import { edit, media, rate, stats, today, undo } from "../worker/study.ts";
 import worker from "../worker/index.ts";
 
 const hash = value => createHash("sha256").update(value).digest("hex");
@@ -19,7 +19,7 @@ test("private API and app bundles require a session", async () => {
   const DB = database();
   DB.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
   DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash("expired"),"a",Date.now()-1);
-  for (const path of ["/logout","/api/expressions","/api/dictionary","/api/create","/api/create/undo","/api/progress","/api/profile","/api/word","/api/events","/api/home","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js","/dictionary-sw.js","/assets/offline/version.bin"]) {
+  for (const path of ["/logout","/api/expressions","/api/dictionary","/api/create","/api/create/undo","/api/progress","/api/profile","/api/word","/api/events","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js","/dictionary-sw.js","/assets/offline/version.bin"]) {
     const response = await worker.fetch(new Request(origin+path, {method:"POST",headers:{origin}}),{DB});
     assert.equal(response.status,401);
     assert.match(response.headers.get("Cache-Control"), /no-store/);
@@ -76,18 +76,16 @@ test("the signed-out page has no product identity", () => {
 });
 
 test("buffer the remaining cards and undo only the latest unchanged rating once", async () => {
-  const db = database();
-  for (const name of ["0001_study","0003_fsrs","0005_lookup","0007_intelligence","0008_evidence","0009_language"])
-    db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
-  db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
+  const db = database("0001_study","0003_fsrs","0005_lookup","0007_intelligence","0008_evidence","0009_language");
+  addModel(db);
   const before = createEmptyCard(new Date(1000));
   for (const id of ["a","b","c","d","e","f","g","h"]) {
     db.sql.prepare("INSERT INTO cards(id,sentence,created_ms) VALUES(?,?,0)").run(id,id);
     db.sql.prepare("INSERT INTO schedules VALUES(?,'reading',0,1000,?,0)").run(id,JSON.stringify(before));
   }
   const view = async () => (await today(db)).json();
-  assert.deepEqual(await (await home(db)).json(),{due:8,reviewed:0,wake:null});
   const first = await view();
+  assert.deepEqual([first.due,first.reviewed,first.wake],[8,0,null]);
   assert.deepEqual(first.upcoming.map(n => n.ja), ["b","c","d","e","f","g","h"]);
   const submit = (id,revision=0) => rate(db,post({id,revision,rating:3,elapsedMs:3500}));
   const a = await (await submit("a")).json();
@@ -132,8 +130,7 @@ test("serve the compact image range and retain original media fallback", async (
 });
 
 test("edit note text without changing media or schedule and reject stale saves", async () => {
-  const db = database();
-  db.sql.exec(readFileSync("migrations/0001_study.sql","utf8"));
+  const db = database("0001_study");
   db.sql.exec("INSERT INTO cards VALUES('a','一','旧','first','a.mp3','a.jpg',0)");
   db.sql.exec("INSERT INTO schedules VALUES('a','listening',7,999,'{}')");
   const before = { ja:"一",target:"旧",definition:"first" };
@@ -149,10 +146,8 @@ test("edit note text without changing media or schedule and reject stale saves",
 });
 
 test("rank due cards by risk while excluding future and suspended reviews", async () => {
-  const db = database();
-  for (const name of ["0001_study","0003_fsrs","0005_lookup","0007_intelligence","0008_evidence","0009_language"])
-    db.sql.exec(readFileSync("migrations/"+name+".sql","utf8"));
-  db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
+  const db = database("0001_study","0003_fsrs","0005_lookup","0007_intelligence","0008_evidence","0009_language");
+  addModel(db);
   const now = Date.now();
   function add(id,stability,overdue,suspended=0,state=2) {
     const due = now-overdue*86400000;

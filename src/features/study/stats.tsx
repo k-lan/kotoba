@@ -1,17 +1,25 @@
 import type { ReactNode } from "react";
-import { Placeholder } from "../../ui.tsx";
+import { Placeholder, weekday } from "../../ui.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { statsQuery, type Today } from "./queries.ts";
+import { statsQuery, type Day, type Today } from "./queries.ts";
+
+function summarize(days: Day[]) {
+  const sum = (key: Exclude<keyof Day, "day">) => days.reduce((n, day) => n + day[key], 0);
+  const total = sum("total");
+  return {
+    total,
+    elapsed: sum("elapsed"),
+    timed: sum("timed"),
+    accuracy: Math.round((100 * (total - sum("again"))) / total) + "%",
+    peak: Math.max(1, ...days.map((day) => day.total)),
+  };
+}
 
 export default function Stats({ card, busy, loading }: { card: Today | undefined; busy: boolean; loading: ReactNode }) {
   const { data: days, error } = useQuery({ ...statsQuery, enabled: !busy });
   if (!days) return error ? <p>統計を読み込めませんでした。</p> : loading;
-  const total = days.reduce((sum, d) => sum + d.total, 0);
-  const again = days.reduce((sum, d) => sum + d.again, 0);
-  const peak = Math.max(1, ...days.map((d) => d.total));
+  const { total, elapsed, timed, accuracy, peak } = summarize(days);
   const today = days.at(-1);
-  const elapsed = days.reduce((sum, d) => sum + d.elapsed, 0);
-  const timed = days.reduce((sum, d) => sum + d.timed, 0);
   const average = (ms: number, count: number) => (count ? (ms / count / 1000).toFixed(1) + "秒/枚" : "—");
   return (
     <>
@@ -33,7 +41,7 @@ export default function Stats({ card, busy, loading }: { card: Today | undefined
             </div>
           ))}
         </section>
-        直近7日間 · {total}回{total ? " · 正答率 " + Math.round((100 * (total - again)) / total) + "%" : ""}
+        直近7日間 · {total}回{total ? " · 正答率 " + accuracy : ""}
         {days.map((day) => (
           <div key={day.day}>
             {day.day}
@@ -51,17 +59,10 @@ export default function Stats({ card, busy, loading }: { card: Today | undefined
   );
 }
 
-const weekday = new Intl.DateTimeFormat("ja-JP", { weekday: "short", timeZone: "Asia/Tokyo" });
-
 export function Week({ loading }: { loading: ReactNode }) {
   const { data: days, error } = useQuery(statsQuery);
   if (!days) return error ? <div className="h-29 w-51" /> : loading;
-  const total = days.reduce((sum, d) => sum + d.total, 0);
-  const again = days.reduce((sum, d) => sum + d.again, 0);
-  const elapsed = days.reduce((sum, d) => sum + d.elapsed, 0);
-  const timed = days.reduce((sum, d) => sum + d.timed, 0);
-  const peak = Math.max(1, ...days.map((d) => d.total));
-  const now = Date.now();
+  const { total, elapsed, timed, accuracy, peak } = summarize(days);
   return (
     <div id="week" className="w-51 text-xs text-subtle">
       <div className="flex items-end gap-5">
@@ -76,7 +77,7 @@ export function Week({ loading }: { loading: ReactNode }) {
                 />
               </span>
               <span className={last ? "font-semibold text-ink" : ""}>
-                {weekday.format(now - (days.length - 1 - i) * 86400000)}
+                {weekday(days.length - 1 - i)}
               </span>
             </div>
           );
@@ -87,7 +88,7 @@ export function Week({ loading }: { loading: ReactNode }) {
         {total > 0 && (
           <>
             {" · 正答率 "}
-            <strong className="font-semibold text-ink">{Math.round((100 * (total - again)) / total)}%</strong>
+            <strong className="font-semibold text-ink">{accuracy}</strong>
           </>
         )}
         {timed > 0 && (

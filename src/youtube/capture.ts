@@ -1,3 +1,4 @@
+import { inOrder } from "../contracts.ts";
 import { youtubeOrigin, type Clip, type Source } from "../features/mining/index.ts";
 
 function recordable(video: HTMLVideoElement): video is HTMLVideoElement & { captureStream(): MediaStream } {
@@ -78,7 +79,7 @@ export function streamingSource(video: HTMLVideoElement, id: string, active: () 
   const position = video.currentTime;
   const rate = video.playbackRate;
   let last: { start: number; end: number; audio: File } | undefined;
-  let pending = Promise.resolve();
+  const queue = inOrder();
   async function capture(clip: Clip, cancel: AbortSignal) {
     const signal = AbortSignal.any([cancel, AbortSignal.timeout(90000)]);
     signal.throwIfAborted();
@@ -106,10 +107,6 @@ export function streamingSource(video: HTMLVideoElement, id: string, active: () 
   }
   return {
     duration: video.duration,
-    capture(clip, signal) {
-      const result = pending.then(() => capture(clip, signal));
-      pending = result.then(() => {}, () => {});
-      return result;
-    },
+    capture: (clip, signal) => queue(() => capture(clip, signal)),
   };
 }

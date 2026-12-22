@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { LoadingRows, Placeholder } from "../../ui.tsx";
+import { Loading, LoadingRows, Placeholder } from "../../ui.tsx";
 
 export const dictionaryTabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 export const wordRow =
@@ -10,8 +9,14 @@ export const wordTitle = "flex min-w-0 items-baseline gap-2 sm:w-1/4 sm:flex-col
 export const wordExample = "min-w-0 truncate font-card text-sm text-subtle sm:flex-1 sm:text-base sm:text-ink";
 export const wordSource = "hidden w-28 truncate text-sm text-subtle md:block";
 
-function Loading({ className, children }: { className?: string; children: ReactNode }) {
-  return <div role="status" aria-label="読み込み中…" className={className}>{children}</div>;
+export function TermText({ word, reading, meaning, className = "" }: { word: string; reading: string; meaning: string; className?: string }) {
+  return (
+    <span className="block min-w-0 flex-1 text-left">
+      <span className={"font-card text-lg " + className}>{word}</span>
+      {reading !== word && <span className="ml-2 text-sm text-subtle">{reading}</span>}
+      <span className="block text-sm text-subtle" lang="en">{meaning}</span>
+    </span>
+  );
 }
 
 export function WordsLoading() {

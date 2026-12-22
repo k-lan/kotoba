@@ -5,32 +5,21 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
-import { api, type CardPage, type SavedCard } from "../../contracts.ts";
-import { Button } from "../../ui.tsx";
+import { api, clock, type CardPage, type SavedCard } from "../../contracts.ts";
+import { Button, fileSource } from "../../ui.tsx";
 import { mediaQuery, post } from "./queries.ts";
 
 function stamp(card: SavedCard) {
   if (card.startMs === null)
     return new Date(card.created).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" });
-  const seconds = Math.floor(card.startMs / 1000);
-  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-}
-
-function preview(file: File | null | undefined) {
-  if (!file) return;
-  return (node: HTMLMediaElement | HTMLImageElement | null) => {
-    if (!node) return;
-    const url = URL.createObjectURL(file);
-    node.src = url;
-    return () => URL.revokeObjectURL(url);
-  };
+  return clock(card.startMs / 1000);
 }
 
 function Detail({ card }: { card: SavedCard }) {
   const image = useQuery(mediaQuery(card.image ?? ""));
   const audio = useQuery(mediaQuery(card.audio ?? ""));
-  const frame = useMemo(() => preview(image.data), [image.data]);
-  const clip = useMemo(() => preview(audio.data), [audio.data]);
+  const frame = useMemo(() => image.data ? fileSource(image.data) : undefined, [image.data]);
+  const clip = useMemo(() => audio.data ? fileSource(audio.data) : undefined, [audio.data]);
   return (
     <div className="flex flex-col gap-3 px-2 pt-1 pb-5 text-sm sm:pl-10">
       {card.target && <strong className="font-card text-xl font-medium text-oak">{card.target}</strong>}

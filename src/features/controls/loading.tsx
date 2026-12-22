@@ -1,15 +1,8 @@
-import type { ReactNode } from "react";
-import { Placeholder } from "../../ui.tsx";
+import { Loading, Placeholder, weekday } from "../../ui.tsx";
 
-const weekday = new Intl.DateTimeFormat("ja-JP", { weekday: "short", timeZone: "Asia/Tokyo" });
 const bars = [24, 40, 32, 52, 36, 46, 28];
 
-function Loading({ className, children }: { className?: string; children: ReactNode }) {
-  return <div role="status" aria-label="読み込み中…" className={className}>{children}</div>;
-}
-
 export function WeekLoading() {
-  const now = Date.now();
   return (
     <Loading className="w-51 text-xs text-subtle">
       <div className="flex items-end gap-5">
@@ -19,7 +12,7 @@ export function WeekLoading() {
               <span className="skeleton w-1.5" style={{ height }} />
             </span>
             <span className={i === bars.length - 1 ? "font-semibold text-ink" : ""}>
-              {weekday.format(now - (bars.length - 1 - i) * 86400000)}
+              {weekday(bars.length - 1 - i)}
             </span>
           </div>
         ))}

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button } from "../../ui.tsx";
+import { Button, pauseMedia } from "../../ui.tsx";
 
 export function Login({ desktop }: { desktop: Pick<Desktop, "login" | "onLogin"> }) {
   const [message, status] = useState("");
@@ -24,9 +24,7 @@ export function Login({ desktop }: { desktop: Pick<Desktop, "login" | "onLogin">
         if (!dialog) return;
         const show = () => {
           if (!dialog.open) dialog.showModal();
-          for (const player of document.querySelectorAll("video,audio")) {
-            if (player instanceof HTMLMediaElement) player.pause();
-          }
+          pauseMedia();
         };
         return desktop.onLogin(show);
       }}

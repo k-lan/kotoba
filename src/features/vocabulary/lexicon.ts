@@ -9,6 +9,8 @@ import {
   type Word as JishoWord,
 } from "@johnmorrisdotca/jisho/words";
 import { loadEntry, referenceOf } from "@johnmorrisdotca/jisho/entries";
+import { loadAsset, segmenter } from "../../contracts.ts";
+import { distinct } from "./data.ts";
 import { loadExamples } from "@johnmorrisdotca/jisho/examples";
 
 export type Word = Pick<JishoWord, "id" | "written" | "reading" | "forms" | "kinds" | "common" | "meaning">;
@@ -16,15 +18,7 @@ export { referenceOf };
 export type Hit = { word: Word; path: readonly string[]; surface?: string };
 const options = { mode: "unfiltered", limit: 20 } satisfies Parameters<typeof findByMeaning>[1];
 
-export function unique(hits: Hit[]) {
-  const seen = new Set<string>();
-  return hits.filter(({ word }) => {
-    const key = word.id + "/" + word.reading;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
+export const unique = (hits: Hit[]) => distinct(hits, ({ word }) => word.id + "/" + word.reading);
 
 async function exact(query: string): Promise<Hit[]> {
   const obligation = query.replace(/(なきゃ|なくちゃ)$/, "ない");
@@ -44,8 +38,6 @@ async function exact(query: string): Promise<Hit[]> {
     word.senses[0]?.glosses[0]?.toLowerCase().replace(/^to /, "") === query.toLowerCase();
   return unique([...meanings.filter((h) => direct(h.word)), ...matches, ...short, ...meanings]);
 }
-
-const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 
 function separateParticles(text: string) {
   return Array.from(segmenter.segment(text), ({ segment, index }) =>
@@ -94,17 +86,8 @@ export function pageFor(text: string) {
   return text ? foldKana(text.normalize("NFKC")).charCodeAt(0) % 256 : -1;
 }
 
-export async function loadPage(n: number): Promise<Headword[]> {
-  const response = await fetch("/assets/heads/" + n + ".json");
-  if (!response.ok) throw new Error();
-  return (await response.json()).entries;
-}
-
-export async function initials(): Promise<string[]> {
-  const response = await fetch("/assets/heads/initials.json");
-  if (!response.ok) throw new Error();
-  return response.json();
-}
+export const loadPage = async (n: number) => (await loadAsset<{ entries: Headword[] }>("heads/" + n)).entries;
+export const initials = () => loadAsset<string[]>("heads/initials");
 
 export function prefixes(rows: Headword[], text: string, byReading = false): Hit[] {
   const key = foldKana(text.normalize("NFKC"));

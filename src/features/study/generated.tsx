@@ -2,12 +2,12 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { PlayIcon } from "@phosphor-icons/react/Play";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
-import { api, type GeneratedAction, type GeneratedCard, type GeneratedState } from "../../contracts.ts";
+import { type GeneratedAction, type GeneratedCard, type GeneratedState } from "../../contracts.ts";
 import { Button, Switch } from "../../ui.tsx";
-import { post } from "./queries.ts";
+import { generate } from "./queries.ts";
 
 async function send<T>(action: GeneratedAction): Promise<T> {
-  return (await post(api.generated, JSON.stringify(action))).json();
+  return (await generate(action)).json();
 }
 
 function Row({ card, play }: { card: GeneratedCard; play: (name: string, report: (text: string) => void) => void }) {
@@ -16,7 +16,7 @@ function Row({ card, play }: { card: GeneratedCard; play: (name: string, report:
   const change = useMutation({
     mutationFn: async () => {
       if (receipt) {
-        await post(api.generated, JSON.stringify({ action: "restore", eventId: receipt } satisfies GeneratedAction));
+        await generate({ action: "restore", eventId: receipt });
         return undefined;
       }
       return (await send<{ eventId: string }>({ action: "reject", id: card.id })).eventId;
@@ -54,19 +54,20 @@ export default function GeneratedCards({ play, refresh, loading }: {
     queryFn: () => send<GeneratedState>({ action: "state" }),
     gcTime: 0,
   });
+  const shared = {
+    onMutate: () => setMessage(""),
+    onError: (error: Error) => setMessage(error.message),
+    onSettled: () => state.refetch(),
+  };
   const change = useMutation({
     mutationFn: (on: boolean) => send<GeneratedState>({ action: "switch", on }),
-    onMutate: () => setMessage(""),
-    onError: (error) => setMessage(error.message),
+    ...shared,
     onSuccess: refresh,
-    onSettled: () => state.refetch(),
   });
   const making = useMutation({
     mutationFn: () => send<{ made: number; failed: number }>({ action: "make" }),
-    onMutate: () => setMessage(""),
-    onError: (error) => setMessage(error.message),
+    ...shared,
     onSuccess: ({ made }) => setMessage(made ? made + "枚作成しました。" : "新しいカードはありません。"),
-    onSettled: () => state.refetch(),
   });
   if (state.isPending) return loading;
   if (!state.data) return <Button variant="ghost" onClick={() => void state.refetch()}>再読み込み</Button>;

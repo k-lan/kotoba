@@ -1,4 +1,4 @@
-import { tapZones } from "./gestures.ts";
+import { covers, tapZones } from "./gestures.ts";
 
 type Inputs = {
   pointer: { current: PointerEvent | undefined };
@@ -28,7 +28,7 @@ export function interactions({ pointer, editing, saving, shown, flip, rate, save
     if (
       !editing ||
       !(event.target instanceof Element) ||
-      event.target.closest('#sentenceEdit,#fields,#play,#desktop,dialog[open],[role="dialog"],[role="menu"]')
+      event.target.closest("#sentenceEdit,#fields,#play,#desktop," + covers)
     )
       return;
     event.preventDefault();
@@ -41,7 +41,7 @@ export function interactions({ pointer, editing, saving, shown, flip, rate, save
       event.altKey ||
       event.shiftKey ||
       event.repeat ||
-      document.querySelector('#desktop:not([hidden]),dialog[open],[role="dialog"],[role="menu"]')
+      document.querySelector("#desktop:not([hidden])," + covers)
     )
       return;
     const command = event.metaKey || event.ctrlKey;

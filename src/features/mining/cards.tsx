@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { undoWindowMs, type Creation } from "../../contracts.ts";
 import { timing, validate, type Save, type Selection, type UndoCreation } from "./model.ts";
+import { typing } from "./keys.ts";
 import { Editor } from "./editor.tsx";
 
 export function useCards(save: Save, undo: UndoCreation) {
@@ -57,8 +58,7 @@ export function useCards(save: Save, undo: UndoCreation) {
   useWindowKey(event => {
     if (editing || busy || !last) return;
     if (!event.isTrusted || event.defaultPrevented || event.isComposing || event.repeat ||
-      event.shiftKey || event.altKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" ||
-      (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]"))) return;
+      event.shiftKey || event.altKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" || typing(event.target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     undoLast();

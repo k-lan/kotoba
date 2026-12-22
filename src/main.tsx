@@ -1,6 +1,7 @@
 import { queueLookups, startLookupSync } from "./lookup-queue.ts";
 import { api } from "./contracts.ts";
-import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useState } from "react";
+import { Loading } from "./ui.tsx";
+import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -29,9 +30,9 @@ import {
   loadWeek,
 } from "./features/study/index.ts";
 import {
-  DictionaryLoading,
-  loadDictionary,
+  DictionaryView,
   LanguagePage,
+  lookupHistory,
   type Hit,
   refineLines,
   splitLines,
@@ -57,7 +58,6 @@ const review = createRoute({ getParentRoute: () => root, path: "/review", compon
 const Stats = lazy(loadStats);
 const Week = lazy(loadWeek);
 const GeneratedCards = lazy(loadGenerated);
-const Dictionary = lazy(loadDictionary);
 const RecentCards = lazy(loadRecentCards);
 const Mining = lazy(() => import("./features/mining/index.ts"));
 const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
@@ -73,6 +73,8 @@ const router = createRouter({
   routeTree: root.addChildren([home, review, mining, words]),
   defaultPendingMs: 0,
 });
+const staged = (loading: ReactNode, render: (loading: ReactNode) => ReactNode) => <Suspense fallback={loading}>{render(loading)}</Suspense>;
+const recentCards = staged(<RecentLoading />, (loading) => <RecentCards loading={loading} />);
 const StudyContext = createContext<ReturnType<typeof useShell> | null>(null);
 
 function usePage() {
@@ -155,15 +157,7 @@ function useShell() {
       return client.fetchQuery({
         queryKey: ["examples", term, reading, exclude],
         queryFn: async () => {
-          const response = await fetch(api.word, {
-            method: "POST",
-            body: JSON.stringify({ term, reading, exclude }),
-          });
-          if (!response.ok) throw new Error();
-          const result: {
-            examples: { sentence: string }[];
-            history: { skill: string; total: number; passed: number }[];
-          } = await response.json();
+          const result = await lookupHistory({ term, reading, exclude });
           return { ...result, examples: result.examples.map((e) => ({ sentence: cleanText(e.sentence) })) };
         },
       });
@@ -219,7 +213,7 @@ function Shell() {
   };
   return (
     <StudyContext.Provider value={page}>
-      {window.kotoba && <DesktopBar />}
+      {canMine && <DesktopBar />}
       <main
         className={
           "relative mx-auto flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] " +
@@ -252,32 +246,24 @@ function Shell() {
         <Outlet />
       </main>
       {dialog && (
-        <Dialog id={dialog} title={dialog === "statistics" ? "統計" : dialog === "generated" ? "自動作成カード" : "単語帳"} close={close}>
-          {dialog === "statistics" ? (
-            <Suspense fallback={<StatsLoading />}>
-              <Stats card={study.card} busy={study.busy} loading={<StatsLoading />} />
-            </Suspense>
-          ) : dialog === "generated" ? (
-            <Suspense fallback={<GeneratedLoading />}>
-              <GeneratedCards play={actions.pronounce} refresh={study.refresh} loading={<GeneratedLoading />} />
-            </Suspense>
-          ) : (
-            <Vocabulary />
-          )}
+        <Dialog id={dialog} close={close}>
+          {dialog === "statistics"
+            ? staged(<StatsLoading />, (loading) => <Stats card={study.card} busy={study.busy} loading={loading} />)
+            : dialog === "generated"
+              ? staged(<GeneratedLoading />, (loading) => <GeneratedCards play={actions.pronounce} refresh={study.refresh} loading={loading} />)
+              : <Vocabulary />}
         </Dialog>
       )}
       {page.dictionary !== undefined && (
-        <Dialog id="dictionary" title="辞書" close={() => page.showDictionary(undefined)}>
-          <Suspense fallback={<DictionaryLoading />}>
-            <Dictionary
-              card={reviewing && !dialog ? study.card?.id : undefined}
-              initial={page.dictionary.term}
-              initialHit={page.dictionary.hit}
-              session={session}
-              clean={cleanText}
-              source={reviewing && !dialog ? "review" : "vocabulary"}
-            />
-          </Suspense>
+        <Dialog id="dictionary" close={() => page.showDictionary(undefined)}>
+          <DictionaryView
+            card={reviewing && !dialog ? study.card?.id : undefined}
+            initial={page.dictionary.term}
+            initialHit={page.dictionary.hit}
+            session={session}
+            clean={cleanText}
+            source={reviewing && !dialog ? "review" : "vocabulary"}
+          />
         </Dialog>
       )}
       {word && (
@@ -338,12 +324,12 @@ function Mine() {
   return (
     <Suspense
       fallback={
-        <div role="status" aria-label="読み込み中…" className="w-full px-4 sm:px-6">
+        <Loading className="w-full px-4 sm:px-6">
           <div className="mx-auto grid max-w-page gap-3 pt-6 sm:grid-cols-2 sm:gap-5 sm:pt-14">
             <span className="skeleton min-h-28 rounded-panel sm:min-h-36" />
             <span className="skeleton min-h-28 rounded-panel sm:min-h-36" />
           </div>
-        </div>
+        </Loading>
       }
     >
       <Mining
@@ -366,9 +352,7 @@ function Mine() {
           return removed;
         }}
       >
-        <Suspense fallback={<RecentLoading />}>
-          <RecentCards loading={<RecentLoading />} />
-        </Suspense>
+        {recentCards}
       </Mining>
     </Suspense>
   );
@@ -380,7 +364,7 @@ function Home() {
   } = usePage();
   function start() {
     if (card?.due === 0) {
-      if (window.kotoba) void router.navigate({ to: "/mine" });
+      if (canMine) void router.navigate({ to: "/mine" });
       else refresh();
     } else {
       prepareAudio();
@@ -393,16 +377,10 @@ function Home() {
       busy={busy}
       error={error}
       start={start}
-      emptyAction={window.kotoba ? "例文を追加" : "復習リストを更新"}
-      week={
-        <Suspense fallback={<WeekLoading />}>
-          <Week loading={<WeekLoading />} />
-        </Suspense>
-      }
+      emptyAction={canMine ? "例文を追加" : "復習リストを更新"}
+      week={staged(<WeekLoading />, (loading) => <Week loading={loading} />)}
     >
-      <Suspense fallback={<RecentLoading />}>
-        <RecentCards loading={<RecentLoading />} />
-      </Suspense>
+      {recentCards}
       {card?.celebrate && <Celebration close={() => void celebrated()} />}
     </HomePanel>
   );
@@ -478,9 +456,7 @@ createRoot(app).render(
           <a href="/words" className="text-sm text-oak">アプリを再読み込み</a>
         </header>
         <div className="min-h-0 flex-1">
-          <Suspense fallback={<DictionaryLoading />}>
-            <Dictionary card={undefined} initial="" initialHit={undefined} session={session} clean={cleanText} source="offline" />
-          </Suspense>
+          <DictionaryView session={session} clean={cleanText} source="offline" />
         </div>
       </main>
     ) : (

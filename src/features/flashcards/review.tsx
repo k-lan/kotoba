@@ -1,5 +1,4 @@
 import { annotated, type Analysis } from "./language.ts";
-import { useWindowKey } from "../../ui.tsx";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -10,7 +9,7 @@ import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
 import { silence } from "./audio.ts";
-import { Button, Placeholder } from "../../ui.tsx";
+import { Button, Loading, Placeholder, useWindowKey, wordButton } from "../../ui.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
@@ -55,7 +54,7 @@ function Sentence({
     ) : (
       <button
         key={i}
-        className="inline rounded-inner hover:bg-ink/10 focus-visible:bg-ink/10 active:bg-oak/20"
+        className={"inline " + wordButton}
         onClick={(event) => lookup(part, event.currentTarget)}
       >
         {part[0]}
@@ -168,6 +167,10 @@ export function Review({
     document.addEventListener("click", click, true);
     return () => document.removeEventListener("click", click, true);
   }, [editing]);
+  const field = (key: keyof Fields) => ({
+    value: draft?.[key] ?? "",
+    onChange: (event: { target: { value: string } }) => draft && setDraft({ ...draft, [key]: event.target.value }),
+  });
   const seekBar = (
     <div className="relative grid h-11 w-[min(16rem,68vw)] items-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-oak in-data-scene:h-8 in-data-scene:w-auto in-data-scene:flex-1">
       <input type="range" ref={slider} min={0} max={1000} defaultValue={0} disabled={!audio}
@@ -234,7 +237,7 @@ export function Review({
         {children(shown ? { begin, disabled: !canEdit } : undefined)}
       </header>
       {loading && (
-        <div className="flex w-full flex-1 flex-col items-center px-[min(5vw,40px)] pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" role="status" aria-label="読み込み中…">
+        <Loading className="flex w-full flex-1 flex-col items-center px-[min(5vw,40px)] pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {wordFirst ? (
             <span className="my-auto font-card text-[clamp(30px,10vw,54px)] leading-snug"><Placeholder text="確認する" /></span>
           ) : (
@@ -248,7 +251,7 @@ export function Review({
               <span className="grid size-11 place-items-center"><span className="skeleton size-6" /></span>
             </>
           )}
-        </div>
+        </Loading>
       )}
       <article
         hidden={loading}
@@ -299,8 +302,7 @@ export function Review({
                   aria-label="例文"
                   rows={2}
                   className="field-sizing-content min-h-20 w-full min-w-0 rounded-panel bg-surface p-3 text-xl"
-                  value={draft.ja}
-                  onChange={(e) => setDraft({ ...draft, ja: e.target.value })}
+                  {...field("ja")}
                 />
               ) : (
                 <h1
@@ -334,8 +336,7 @@ export function Review({
                           aria-label="対象の単語"
                           placeholder="対象の単語"
                           className="w-full rounded-panel bg-surface p-3"
-                          value={draft.target}
-                          onChange={(e) => setDraft({ ...draft, target: e.target.value })}
+                          {...field("target")}
                         />
                         <textarea
                           id="definitionEdit"
@@ -343,8 +344,7 @@ export function Review({
                           placeholder="語義"
                           rows={4}
                           className="field-sizing-content min-h-28 w-full rounded-panel bg-surface p-3"
-                          value={draft.definition}
-                          onChange={(e) => setDraft({ ...draft, definition: e.target.value })}
+                          {...field("definition")}
                         />
                         <div className="flex items-center justify-end gap-3">
                           <span role="status" className="mr-auto text-sm text-subtle">

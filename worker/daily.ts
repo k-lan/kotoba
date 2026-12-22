@@ -1,7 +1,7 @@
 export const ready = 30;
 const daily = 15;
 const backlog = 150;
-const day = 86400000;
+export const day = 86400000;
 
 const on = "coalesce((SELECT payload->>'$.on' FROM observations WHERE kind='generatedCards' ORDER BY rowid DESC LIMIT 1),0)";
 
@@ -17,6 +17,9 @@ const wanted = `NOT EXISTS (SELECT 1 FROM vocabulary v LEFT JOIN word_marks m ON
     WHERE v.term=c.target AND (upper(coalesce(m.status,v.source_status)) IN ('KNOWN','IGNORED') OR x.choice='exclude'))
   AND NOT EXISTS (SELECT 1 FROM cards o JOIN schedules q ON q.card_id=o.id WHERE o.target=c.target AND o.id<>c.id AND q.suspended=0)`;
 export const usable = "s.card_id GLOB 'gen-*' AND s.suspended=1 AND s.revision=0 AND " + wanted;
+
+export const practiced = (event: string, attempt: string) =>
+  `CASE ${event}event_json->>'$.evidence.prompt' WHEN 'text' THEN 'reading' WHEN 'audio' THEN 'listening' ELSE ${attempt}skill END skill`;
 
 export function dayStart(now: number) {
   return Math.floor((now + 18000000) / day) * day - 18000000;

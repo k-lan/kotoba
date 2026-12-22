@@ -1,27 +1,18 @@
-import { createEmptyCard, generatorParameters } from "ts-fsrs";
+import { createEmptyCard } from "ts-fsrs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { splitter } from "./splitter.mjs";
-import { readFileSync } from "node:fs";
-import { database } from "./database.mjs";
+import { addModel, database, migrate } from "./database.mjs";
 import { chooseWord, profile, progress } from "../worker/explorer.ts";
 
-const run = (db, name) => db.sql.exec(readFileSync("migrations/" + name + ".sql", "utf8"));
 const post = (data) => new Request("https://example.org", { method: "POST", body: JSON.stringify(data) });
 function setup() {
-  const db = database();
-  run(db, "0001_study");
-  run(db, "0003_fsrs");
-  run(db, "0005_lookup");
+  const db = database("0001_study", "0003_fsrs", "0005_lookup");
   db.sql.exec(`INSERT INTO vocabulary VALUES ('cat','猫','ねこ','KNOWN'),('dog','犬','いぬ','KNOWN');
  INSERT INTO cards(id,sentence,target,audio_key,created_ms) VALUES ('a','猫がいる','猫[ねこ]','a.mp3',1),('b','白い猫です','白い','b.mp3',1),('c','猫もいます','犬{,}猫','c.mp3',1),('d','白い猫がいる','白い','a.mp3',1);
  INSERT INTO lookup_details VALUES ('a','[[["猫","ねこ"]],[["猫","ねこ"]]]'),('b','[["白い",["猫","ネコ"],"です"],[["白い","しろい"]]]'),('c','[[["猫","ねこ"]],[["犬","いぬ"],",",["猫","ねこ"]]]'),('d','[[["猫","ねこ"]],[]]');
  INSERT INTO reviews VALUES (1,'x','a','listening',1,1,'{"time":1000}'),(2,'y','c','listening',2,3,'{}');`);
-  run(db, "0007_intelligence");
-  run(db, "0008_evidence");
-  run(db, "0008_evidence");
-  run(db, "0012_vocabulary");
-  run(db, "0013_word_marks");
+  migrate(db, "0007_intelligence", "0008_evidence", "0008_evidence", "0012_vocabulary", "0013_word_marks");
   return db;
 }
 test("single, shared and kana targets preserve rating attribution", async () => {
@@ -48,9 +39,7 @@ test("forecasts use the active schedule and leave its revision untouched", async
   const db = setup();
   const now = new Date();
   const card = { ...createEmptyCard(now), state: 2, stability: 5, difficulty: 4, last_review: now };
-  db.sql
-    .prepare("INSERT INTO fsrs_models VALUES ('local','FSRS-6',?,'{}')")
-    .run(JSON.stringify(generatorParameters().w));
+  addModel(db);
   db.sql.prepare("INSERT INTO schedules VALUES('a','listening',4,?,?,0)").run(+now, JSON.stringify(card));
   const view = await (await profile(db, post({ id: "cat" }))).json();
   assert.equal(view.forecast.length, 1);
@@ -150,7 +139,6 @@ test("one dictionary entry and reading count once, preserving homophones and sep
   const counts = coverage(words,progress,keys);
   assert.equal(counts.estimate,4);
   assert.equal(counts.heard,4);
-  assert.equal(counts.overlaps,1);
   assert.equal(counts.states.size,5);
   for (const score of progress.map.values()) score.listeningDays=1;
   assert.equal(coverage(words,progress,keys).heard,0);
@@ -198,10 +186,9 @@ test("vocabulary search ranks exact spellings and counts each visible group once
     group: "すべての習熟度", statusFilter, sort: "標準",
   });
   assert.equal(find("").count, 3);
-  assert.equal(find("").unknown, 2);
   assert.deepEqual(find("致す").hits.map(w => w.id), ["kanji"]);
   assert.deepEqual(find("はし", "未習得").hits.map(w => w.id), ["chopsticks"]);
-  assert.deepEqual(find("はし", "推定語彙").hits.map(w => w.id), ["bridge"]);
+  assert.deepEqual(find("はし", "習得済み").hits.map(w => w.id), ["bridge"]);
   const hit = { surface: "致します", word: { written: "致す", reading: "いたす" }, path: [] };
   const result = find("いたす", "すべて", [hit]);
   assert.deepEqual(result.sentence, [hit]);

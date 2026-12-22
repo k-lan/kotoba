@@ -1,7 +1,6 @@
 export const pagePaths = ["/", "/review", "/mine", "/words"];
 
 export const api = Object.freeze({
-  home: "/api/home",
   today: "/api/today",
   stats: "/api/stats",
   rate: "/api/rate",
@@ -47,6 +46,31 @@ export type StudyPath = (typeof api)[keyof typeof api];
 export const maxCardBytes = 8 * 1024 ** 2;
 export const maxClipMs = 60_000;
 export const undoWindowMs = 5 * 60_000;
+
+export const japaneseText = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+export const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+export const kana = (text: string) => text.normalize("NFKC").replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+export const skillName = (skill: string) => (skill === "listening" ? "聞き取り" : "読解");
+export const clock = (seconds: number) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
+export type Insight = {
+  examples: { sentence: string }[];
+  history: { skill: string; total: number; passed: number }[];
+};
+
+export async function loadAsset<T>(name: string, failure = "辞書を読み込めませんでした"): Promise<T> {
+  const response = await fetch("/assets/" + name + ".json");
+  if (!response.ok) throw new Error(failure);
+  return response.json();
+}
+
+export function inOrder() {
+  let last: Promise<unknown> = Promise.resolve();
+  return <T>(run: () => Promise<T>) => {
+    const result = last.then(run);
+    last = result.catch(() => undefined);
+    return result;
+  };
+}
 
 export type CardFields = { ja: string; target: string; definition: string };
 export type CardOrigin = { source: string; startMs: number; endMs: number; frameMs: number };

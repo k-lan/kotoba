@@ -1,6 +1,5 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @import "./features/mining/mining.css";
 @source "./index.html";
 @source "./features";
@@ -22,7 +21,6 @@
   --color-track: var(--track);
   --color-leaf: var(--leaf);
   --color-danger: var(--danger);
-  --color-destructive: var(--danger);
   --radius-inner: 10px;
   --radius-panel: 12px;
   --container-page: 56.25rem;
