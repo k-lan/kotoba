@@ -1,4 +1,5 @@
 import { api, pagePaths } from "../src/contracts.ts";
+import { guardPreview, previewData } from "./preview.ts";
 import { readKey } from "./keys.ts";
 import { active } from "./daily.ts";
 import { generated, type Env as Bindings } from "./generated.ts";
@@ -24,22 +25,31 @@ function asset(path: string) {
   return new Response(content,{headers:{"Content-Type":textType(path)}});
 }
 
-async function route(request: Request, env: Env) {
+type Guard = () => Response | undefined | Promise<Response | undefined>;
+
+async function route(request: Request, env: Env, guard?: Guard) {
   const {DB,MEDIA,ASSETS} = env;
   const url = new URL(request.url);
   const path = url.pathname;
-  if (url.origin !== origin) return empty(404);
+  if (guard) {
+    const refusal = await guard();
+    if (refusal) return refusal;
+  } else if (url.origin !== origin) return empty(404);
   if (request.method === "POST") {
-    if (request.headers.get("Origin") !== origin) return empty(403);
-    if (path === "/auth") {
+    const keyed = guard && request.headers.has("Authorization") && !request.headers.has("Origin");
+    if (keyed && env.PREVIEW_KEY && path === "/preview/data") return previewData(request, DB, MEDIA);
+    if (!keyed && request.headers.get("Origin") !== url.origin) return empty(403);
+    if (path === "/auth" && !guard) {
       if (oversized(request, 32768)) return empty(413);
       return authenticate(request, DB);
     }
   } else if (request.method !== "GET" && request.method !== "HEAD") return empty(405);
-  if (path === "/desktop" && request.method === "GET") return asset("/login.html");
-  if (path === "/login.js") return asset(path);
+  if (!guard) {
+    if (path === "/desktop" && request.method === "GET") return asset("/login.html");
+    if (path === "/login.js") return asset(path);
+  }
   const page = pagePaths.includes(path);
-  if (!await session(request, DB)) {
+  if (!guard && !await session(request, DB)) {
     return page ? asset("/login.html") : empty(401);
   }
   if (request.method === "POST") {
@@ -88,13 +98,18 @@ async function route(request: Request, env: Env) {
   return asset(page ? "/index.html" : path);
 }
 
+export async function serve(request: Request, env: Env, guard?: Guard) {
+  const response = await route(request,env,guard).catch(() => empty(400));
+  response.headers.set("Cache-Control","private, no-store");
+  response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  response.headers.set("Referrer-Policy","same-origin");
+  response.headers.set("X-Content-Type-Options","nosniff");
+  return response;
+}
+
 export default {
-  async fetch(request: Request, env: Env) {
-    const response = await route(request,env).catch(() => empty(400));
-    response.headers.set("Cache-Control","private, no-store");
-    response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-    response.headers.set("Referrer-Policy","same-origin");
-    response.headers.set("X-Content-Type-Options","nosniff");
-    return response;
+  fetch(request: Request, env: Env) {
+    if (!env.PREVIEW_KEY || new URL(request.url).origin === origin) return serve(request, env);
+    return serve(request, env, async () => guardPreview(request, await readKey(env, "PREVIEW_KEY"), () => asset("/preview.html")));
   },
 };

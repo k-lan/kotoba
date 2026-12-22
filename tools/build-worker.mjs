@@ -8,6 +8,7 @@ const login = await build({...bundle, entryPoints:["worker/login.ts"], write:fal
 const files = {
   "/login.js": login.outputFiles[0].text,
   "/login.html": readFileSync("worker/login.html","utf8"),
+  "/preview.html": readFileSync("worker/preview.html","utf8"),
   "/index.html": readFileSync(".build/web/index.html","utf8"),
 };
 files["/dictionary-sw.js"] = await offlineWorker(".build/web/assets", files["/index.html"]);
