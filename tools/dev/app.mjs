@@ -22,7 +22,7 @@ const { values, positionals: [kind = "app"] } = parseArgs({
 });
 const dir = await mkdtemp(join(tmpdir(), "kotoba-app-"));
 const state = resolve(".build/control");
-const { mkv, mp4, path } = await sampleMedia(join(dir, "media"));
+const { mkv, mp4, path } = kind === "app" ? await sampleMedia(join(dir, "media")) : {};
 
 async function desktop() {
   const library = await sampleLibrary();
@@ -50,7 +50,7 @@ async function desktop() {
 }
 
 async function web() {
-  const server = await createVite({ mode: kind === "mine" ? "mine" : "sample", logLevel: "error" });
+  const server = await createVite({ mode: "sample", logLevel: "error" });
   await server.listen();
   return { origin: "http://127.0.0.1:" + server.httpServer.address().port, close: () => server.close() };
 }
@@ -58,11 +58,10 @@ async function web() {
 const { origin, close } = await (kind === "app" ? desktop : web)();
 await rm(state, { recursive: true, force: true });
 await mkdir(state, { recursive: true });
-const display = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", "-a"] : [];
-const [program, ...before] = [...display, electron];
+const linux = process.platform === "linux";
+const [program, ...before] = linux && !process.env.DISPLAY ? ["xvfb-run", "-a", electron] : [electron];
 const child = spawn(program, [
-  ...before,
-  ...(process.platform === "linux" && process.getuid() === 0 ? ["--no-sandbox"] : []),
+  ...before, ...(linux ? ["--no-sandbox"] : []),
   "--remote-debugging-port=0", "--user-data-dir=" + join(dir, "profile"), "tools/dev/electron.cjs",
 ], {
   detached: true, stdio: ["ignore", "pipe", "pipe"],
@@ -84,7 +83,7 @@ function listen(data) {
 }
 child.stdout.on("data", listen);
 child.stderr.on("data", listen);
-console.log("Sample video: " + mkv);
+if (mkv) console.log("Sample video: " + mkv);
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.removeAllListeners(signal);
   process.on(signal, () => process.kill(-child.pid, "SIGTERM"));

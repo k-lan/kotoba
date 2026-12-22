@@ -21,7 +21,7 @@ export default async ({mode, command}) => {
     plugins: [tailwindcss(), dictionary(), dictionaryPieces(), {name:"dev-study",apply:"serve",async configureServer(server) {
       const { devStudy } = await import("./tools/dev/study.mjs");
       await devStudy(server);
-    }}, mode === "mine" && (await import("./tools/dev/mining.mjs")).browserMining()],
+    }}],
     server: {
       host: "127.0.0.1",
       port: Number(process.env.PORT) || 5173,

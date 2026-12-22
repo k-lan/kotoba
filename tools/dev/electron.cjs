@@ -44,7 +44,8 @@ function record(text) {
 
 app.on("web-contents-created", (_, contents) => {
   contents.on("console-message", ({ level, message, sourceId }) => {
-    if (level === "error" && sourceId && !sourceId.endsWith("/api/word-senses")) record(message + " " + sourceId);
+    if (level !== "error" || !sourceId || sourceId.endsWith("/api/word-senses")) return;
+    if (!/Error: Transition was (skipped|aborted)/.test(message)) record(message + " " + sourceId);
   });
   contents.on("render-process-gone", (_event, { reason }) => {
     if (reason !== "killed") record("Page process ended: " + reason);

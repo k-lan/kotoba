@@ -15,8 +15,15 @@ Don't write a new Playwright or Electron script. If the CLI can't do something, 
 | --- | --- |
 | `./run control open app` | The real Mac app, built from this checkout. YouTube is a stand-in page |
 | `./run control open app --live` | The same with real YouTube. Playback can be refused without a sign-in |
-| `./run control open mine` | The website with MKV mining. Fast, no desktop build |
-| `./run control open web --phone` | The website at phone size, as deployed |
+| `./run control open web` | The website, as deployed. Add `--phone` for phone size |
+
+In a cloud session, use `open web` for review, vocabulary, the menu and layout. `open app` and mining run only on the user's Mac, so report mining as unverified. Install the display packages first:
+
+```sh
+sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth fonts-noto-cjk libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 libxtst6
+```
+
+Before Ubuntu 24.04, two of these are named `libgtk-3-0` and `libasound2`.
 
 On a Mac the window is invisible, silent and can't take focus, so you don't need to ask. The user must never notice it:
 
@@ -25,15 +32,7 @@ On a Mac the window is invisible, silent and can't take focus, so you don't need
 - Don't choose ブラウザでログイン or AI字幕. They open the user's browser or a dialog.
 - If the user reports lost focus, close the session and stop.
 
-Interface changes appear in `web` and `mine` without reopening. After changing code used by `app`, close and open again.
-
-On Linux or in a cloud session, install the display and media packages first:
-
-```sh
-apt-get install -y --no-install-recommends xvfb xauth ffmpeg fonts-noto-cjk libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6
-```
-
-Ubuntu 24.04 and later name two of these `libgtk-3-0t64` and `libasound2t64`.
+Interface changes appear in `web` without reopening. After changing code used by `app`, close and open again.
 
 ## Doctor
 

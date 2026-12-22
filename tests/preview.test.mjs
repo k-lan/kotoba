@@ -127,7 +127,7 @@ test("local development picks preview data when it has access and the sample dec
   };
   assert.equal((await pick({ cloudflare: () => true, direct })).shared, true);
   assert.equal(sent.length, 0);
-  for (const mode of ["sample", "mine"]) assert.equal((await pick({ mode })).shared, false);
+  assert.equal((await pick({ mode: "sample" })).shared, false);
   assert.equal((await pick({ address: "" })).shared, false);
   assert.equal(sent.length, 0);
   for (const wrong of ["https://fluffest.com", "http://dev-kotoba.example.workers.dev", "https://dev-kotoba.example.workers.dev.example.org", "https://dev-other.example.workers.dev"])

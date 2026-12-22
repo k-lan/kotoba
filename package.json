@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "NODE_USE_ENV_PROXY=1 vite",
     "preview:database": "node tools/dev/shared/database.mjs",
-    "mine": "vite --mode mine",
     "app": "pnpm desktop:bundle && node tools/dev/app.mjs",
     "control": "node tools/dev/control.mjs",
     "samples": "vite --config tools/samples/vite.config.mjs",
