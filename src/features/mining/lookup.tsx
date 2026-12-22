@@ -49,6 +49,7 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, pending, err
   const spelling = data?.spelling ?? text;
   return <div className="mining-meaning" data-reading={reading} popover="auto" ref={mount}
     onToggle={event => { if (event.newState === "closed") close(); }}>
+    <div className="meaning-body scroll-fade">
     <ruby>{spelling}{!/^[ぁ-ゖァ-ヺー・]+$/.test(spelling) && <rt>{data?.reading}</rt>}</ruby>
     <div>{isPending ? "…" : error ? "辞書を読み込めませんでした" : data?.meaning ?? "該当なし"}</div>
     {markable(text) && <div className="mining-marks" role="group" aria-label={text + "の状態"}>
@@ -59,6 +60,7 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, pending, err
       </button>)}
     </div>}
     {errorMessage && <small role="alert">{errorMessage}</small>}
+    </div>
   </div>;
 }
 

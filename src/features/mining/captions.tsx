@@ -120,6 +120,7 @@ export function SubtitlePanel({ options, value, choose, settings, paintable, clo
   }
   return (
     <div className="subtitle-panel" role="dialog" aria-label="字幕" ref={dismiss}>
+      <div className="panel-body scroll-fade">
       <div role="group" aria-label="字幕">
         <span className="panel-heading">字幕</span>
         {options.map(option => (
@@ -135,6 +136,7 @@ export function SubtitlePanel({ options, value, choose, settings, paintable, clo
         <PanelSwitch label="未習得に色" on={paintable && settings.colour} change={settings.paint} disabled={!paintable} />
       </div>
       {children && <div>{children}</div>}
+      </div>
     </div>
   );
 }

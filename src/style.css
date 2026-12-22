@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
+@import "./scroll-fade.css";
 @import "./features/mining/mining.css";
 @source "./index.html";
 @source "./features";
@@ -135,25 +136,7 @@
 }
 @keyframes skeleton-exit { from { opacity: 1; } }
 
-@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@keyframes fade-start { to { --fade-start: 2.5rem; } }
-@keyframes fade-end { from { --fade-end: 2.5rem; } }
 @keyframes fade-under { from { opacity: 0; } }
-
-@utility scroll-fade {
-  mask-image: linear-gradient(transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
-  @supports (animation-timeline: scroll()) {
-    animation: fade-start linear both, fade-end linear both;
-    animation-timeline: scroll(self);
-    animation-range: 0 2.5rem, calc(100% - 2.5rem) 100%;
-  }
-}
-
-@utility scroll-fade-end {
-  @apply scroll-fade;
-  @supports (animation-timeline: scroll()) { animation-name: none, fade-end; }
-}
 
 @utility sticky-fade {
   @apply sticky top-0 z-10;

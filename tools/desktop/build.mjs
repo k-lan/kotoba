@@ -17,6 +17,7 @@ await rm(dir, { force: true, recursive: true });
 await mkdir(dir, { recursive: true });
 await build({ ...shared, entryPoints: ["tools/desktop/main.mjs"], outfile: dir + "/main.cjs", plugins: [pieces] });
 const overlayCSS = [
+  await readFile("src/scroll-fade.css", "utf8"),
   await readFile("src/features/mining/mining.css", "utf8"),
   await readFile("src/youtube/overlay.css", "utf8"),
 ].join("\n");

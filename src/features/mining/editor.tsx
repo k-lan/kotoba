@@ -77,7 +77,7 @@ export function Editor({ selection, save, close }: Props) {
       e.preventDefault();
       if (!write.isPending) close();
     }}>
-      <form onSubmit={e => {
+      <form className="scroll-fade" onSubmit={e => {
         e.preventDefault();
         if (ready) write.mutate();
       }} onKeyDown={e => {

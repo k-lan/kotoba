@@ -24,6 +24,7 @@ Preconditions: `open app`. FFmpeg and ffprobe are installed.
 - **Check.** `cards` lists the sentence first, with `audio`, `image` and source `mkv`.
 - **Undo.** `press Mod+z`, then `wait "取り消しました"`. `cards` no longer lists it.
 - **Edit.** `press e` opens the editor with the sentence. `press Escape` closes it.
+- **Fades.** At `--size 780x560`, `press e`, then scroll with `eval "document.querySelector('#editor form').scrollTop = 60"`. `shot` shows the fields fading at the top and bottom while the panel stays solid. `.panel-body` and `.meaning-body` are the scrolling parts of the 字幕 panel and the word meaning.
 - **Proof.** `shot mkv-saved` straight after saving.
 
 ## Gotchas

@@ -24,6 +24,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Check.** `cards` lists it first with source `youtube:sample_A-12`.
 - **Undo.** `press Mod+z --view youtube`. About a second later, `cards` no longer lists it.
 - **Transcript.** `press g --view youtube` shows all four lines.
+- **Fades.** At `--size 780x560`, with the transcript open, `shot` shows its lines fading into the panel edge instead of being cut off.
 - **Proof.** `shot youtube-saved --view youtube`.
 
 ## Gotchas
