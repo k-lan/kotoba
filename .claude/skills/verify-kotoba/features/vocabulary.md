@@ -19,6 +19,7 @@ Search and browse known words, look words up in the dictionary and keep missed e
 Preconditions: any session. The library knows 朝 and 雨.
 
 - **List.** `go /words`, then `wait "朝"`.
+- **Hover.** `hover "雨 あめ"` and `hover "雨の詳細"` each highlight the whole row. `shot` shows it.
 - **Dictionary.** `go "/words?tab=dictionary"`, click the search field shown by `snapshot`, then `type "taberu"` and `wait "食べる"`.
 - **Expressions.** `go "/words?tab=expressions"`. `snapshot` shows the form.
 - **Proof.** `shot words` and `shot dictionary`.
