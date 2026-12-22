@@ -68,7 +68,7 @@ export function Navigation({
           onKeyDown={(event) => {
             if (event.key === "Escape") event.currentTarget.blur();
           }}
-          className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
+          className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
         />
       </form>}
       <div className="flex justify-end max-sm:col-start-2 max-sm:row-start-1">{children}</div>
