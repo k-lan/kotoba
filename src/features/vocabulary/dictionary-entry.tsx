@@ -159,7 +159,7 @@ export function DictionaryEntry({
   }
   return (
     <section className="wrap-anywhere" ref={timing}>
-      <div className="sticky top-0 z-10 flex items-center gap-3 bg-canvas py-2 [#dictionary_&]:bg-raised">
+      <div className="sticky-fade flex items-center gap-3 bg-canvas py-2 [#dictionary_&]:bg-raised">
         <BackButton aria-label="戻る" iconSize={19} className="size-10" onClick={back} />
         <h2 className="flex flex-wrap items-center gap-x-3">
           <strong className="font-card text-4xl text-oak">{written}</strong>

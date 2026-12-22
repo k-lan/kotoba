@@ -275,7 +275,7 @@ export function Review({
         ref={mount}
         aria-label="復習カード"
         aria-keyshortcuts="Space"
-        className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center overflow-y-auto overscroll-contain px-[min(5vw,40px)] py-4 [&>*]:shrink-0 ${shown ? "revealed" : "pb-[calc(1rem+env(safe-area-inset-bottom))]"} ${draft ? "editing" : ""}`}
+        className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center scroll-fade overflow-y-auto overscroll-contain px-[min(5vw,40px)] py-4 [&>*]:shrink-0 ${shown ? "revealed" : "pb-[calc(1rem+env(safe-area-inset-bottom))]"} ${draft ? "editing" : ""}`}
       >
         {!note ? (
           <div id="summary" className="ui-enter m-auto text-center leading-loose">

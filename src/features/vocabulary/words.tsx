@@ -272,7 +272,7 @@ export function Words({
       <div
         id="results"
         key={input + statusFilter}
-        className="-mx-2 min-h-40 flex-1 [#words_&]:h-[min(44dvh,380px)] [#words_&]:flex-none overflow-auto overscroll-contain px-2"
+        className="-mx-2 min-h-40 flex-1 [#words_&]:h-[min(44dvh,380px)] [#words_&]:flex-none scroll-fade overflow-auto overscroll-contain px-2"
       >
         {phrase && (
           <div role="status" className="flex items-start gap-3 px-1 pb-3">

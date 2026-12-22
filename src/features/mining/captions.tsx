@@ -196,7 +196,7 @@ export function Transcript({ lines, current, group, colour, busy, empty, jump, i
     <div className="transcript">
       <input type="search" aria-label="字幕を検索" placeholder="字幕を検索" value={search}
         onChange={event => filter(event.target.value)} />
-      <div className="transcript-lines">
+      <div className="transcript-lines scroll-fade">
         {lines.map((line, i) => line.text.toLowerCase().includes(term) && (
           <div key={i} data-line={i} aria-current={i === current}
             data-grouped={group && i >= group.from && i <= group.to ? "" : undefined}

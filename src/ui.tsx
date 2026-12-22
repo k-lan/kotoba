@@ -264,9 +264,9 @@ export function WordPopover({
           collisionPadding={{ top: 60, bottom: 80, left: 12, right: 12 }}
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
-          className="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-max max-w-[min(22rem,calc(100vw-2rem))] origin-(--radix-popover-content-transform-origin) items-center gap-4 overflow-auto rounded-panel border border-ink/10 bg-raised px-5 py-4 text-ink shadow-xl outline-none ui-enter motion-safe:zoom-in-95 data-[state=closed]:ui-exit motion-safe:data-[state=closed]:zoom-out-95"
+          className="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-max max-w-[min(22rem,calc(100vw-2rem))] origin-(--radix-popover-content-transform-origin) flex-col rounded-panel border border-ink/10 bg-raised text-ink shadow-xl outline-none ui-enter motion-safe:zoom-in-95 data-[state=closed]:ui-exit motion-safe:data-[state=closed]:zoom-out-95"
         >
-          {children}
+          <div className="scroll-fade min-h-0 overflow-auto px-5 py-4">{children}</div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -279,6 +279,7 @@ export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 export function DropdownMenuContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
@@ -286,11 +287,13 @@ export function DropdownMenuContent({
       <DropdownMenuPrimitive.Content
         sideOffset={4}
         className={cn(
-          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-panel border border-ink/10 bg-raised p-1 text-ink shadow-xl duration-180 ease-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none!",
+          "z-50 flex max-h-(--radix-dropdown-menu-content-available-height) flex-col min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-panel border border-ink/10 bg-raised p-1 text-ink shadow-xl duration-180 ease-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none!",
           className,
         )}
         {...props}
-      />
+      >
+        <div className="scroll-fade min-h-0 overflow-x-hidden overflow-y-auto">{children}</div>
+      </DropdownMenuPrimitive.Content>
     </DropdownMenuPrimitive.Portal>
   );
 }
@@ -358,7 +361,7 @@ export function Select({
           collisionPadding={10}
           className="z-[60] max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-hidden rounded-panel border border-ink/10 bg-raised text-ink shadow-xl ui-enter motion-safe:zoom-in-95"
         >
-          <SelectPrimitive.Viewport className="min-w-(--radix-select-trigger-width) p-1">
+          <SelectPrimitive.Viewport className="scroll-fade min-w-(--radix-select-trigger-width) p-1">
             {options.map((option) => (
               <SelectPrimitive.Item
                 key={option}

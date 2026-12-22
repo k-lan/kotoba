@@ -257,13 +257,10 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
         </p>
       )}
       <div
-        className={
-          (views.current.moved ? "ui-enter " : "") +
-          "mt-2 min-h-40 flex-1 [#dictionary_&]:min-h-20 [scrollbar-gutter:stable] -mr-1 -ml-2 overflow-y-auto overscroll-contain px-2"
-        }
-        ref={viewport}
+        className={(views.current.moved ? "ui-enter " : "") + "mt-2 -mr-1 -ml-2 min-h-40 flex-1 [#dictionary_&]:min-h-20"}
         key={view}
       >
+        <div ref={viewport} className="scroll-fade-end h-full overflow-y-auto overscroll-contain px-2 [scrollbar-gutter:stable]">
         {current ? (
           <DictionaryEntry
             hit={current}
@@ -277,7 +274,7 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
           />
         ) : (
           <>
-            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 bg-canvas py-2 [#dictionary_&]:bg-raised">
+            <div className="sticky-fade flex flex-wrap items-center gap-1.5 bg-canvas py-2 [#dictionary_&]:bg-raised">
               {query ? (
                 <>
                   <Button
@@ -422,6 +419,7 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
             )}
           </>
         )}
+        </div>
       </div>
       <div className="min-h-5 text-center text-xs leading-5 text-subtle">
         {!online ? "オフライン · 履歴は接続時に同期" : download === "error" ? (
@@ -429,7 +427,7 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
         ) : download === "ready" ? "オフラインで利用可能" : typeof download === "number" ?
           "オフライン辞書を保存中 · " + download + "%" : null}
       </div>
-      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-ink/8 pt-1 text-[0.625rem] leading-4 text-subtle [&>a]:min-w-6 [&>a]:py-1 [&>a]:transition-colors [&>a]:hover:text-ink">
+      <footer className="mt-2 flex flex-wrap items-center justify-between gap-x-2 pt-1 text-[0.625rem] leading-4 text-subtle [&>a]:min-w-6 [&>a]:py-1 [&>a]:transition-colors [&>a]:hover:text-ink">
         <a href="https://www.edrdg.org/edrdg/licence.html" target="_blank" rel="noreferrer">
           JMdict © EDRDG · CC BY-SA 4.0
         </a>
