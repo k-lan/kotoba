@@ -403,19 +403,27 @@ test("speech readiness stays behind the hosted session and only returns status",
   assert.equal((await post("speech", "wrong type")).status, 415);
 });
 
-test("subtitle grouping accepts only ordered end indices and never lets the model rewrite speech", async t => {
-  const outputs = ["[1,2]", "[2,1,2]", "[1]", "新しい字幕", "[0,2]"];
-  const AI = {
-    async run(model, input) {
-      assert.equal(model, "@cf/qwen/qwen3.8-27b");
-      assert.equal(input.messages[1].content, "1 そうだね\n2 ~行こう");
-      return { choices: [{ finish_reason: "stop", message: { content: outputs.shift() } }] };
-    },
+test("subtitle lines come from a complete reply, and the transcript is sent with its context", async t => {
+  const outputs = ["<lines>\nA: そうだね。\n\nB: 行こう\n</lines>", "A: そうだね。", "<lines>\nA: そう"];
+  const network = globalThis.fetch;
+  t.after(() => { globalThis.fetch = network; });
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, "https://api.anthropic.com/v1/messages");
+    const sent = JSON.parse(init.body);
+    assert.equal(sent.model, "claude-sonnet-5-6");
+    assert.deepEqual(sent.output_config, { effort: "low" });
+    assert.equal(sent.messages[0].content[0].text, "<before>\n\n</before>\n<transcript>\nA: そうだね。\nB: 行こう\n</transcript>\n<after>\nA: うん\n</after>");
+    if (!outputs.length) return Response.json({ type: "error", error: { type: "invalid_request_error", message: "no credits" } }, { status: 400 });
+    return Response.json({
+      type: "message", id: "synthetic", model: sent.model, role: "assistant", stop_reason: "end_turn",
+      content: [{ type: "text", text: outputs.shift() }], usage: { input_tokens: 1, output_tokens: 1 },
+    });
   };
-  const { post } = fixture(t, { modelConfig: { AI } })();
-  const body = JSON.stringify(["そうだね", "~行こう"]);
-  assert.deepEqual(await (await post("subtitle-breaks", body)).json(), [1, 2]);
-  for (let n = 0; n < 4; n++) assert.equal((await post("subtitle-breaks", body)).status, 502);
-  for (const bad of [null, [], [7], ["a".repeat(129)], Array(321).fill("文")])
-    assert.equal((await post("subtitle-breaks", JSON.stringify(bad))).status, 400);
+  const { post } = fixture(t, { modelConfig: { ANTHROPIC_KEY: { get: async () => "synthetic" } } })();
+  const body = JSON.stringify({ before: "", transcript: "A: そうだね。\nB: 行こう", after: "A: うん" });
+  assert.deepEqual(await (await post("subtitle-lines", body)).json(), ["A: そうだね。", "B: 行こう"]);
+  for (let n = 0; n < 2; n++) assert.equal((await post("subtitle-lines", body)).status, 502);
+  assert.equal((await post("subtitle-lines", body)).status, 503);
+  for (const bad of [null, [], { transcript: "文" }, { before: "", transcript: "", after: "" }, { before: "", transcript: "文".repeat(12001), after: "" }])
+    assert.equal((await post("subtitle-lines", JSON.stringify(bad))).status, 400);
 });

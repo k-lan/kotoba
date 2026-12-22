@@ -9,7 +9,6 @@ import { createSplitter } from "../../src/features/vocabulary/split.ts";
 import { createRefiner } from "../../src/features/vocabulary/doubts.ts";
 import { senseCache } from "./senses.mjs";
 import { subtitleService } from "./subtitles.mjs";
-import { azureWords } from "../mining/speech.mjs";
 import { attachments } from "../../src/youtube/bridge.ts";
 import { cardForm } from "../../src/features/study/index.ts";
 import { interfaceFile } from "./interface.mjs";
@@ -52,13 +51,14 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
         method: "POST", body: audio, signal, headers: { "Content-Type": "audio/ogg" },
       }));
       if (!result.ok) throw new Error("Speech HTTP " + result.status);
-      return azureWords(await result.json());
+      return result.json();
     },
-    async suggest(parts, signal) {
-      const result = await handle(new Request(libraryOrigin + api.subtitleBreaks, {
-        method: "POST", body: JSON.stringify(parts), signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
+    async suggest(section, signal) {
+      const result = await handle(new Request(libraryOrigin + api.subtitleLines, {
+        method: "POST", body: JSON.stringify(section), signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
       }));
-      if (!result.ok) throw new Error("Subtitle grouping unavailable");
+      if (result.status === 502) return null;
+      if (!result.ok) throw new Error("Subtitle grouping HTTP " + result.status);
       return result.json();
     },
   });

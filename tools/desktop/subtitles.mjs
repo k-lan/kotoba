@@ -1,7 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { groupWords, suggestBreaks } from "../mining/group.mjs";
-import { youtubeAudio } from "../mining/speech.mjs";
+import { groupWords, writeLines } from "../mining/group.mjs";
+import { azureWords, youtubeAudio } from "../mining/speech.mjs";
 
 async function cached(path, duration) {
   try {
@@ -13,7 +13,7 @@ async function cached(path, duration) {
 }
 
 function localCues(data, duration) {
-  return { cues: groupWords(data.words, duration, new Set(), data.pauses), localGrouping: true };
+  return { cues: groupWords(data.words, duration, undefined, data.pauses), localGrouping: true };
 }
 
 async function save(path, data) {
@@ -21,14 +21,33 @@ async function save(path, data) {
   await rename(path + ".tmp", path);
 }
 
-export function subtitleService({ temp, cache, available, confirm, suggest, extract = youtubeAudio, recognize }) {
+export function subtitleService({ temp, cache, available, confirm, suggest, extract = youtubeAudio, recognize, parse = azureWords, log = () => {} }) {
   let job;
+  function timed({ reply, pauses }, duration) {
+    const words = parse(reply);
+    groupWords(words, duration);
+    return { duration, words, pauses };
+  }
+  async function recover(path, id, duration) {
+    try {
+      const saved = await cached(path, duration);
+      return saved && timed(saved, duration);
+    } catch (error) {
+      log(id, "saved transcript", error);
+    }
+  }
   async function run(id, duration, action, state) {
     const { signal } = state.controller;
     const path = join(cache, id + ".ja.mai25.json");
+    const received = join(cache, id + ".received.json");
     let data = action === "refresh" ? undefined : await cached(path, duration);
-    if (data?.ends) return { cues: groupWords(data.words, duration, new Set(data.ends), data.pauses) };
-    if (data && action === "load") return localCues(data, duration);
+    if (!data && action === "load") {
+      data = await recover(received, id, duration);
+      if (data) await save(path, data);
+    } else if (data?.lines || data && action === "load") {
+      if (data.lines) return { cues: groupWords(data.words, duration, data.lines, data.pauses) };
+      return localCues(data, duration);
+    }
     if (!data) {
       if (action === "regroup") return { error: "保存した文字起こしが見つかりません。AI字幕を開き直してください。" };
       if (!await available(signal)) return { error: "字幕生成サーバーを確認してください。Cloudflare に Azure Speech の設定が必要です。" };
@@ -39,21 +58,36 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       const { audio, pauses } = await extract(id, temp, duration, signal);
       signal.throwIfAborted();
       state.stage = "文字起こし中";
-      const words = await recognize(audio, AbortSignal.any([signal, AbortSignal.timeout(600000)]));
-      groupWords(words, duration);
-      data = { duration, words, pauses };
+      const reply = await recognize(audio, AbortSignal.any([signal, AbortSignal.timeout(600000)]));
+      state.stage = "文字起こしを保存中";
       await mkdir(cache, { recursive: true, mode: 0o700 });
+      await save(received, { duration, pauses, reply });
+      data = timed({ reply, pauses }, duration);
       await save(path, data);
     }
+    await rm(received, { force: true });
     state.stage = "文を整理中";
+    const began = Date.now();
+    let requests = 0;
+    let slowest = 0;
+    async function ask(section, signal) {
+      const sent = Date.now();
+      requests++;
+      const lines = await suggest(section, signal);
+      slowest = Math.max(slowest, Date.now() - sent);
+      return lines;
+    }
     try {
-      const hints = await suggestBreaks(data.words, suggest, signal, n => { state.stage = "文を整理中 " + n + "%"; });
+      const lines = await writeLines(data.words, ask, signal, n => { state.stage = "文を整理中 " + n + "%"; }, data.pauses);
       signal.throwIfAborted();
-      const cues = groupWords(data.words, duration, hints, data.pauses);
-      await save(path, { ...data, ends: [...hints] });
+      log(id, "文を整理中", lines.length + " lines from " + requests + " requests in " + (Date.now() - began) + " ms, slowest " + slowest + " ms");
+      const cues = groupWords(data.words, duration, lines, data.pauses);
+      const { ends, ...rest } = data;
+      await save(path, { ...rest, lines });
       return { cues };
-    } catch {
+    } catch (error) {
       signal.throwIfAborted();
+      log(id, state.stage, error);
       return localCues(data, duration);
     }
   }
@@ -75,6 +109,8 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       return await run(id, duration, action, job);
     } catch (error) {
       if (job.controller.signal.aborted) return { error: "生成を中止しました。" };
+      log(id, job.stage, error);
+      if (job.stage === "文字起こしを保存中") return { error: "文字起こしを読み取れませんでした。受信したデータは保存しました。" };
       if (job.stage === "音声を取得中") return { error: "日本語音声を取得できません。動画と yt-dlp、FFmpeg を確認してください。" };
       if (job.stage === "文字起こし中") {
         const status = /^Speech HTTP \d+$/.test(error.message) ? " (" + error.message + ")" : "";

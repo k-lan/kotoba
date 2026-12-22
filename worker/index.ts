@@ -2,8 +2,8 @@ import { api, pagePaths } from "../src/contracts.ts";
 import { readKey, type StoredKeys } from "./keys.ts";
 import { active } from "./daily.ts";
 import { generated } from "./generated.ts";
-import { quickTranslation, translationModel } from "./translate.ts";
-import { subtitleBreaks, transcribe } from "./subtitles.ts";
+import { quickTranslation, translationModel, subtitleModel } from "./translate.ts";
+import { subtitleLines, transcribe } from "./subtitles.ts";
 import { chooseWords } from "./words.ts";
 import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
@@ -54,7 +54,10 @@ async function route(request: Request, env: Env) {
       const key = await readKey(env, "AZURE_KEY");
       return transcribe(key ? { ...env, AZURE_SPEECH_KEY: key } : {}, request);
     }
-    if (path === api.subtitleBreaks) return subtitleBreaks(env.AI, request);
+    if (path === api.subtitleLines) {
+      const key = await readKey(env, "ANTHROPIC_KEY");
+      return subtitleLines(subtitleModel(key ? { ANTHROPIC_API_KEY: key } : {}), request);
+    }
     if (path === api.wordSenses) {
       const key = await readKey(env, "GEMINI_KEY");
       return chooseWords(key ? { GEMINI_API_KEY: key } : {}, request);

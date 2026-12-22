@@ -149,15 +149,15 @@ The player records only selected clips and skips ads and protected video. Naviga
 
 #### Generate Japanese subtitles on demand
 
-In the **字幕** panel, choose **AI字幕** on a normal YouTube watch page, even when captions already exist. The app checks its local cache first. For a new transcription, confirm the estimated charge and audio upload. **中止** stops pending work. An upload already sent may still be billed. Choose **YouTube** to return to the original track, or **再生成** for a fresh paid transcription. Use only videos you have permission to save and send for transcription. Sign-in-only videos, protected or live streams and videos longer than 119 minutes are unsupported.
+In the **字幕** panel, choose **AI字幕** on a normal YouTube watch page, even when captions already exist. The app checks its local cache first. For a new transcription, confirm the estimated charge and audio upload. A transcript that can't be read is kept in the `subtitles` folder and tried again without another upload. Failures and subtitle writing times are listed in `subtitles.log` in the app's data folder. **中止** stops pending work. An upload already sent may still be billed. Choose **YouTube** to return to the original track, or **再生成** for a fresh paid transcription. Use only videos you have permission to save and send for transcription. Sign-in-only videos, protected or live streams and videos longer than 119 minutes are unsupported.
 
 The Azure key comes from Secrets Store. See [Provider keys](#provider-keys). The `AZURE_SPEECH_REGION` text binding in `cloudflare.config.ts` must match the [Azure Speech resource](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/mai-transcribe) and currently uses `westus2`. Both Macs use their existing authenticated Kotoba sessions. They never receive the provider key. Deploy the updated Worker and rebuild the desktop shell on each Mac. Install yt-dlp, FFmpeg and ffprobe on both.
 
-The app prefers Japanese audio and falls back to other available audio without browser cookies. It sends compressed audio through the authenticated Worker to Microsoft. The Worker streams the audio without saving it to D1 or R2. Cloudflare Workers AI sees transcript fragments and suggests sentence boundaries. Local rules preserve the recognized text and use pauses, speaker changes and punctuation to refine clips.
+The app prefers Japanese audio and falls back to other available audio without browser cookies. It sends compressed audio through the authenticated Worker to Microsoft. The Worker streams the audio without saving it to D1 or R2. The Worker then sends the transcript to Claude Sonnet 5.6, up to twenty sections at a time, with speakers, silences and a little surrounding context. Claude writes the subtitle lines, for up to about $0.45 per hour of video. Claude can correct a wrong speaker label. The app checks that every word is still there and unchanged, drops any line nobody said, then takes the text and times from the original transcript. A section that fails the check is asked again in halves, and a small piece that still fails uses local rules. Subtitles can overlap in time when people talk over each other.
 
-Reopening a saved transcript on the same Mac uses local processing only, even if AI grouping failed or was interrupted. In that case, **区切りを再試行** sends just the saved transcript to Qwen for grouping, which may incur a charge. It never retranscribes audio. Review names, overlapping speech and clip boundaries before saving.
+Reopening a saved transcript on the same Mac uses local processing only, even if AI grouping failed or was interrupted. In that case, **区切りを再試行** sends just the saved transcript to Claude, which may incur a charge. It never retranscribes audio. Review names, overlapping speech and clip boundaries before saving.
 
-Timed words and sentence breaks stay on each Mac under `~/Library/Application Support/Kotoba/subtitles/`. Removing the video's JSON file clears its cached track. A second Mac will transcribe the same video separately. The app removes temporary audio after conversion. Saved cards continue to use the shared library.
+Timed words and subtitle lines stay on each Mac under `~/Library/Application Support/Kotoba/subtitles/`. Removing the video's JSON file clears its cached track. A second Mac will transcribe the same video separately. The app removes temporary audio after conversion. Saved cards continue to use the shared library.
 
 ### Local files and manual cards
 
@@ -200,7 +200,7 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 
 | Secret name | Worker binding | Used for |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | `ANTHROPIC_KEY` | Missed expressions, generated cards and sample sentences |
+| `ANTHROPIC_API_KEY` | `ANTHROPIC_KEY` | Missed expressions, generated cards, sample sentences and subtitle lines |
 | `AZURE_SPEECH_KEY` | `AZURE_KEY` | Generated subtitles, generated cards and sample audio |
 | `GEMINI_API_KEY` | `GEMINI_KEY` | Ambiguous subtitle words |
 

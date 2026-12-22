@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, Menu, WebContentsView, net, protocol, session, ipcMain, shell } from "electron";
 import { join, delimiter } from "node:path";
 import { pathToFileURL } from "node:url";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { desktopMedia } from "./media.mjs";
 import { browserLogin, hostedLibrary } from "./hosted.mjs";
@@ -72,12 +72,23 @@ async function start() {
     ui,
     speech: {
       cache: join(app.getPath("userData"), "subtitles"),
+      log(id, stage, error) {
+        const line = [new Date().toISOString(), id, stage, String(error).slice(0, 300)].join(" | ").replace(/\s+/g, " ") + "\n";
+        const path = join(app.getPath("userData"), "subtitles.log");
+        try {
+          if (statSync(path, { throwIfNoEntry: false })?.size > 262144) renameSync(path, path + ".old");
+          appendFileSync(path, line, { mode: 0o600 });
+        } catch (failure) {
+          console.error(failure);
+        }
+      },
       async confirm(duration) {
-        const price = (duration / 3600 * 0.10).toFixed(3);
+        const speech = (duration / 3600 * 0.10).toFixed(2);
+        const grouping = (duration / 3600 * 0.45).toFixed(2);
         const { response } = await dialog.showMessageBox(win, {
           type: "question", message: "この動画の日本語字幕を生成しますか？",
-          detail: "音声を Cloudflare 経由で Microsoft に送り、文字起こしは Cloudflare の Qwen で区切ります。字幕はこの Mac に保存されます。\n" +
-            "文字起こし 約 $" + price + " ＋ 文章の区切り処理。送信後の中止でも料金が発生する場合があります。\n" +
+          detail: "音声を Cloudflare 経由で Microsoft に送り、文字起こしは Anthropic の Claude で区切ります。字幕はこの Mac に保存されます。\n" +
+            "文字起こし 約 $" + speech + " ＋ 文章の区切り 約 $" + grouping + "。送信後の中止でも料金が発生する場合があります。\n" +
             "保存・送信する権限のある動画のみご利用ください。",
           buttons: ["生成する", "キャンセル"], cancelId: 1, defaultId: 1,
         });

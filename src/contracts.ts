@@ -15,7 +15,7 @@ export const api = Object.freeze({
   expressions: "/api/expressions",
   translate: "/api/translate",
   speech: "/api/speech",
-  subtitleBreaks: "/api/subtitle-breaks",
+  subtitleLines: "/api/subtitle-lines",
   wordSenses: "/api/word-senses",
   dictionary: "/api/dictionary",
   profile: "/api/profile",
