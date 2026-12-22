@@ -365,10 +365,7 @@
 }
 .mining-meaning:popover-open { display: flex; flex-direction: column; }
 .meaning-body { min-height: 0; overflow: auto; padding: 14px 18px; }
-.mining-meaning ruby { font: 600 24px/1.5 system-ui, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
-.mining-meaning rt { color: var(--oak); font: 13px/1.4 system-ui, sans-serif; }
-.meaning-body > div { margin-top: 4px; color: var(--subtle); }
-.mining-meaning .mining-marks { display: flex; gap: 5px; margin-top: 12px; }
+.mining-meaning .mining-marks { display: flex; gap: 5px; margin-top: 4px; }
 .mining-meaning .mining-marks button {
   flex: 1;
   padding: 7px 8px;

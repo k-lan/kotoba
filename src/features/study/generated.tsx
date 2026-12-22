@@ -4,6 +4,7 @@ import { PlayIcon } from "@phosphor-icons/react/Play";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { type GeneratedAction, type GeneratedCard, type GeneratedState } from "../../contracts.ts";
 import { Button, Crossfade, smoothly, Switch } from "../../ui.tsx";
+import { Japanese } from "../../words.tsx";
 import { madeMessage } from "./card.ts";
 import { generate } from "./queries.ts";
 
@@ -32,9 +33,9 @@ function Row({ card, play }: { card: GeneratedCard; play: (name: string, report:
         <PlayIcon size={18} weight="fill" />
       </Button>
       <div className={"min-w-0 flex-1 pt-1.5 transition-opacity " + (receipt ? "opacity-40" : "")}>
-        <p className="font-card text-lg leading-snug wrap-anywhere">{card.ja}</p>
-        <p className="mt-1 font-card text-oak">{card.target}</p>
-        <p className="text-sm whitespace-pre-line text-subtle wrap-anywhere">{card.definition}</p>
+        <p className="font-card text-lg leading-snug wrap-anywhere"><Japanese text={card.ja} /></p>
+        <p className="mt-1 font-card text-oak"><Japanese text={card.target} /></p>
+        <p className="text-sm whitespace-pre-line text-subtle wrap-anywhere"><Japanese text={card.definition} /></p>
         <p role="status" className="text-sm text-subtle empty:hidden">{status}</p>
       </div>
       <Button size="sm" variant="ghost" disabled={change.isPending} onClick={() => change.mutate()}>

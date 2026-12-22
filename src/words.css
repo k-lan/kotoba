@@ -1,0 +1,11 @@
+.word-card { display: grid; min-width: 0; gap: 8px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.word-card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.word-card-text { display: grid; min-width: 0; gap: 4px; }
+.word-card-word {
+  font: 600 24px/1.35 system-ui, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+}
+.word-card-word > span { margin-left: 12px; color: var(--subtle); font-size: 18px; font-weight: 400; }
+.word-card-reading { font-size: 16px; line-height: 1.5; }
+.word-card-note { color: var(--subtle); font-size: 12px; line-height: 1.5; }
+.word-card-meaning { color: var(--subtle); font-size: 15px; line-height: 1.5; }
+.word-card-actions { display: flex; flex-shrink: 0; gap: 6px; }
