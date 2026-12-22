@@ -32,7 +32,7 @@ export function LanguagePage({
           <h1 className="text-lg font-semibold">辞書</h1>
         </div>
       )}
-      <div key={view} className="ui-enter -mx-1 min-h-0 flex-1 overflow-auto px-1 pb-1">
+      <div key={view} className="ui-enter -mx-2 min-h-0 flex-1 overflow-auto px-2 pb-1">
         {view === "expressions" ? (
           <Suspense fallback={<ExpressionsLoading />}>
             <Expressions leave={() => change("")} lookup={lookup} />

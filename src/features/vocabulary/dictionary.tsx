@@ -259,7 +259,7 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
       <div
         className={
           (views.current.moved ? "ui-enter " : "") +
-          "mt-2 min-h-40 flex-1 [#dictionary_&]:min-h-20 [scrollbar-gutter:stable] -ml-1 overflow-y-auto overscroll-contain pr-1 pl-1"
+          "mt-2 min-h-40 flex-1 [#dictionary_&]:min-h-20 [scrollbar-gutter:stable] -mr-1 -ml-2 overflow-y-auto overscroll-contain px-2"
         }
         ref={viewport}
         key={view}

@@ -51,6 +51,9 @@ export function useExit(close: () => void) {
 
 export const wordButton = "rounded-inner hover:bg-ink/10 focus-visible:bg-ink/10 active:bg-oak/20";
 
+export const rowHighlight =
+  "relative isolate before:pointer-events-none before:absolute before:inset-y-0 before:-inset-x-2 before:-z-10 before:rounded-panel hover:before:bg-ink/5 [&>button]:hover:bg-transparent";
+
 export function smoothly(update: () => void) {
   if (!("startViewTransition" in document) || matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
   const { ready } = document.startViewTransition(async () => {
@@ -221,7 +224,7 @@ export function BackButton({ iconSize = 18, ...props }: React.ComponentProps<typ
 }
 
 export function ListRow({ className, ...props }: React.ComponentProps<typeof Button>) {
-  return <li><Button variant="row" size="none" className={cn("w-full", className)} {...props} /></li>;
+  return <li className={rowHighlight}><Button variant="row" size="none" className={cn("w-full", className)} {...props} /></li>;
 }
 
 export function Retry({ query, className, children }: {
