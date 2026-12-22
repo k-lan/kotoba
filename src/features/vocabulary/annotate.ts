@@ -1,7 +1,7 @@
 import { japaneseText, segmenter, type Token } from "../../contracts.ts";
 import { hidden, noise, soundCue, normalize, type Word } from "./data.ts";
 
-export function annotator(words: readonly Pick<Word, "word" | "reading" | "status" | "choice">[]) {
+export function annotator(words: readonly Pick<Word, "word" | "reading" | "status" | "choice">[], common?: ReadonlySet<string>) {
   const known = new Set<string>();
   const unknownTerms = new Set<string>();
   const include = new Set<string>();
@@ -37,7 +37,7 @@ export function annotator(words: readonly Pick<Word, "word" | "reading" | "statu
         for (let j = 0; j < match[0].length; j++) quiet.add(match.index + j);
       }
     }
-    const result: { text: string; unknown: boolean; lemma?: string }[] = [];
+    const result: { text: string; unknown: boolean; lemma?: string; rare?: true }[] = [];
     let index = 0;
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];
@@ -64,7 +64,8 @@ export function annotator(words: readonly Pick<Word, "word" | "reading" | "statu
         }
       }
       if (unknown && !include.has(normalize(lemma ?? text)) && (quiet.has(start) || noise(text))) unknown = false;
-      result.push(lemma ? { text, unknown, lemma } : { text, unknown });
+      const rare = unknown && common && ![lemma ?? text, text].some(value => common.has(normalize(value)));
+      result.push({ text, unknown, ...(lemma && { lemma }), ...(rare && { rare }) });
       index += text.length;
     }
     return result;

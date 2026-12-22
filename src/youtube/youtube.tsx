@@ -22,6 +22,12 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     return reply.words;
   }
 
+  async function connectCommon() {
+    const reply = await request({ kind: "common" });
+    if (!("common" in reply)) throw new Error("頻出語を取得できません。");
+    return new Set(reply.common);
+  }
+
   const splitter = (kind: "split" | "refine"): SplitLines => async (texts, names) => {
     const reply = await request({ kind, texts, names });
     if (!("lines" in reply)) throw new Error("字幕を分割できません。");
@@ -65,7 +71,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     if (action === "toggle" && panel.menu === "open") {
       void client.refetchQueries({
         type: "active",
-        predicate: query => query.state.status === "error" && ["words", "captions"].includes(String(query.queryKey[0])),
+        predicate: query => query.state.status === "error" && ["words", "commonTerms", "captions"].includes(String(query.queryKey[0])),
       });
     }
     mounted?.render();
@@ -107,7 +113,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, annotate: vocabulary.annotator, split, refine, lookup, markWord, dictionary, captions, generate, save, undo }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, connectCommon, annotate: vocabulary.annotator, split, refine, lookup, markWord, dictionary, captions, generate, save, undo }} />
       </QueryClientProvider>);
     }
     render();

@@ -116,6 +116,7 @@
   pointer-events: auto;
 }
 .subtitle-line [data-unknown] { color: #a9d4b2; }
+.subtitle-line [data-unknown="rare"] { color: #e0bf8f; }
 
 .subtitle-panel {
   position: absolute;
@@ -251,6 +252,7 @@
 }
 .transcript-lines button:last-child { display: grid; place-items: center; padding: 14px 14px 14px 8px; color: var(--oak); }
 .transcript-lines [data-unknown] { color: var(--leaf); }
+.transcript-lines [data-unknown="rare"] { color: var(--oak); }
 
 #editor {
   flex: none;

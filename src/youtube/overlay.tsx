@@ -23,7 +23,8 @@ type Props = {
   markWord: MarkWord;
   dictionary: (term: string) => void;
   connect: () => Promise<Marked[]>;
-  annotate: (words: Marked[]) => Annotate;
+  connectCommon: () => Promise<ReadonlySet<string>>;
+  annotate: (words: Marked[], common?: ReadonlySet<string>) => Annotate;
   split: SplitLines;
   refine: SplitLines;
   captions: (id: string) => Promise<Cue[]>;
@@ -34,7 +35,7 @@ type Props = {
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, report, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
@@ -64,7 +65,9 @@ export function Overlay({ host, video, player, id, active, connect, annotate, sp
   const { group, ungroup, mark, take } = useGroup(report, () => { if (!panel.transcript) command("transcript"); });
   const file = useRef<HTMLInputElement>(null);
   const live = useRef(liveCaptions());
-  const words = useQuery({ queryKey: ["words"], queryFn: connect, select: annotate, staleTime: Infinity, gcTime: 0 });
+  const words = useQuery({ queryKey: ["words"], queryFn: connect, staleTime: Infinity, gcTime: 0 });
+  const common = useQuery({ queryKey: ["commonTerms"], queryFn: connectCommon, staleTime: Infinity });
+  const paint = useMemo(() => words.data && annotate(words.data, common.data), [words.data, common.data, annotate]);
   const subs = useQuery({
     queryKey: ["captions", id], queryFn: () => captions(id), enabled: !external,
     staleTime: Infinity, gcTime: 0,
@@ -211,7 +214,7 @@ export function Overlay({ host, video, player, id, active, connect, annotate, sp
   }
 
   const texts = useMemo(() => (lines ?? []).map(cue => cue.text), [lines]);
-  const wordsIn = useWords(texts, line?.text, split, refine, words.data);
+  const wordsIn = useWords(texts, line?.text, split, refine, paint);
   const parts = line && wordsIn(line.text);
   const rows = useMemo(() => (lines ?? []).map(cue => ({ ...cue, parts: wordsIn(cue.text) })), [lines, wordsIn]);
   const source = generated ? "generated" : external ? "external" : "youtube";
