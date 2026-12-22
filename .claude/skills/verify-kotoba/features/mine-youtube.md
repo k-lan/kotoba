@@ -7,6 +7,7 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 - `yt-captions` shows Japanese captions over the video.
 - `yt-save` records the line and saves a card.
 - `yt-undo` removes the saved card.
+- `yt-mark` changes a word's color and state with `1` to `4`.
 - `yt-menu` opens the subtitle menu and transcript.
 
 ## How to get to it (user POV)
@@ -23,6 +24,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Save.** `press q --view youtube`, then `wait "カードを保存しました" --view youtube`. Saving replays the line, so it takes about four seconds.
 - **Check.** `cards` lists it first with source `youtube:sample_A-12`.
 - **Undo.** `press Mod+z --view youtube`. About a second later, `cards` no longer lists it.
+- **Mark.** In a session opened with `--slow`, `hover` a green word in the line and `press 3`. `shot` straight away shows it white, before the three-second save ends, and another ten seconds later still does. `press 1` turns it green again at once.
 - **Transcript.** `press g --view youtube` shows all four lines.
 - **Fades.** At `--size 780x560`, with the transcript open, `shot` shows its lines fading into the panel edge instead of being cut off.
 - **Proof.** `shot youtube-saved --view youtube`.

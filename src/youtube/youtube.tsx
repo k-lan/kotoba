@@ -2,14 +2,14 @@ import type { MarkWord, SplitLines } from "../contracts.ts";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { youtubeLink, type Save } from "../features/mining/index.ts";
-import type { annotator } from "../features/vocabulary/index.ts";
+import type { annotator, applyMark, Marked } from "../features/vocabulary/index.ts";
 import { encode, type Reply, type Request, type SubtitleAction } from "./bridge.ts";
 import { changePanel, type Panel, type Command } from "./menu.ts";
 import { Overlay } from "./overlay.tsx";
 
 declare const OVERLAY_CSS: string;
 
-export function startYoutube(send: (message: Request) => Promise<Reply>, annotate: typeof annotator) {
+export function startYoutube(send: (message: Request) => Promise<Reply>, vocabulary: { annotator: typeof annotator; applyMark: typeof applyMark }) {
   async function request(message: Request) {
     const reply = await send(message);
     if ("error" in reply) throw new Error(reply.error);
@@ -19,7 +19,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
   async function connect() {
     const reply = await request({ kind: "words" });
     if (!("words" in reply)) throw new Error("単語帳を取得できません。");
-    return annotate(reply.words);
+    return reply.words;
   }
 
   const splitter = (kind: "split" | "refine"): SplitLines => async (texts, names) => {
@@ -73,10 +73,20 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
     const root = createRoot(shadow);
     const active = () => host.isConnected && video.isConnected && id === youtubeLink(location.href)?.id &&
       !player.matches(".ad-showing,.ad-interrupting");
-    const markWord: MarkWord = async mark => {
-      const reply = await request({ kind: "mark", id, mark });
-      if (!("marked" in reply)) throw new Error("保存できませんでした。");
-      void client.invalidateQueries({ queryKey: ["words"] });
+    const markWord: MarkWord = {
+      preview(mark) {
+        const words = client.getQueryData<Marked[]>(["words"]);
+        const applied = words && vocabulary.applyMark(words, mark, fields => fields);
+        if (!applied) return;
+        void client.cancelQueries({ queryKey: ["words"] });
+        client.setQueryData(["words"], applied.words);
+        return () => client.setQueryData<Marked[]>(["words"], current => current && applied.revert(current));
+      },
+      async save(mark) {
+        const reply = await request({ kind: "mark", id, mark });
+        if (!("marked" in reply)) throw new Error("保存できませんでした。");
+      },
+      refresh: () => void client.invalidateQueries({ queryKey: ["words"] }),
     };
     async function undo(receipt: string) {
       const reply = await request({ kind: "undoCreation", receipt, source: "youtube:" + id });
@@ -88,7 +98,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
     }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, split, refine, lookup, markWord, captions, generate, save, undo }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, annotate: vocabulary.annotator, split, refine, lookup, markWord, captions, generate, save, undo }} />
       </QueryClientProvider>);
     }
     render();
