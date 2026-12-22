@@ -63,6 +63,18 @@ export function smoothly(update: () => void) {
   ready.catch(() => undefined);
 }
 
+export function useSearchQuery(initial = "") {
+  const [query, setQuery] = useState(initial);
+  const latest = useRef(initial);
+  const ask = (text: string, instantly = false) => {
+    latest.current = text;
+    if (instantly || !text === !query) setQuery(text);
+    else smoothly(() => setQuery(latest.current));
+  };
+  const pair: [string, typeof ask] = [query, ask];
+  return pair;
+}
+
 const weekdays = new Intl.DateTimeFormat("ja-JP", { weekday: "short", timeZone: "Asia/Tokyo" });
 export const weekday = (daysAgo: number) => weekdays.format(Date.now() - daysAgo * 86400000);
 

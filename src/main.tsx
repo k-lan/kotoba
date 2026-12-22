@@ -1,6 +1,6 @@
 import { queueLookups, startLookupSync } from "./lookup-queue.ts";
 import { api } from "./contracts.ts";
-import { Loading, smoothly } from "./ui.tsx";
+import { Loading, useSearchQuery } from "./ui.tsx";
 import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -92,7 +92,7 @@ function useShell() {
   const youtube = useYoutube(showMiner);
   const [dialog, open] = useState<"words" | "statistics" | "generated">();
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, ask] = useSearchQuery();
   const [dictionary, showDictionary] = useState<{ term: string; hit?: Hit }>();
   const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
   function observe(kind: string, data: object) {
@@ -145,12 +145,11 @@ function useShell() {
 
   function find(text: string) {
     setSearch(text);
-    if (!text === !query) setQuery(text);
-    else smoothly(() => setQuery(text));
+    ask(text);
   }
   function clear() {
     setSearch("");
-    setQuery("");
+    ask("", true);
   }
   async function go(to: string) {
     await router.navigate({ to });
