@@ -71,3 +71,21 @@ test("the sample methods have no public route", () => {
   assert.doesNotMatch(readFileSync("worker/index.ts", "utf8"), /speak|exampleSentence|Samples/);
   assert.match(readFileSync("tools/samples/cloudflare.config.ts", "utf8"), /workersDev: false/);
 });
+
+test("subtitle word checks read the Gemini key from the store", async t => {
+  t.mock.method(console, "error", () => {});
+  const question = { kind: "word", before: "そこで式を", target: "行った", after: "。", options: ["行く", "行う"] };
+  const ask = async binding => {
+    const app = studyFixture({ modelConfig: binding ? { GEMINI_KEY: binding } : {} });
+    t.after(app.close);
+    return app.handle(new Request(origin + api.wordSenses, { method: "POST", headers: { origin }, body: JSON.stringify([question]) }));
+  };
+  const send = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ answers: { q0: { type: "choice", choice: "b", confidence: 0.95 } } }));
+  const response = await ask({ get: async () => "synthetic" });
+  assert.deepEqual(await response.json(), [1]);
+  assert.equal(send.mock.calls[0].arguments[1].headers["x-goog-api-key"], "synthetic");
+  assert.equal((await ask()).status, 503);
+  assert.equal((await ask({ get: async () => { throw new Error(); } })).status, 503);
+  assert.equal(send.mock.callCount(), 1);
+});

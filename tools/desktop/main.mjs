@@ -84,6 +84,7 @@ async function start() {
         return response === 0;
       },
     },
+    senses: join(app.getPath("userData"), "word-senses.json"),
     root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: (event = "created") => local.send(event),
   });
   app.once("will-quit", () => {

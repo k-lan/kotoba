@@ -13,7 +13,7 @@ export function parseSubtitles(source: string): Cue[] {
     const end = seconds(to);
     const text = body.replace(/\{\\[^}]*\}/g, "").replace(/<[^>]*>/g, "")
       .replace(/\\[nN]/g, "\n").replace(/\\h/g, " ")
-      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&(?:lrm|rlm);/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
     if (Number.isFinite(end) && end > start && text) cues.push({ start, end, text });
   }
   const lines = source.replace(/^\uFEFF/, "").split(/\r\n?|\n/);

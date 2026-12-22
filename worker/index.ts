@@ -4,6 +4,7 @@ import { active } from "./daily.ts";
 import { generated } from "./generated.ts";
 import { quickTranslation, translationModel } from "./translate.ts";
 import { subtitleBreaks, transcribe } from "./subtitles.ts";
+import { chooseWords } from "./words.ts";
 import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
 import { create, dictionaryTarget, savedCards, undoCreation } from "./create.ts";
@@ -54,6 +55,10 @@ async function route(request: Request, env: Env) {
       return transcribe(key ? { ...env, AZURE_SPEECH_KEY: key } : {}, request);
     }
     if (path === api.subtitleBreaks) return subtitleBreaks(env.AI, request);
+    if (path === api.wordSenses) {
+      const key = await readKey(env, "GEMINI_KEY");
+      return chooseWords(key ? { GEMINI_API_KEY: key } : {}, request);
+    }
     if (path === api.expressions) {
       const key = await readKey(env, "ANTHROPIC_KEY");
       return expressions(DB, request, translationModel(key ? { ...env, ANTHROPIC_API_KEY: key } : {}));

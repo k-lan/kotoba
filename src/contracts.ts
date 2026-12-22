@@ -16,6 +16,7 @@ export const api = Object.freeze({
   translate: "/api/translate",
   speech: "/api/speech",
   subtitleBreaks: "/api/subtitle-breaks",
+  wordSenses: "/api/word-senses",
   dictionary: "/api/dictionary",
   profile: "/api/profile",
   progress: "/api/progress",
@@ -29,6 +30,9 @@ export const api = Object.freeze({
 
 export const wordStates = Object.freeze(["UNKNOWN", "DECK", "KNOWN", "IGNORED"] satisfies ("UNKNOWN" | "DECK" | "KNOWN" | "IGNORED")[]);
 export type WordMark = { word: string; reading: string; status: (typeof wordStates)[number] };
+export type Token = { text: string; word: boolean; lemma?: string };
+export type SplitLines = (texts: string[], names: readonly string[]) => Promise<Token[][]>;
+export type WordQuestion = { kind: "word" | "cut"; before: string; target: string; after: string; options: string[] };
 export type MarkWord = (mark: WordMark) => Promise<void>;
 
 export type GeneratedAction =

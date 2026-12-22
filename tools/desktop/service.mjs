@@ -5,6 +5,9 @@ import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { fetchCaptions } from "../mining/youtube.mjs";
+import { createSplitter } from "../../src/features/vocabulary/split.ts";
+import { createRefiner } from "../../src/features/vocabulary/doubts.ts";
+import { senseCache } from "./senses.mjs";
 import { subtitleService } from "./subtitles.mjs";
 import { azureWords } from "../mining/speech.mjs";
 import { attachments } from "../../src/youtube/bridge.ts";
@@ -27,8 +30,15 @@ async function asset(root, path, ui) {
   } });
 }
 
-export function desktopService({ root, ui, api: forward, temp, media, notify, speech }) {
+export function desktopService({ root, ui, api: forward, temp, media, notify, speech, senses }) {
   let variants;
+  let splitter;
+  const chosen = senses && senseCache({
+    path: senses,
+    send: questions => forward(new Request(libraryOrigin + api.wordSenses, {
+      method: "POST", body: JSON.stringify(questions), signal: AbortSignal.timeout(30000),
+    })),
+  });
   const subtitles = speech && subtitleService({
     temp, ...speech,
     async available(signal) {
@@ -57,7 +67,14 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
     const path = new URL(request.url).pathname;
     if (path.startsWith("/__mining/")) return media.handle(request);
     if (request.method === "GET") return asset(root, path, ui);
+    if (chosen && path === api.wordSenses) return chosen(await request.json());
     return forward(request);
+  }
+
+  async function ask(questions) {
+    const response = await handle(new Request(libraryOrigin + api.wordSenses, { method: "POST", body: JSON.stringify(questions) }));
+    if (!response.ok) throw new Error("Word senses HTTP " + response.status);
+    return response.json();
   }
 
   async function fromYoutube(url, message) {
@@ -84,9 +101,16 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
       notify("marked");
       return { marked: true };
     }
-    if (message?.kind === "verbs") {
-      const { stems } = JSON.parse(await readFile(join(root, "ui/assets/dict/verbs.json"), "utf8"));
-      return { stems };
+    if (message?.kind === "split" || message?.kind === "refine") {
+      const { texts, names = [] } = message;
+      if (!Array.isArray(texts) || texts.length > 50 || texts.some(text => typeof text !== "string" || text.length > 2000) ||
+        !Array.isArray(names) || names.length > 200 || names.some(name => typeof name !== "string" || name.length > 6))
+        return { error: "字幕を確認してください。" };
+      splitter ??= readFile(join(root, "ui/assets/dict/verbs.json"), "utf8").then(json => {
+        const split = createSplitter(JSON.parse(json).stems);
+        return { split, refine: createRefiner(split, ask) };
+      });
+      return { lines: await (await splitter)[message.kind](texts, names) };
     }
     if (message?.kind === "words") {
       const [response, progress] = await Promise.all([api.words, api.progress].map(path =>

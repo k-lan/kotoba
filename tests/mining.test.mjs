@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { groupCue, locate, markLine, recentClip, timing, validate } from "../src/features/mining/model.ts";
 import { parseSubtitles, readSubtitles, synchronize } from "../src/features/mining/subtitles.ts";
+import { splitter } from "./splitter.mjs";
 import { preferred } from "../src/features/mining/local.ts";
+
+const split = splitter();
 
 test("SRT and WebVTT preserve multiline Japanese and sort by start time", async () => {
   const source = "\uFEFFWEBVTT\r\n\r\nlate\r\n00:03.100 --> 00:04.250 align:start\r\n次\r\n\r\n" +
@@ -66,7 +69,7 @@ test("underline Japanese missing from vocabulary or marked unknown, respecting c
     { word: "猫", reading: "ねこ", status: "UNKNOWN" },
   ]);
   const text = "高校生活、いぬ。猫！傘 2026";
-  const tokens = annotate(text);
+  const tokens = annotate(await split(text));
   assert.equal(tokens.map(t => t.text).join(""), text);
   assert.deepEqual(tokens.filter(t => t.unknown).map(t => t.text), ["猫", "傘"]);
 });
@@ -95,31 +98,69 @@ test("caption noise and explicit exclusions stay quiet without hiding real vocab
   const { annotator } = await import("../src/features/vocabulary/annotate.ts");
   const annotate = annotator([{ word:"雑音", reading:"", status:"UNKNOWN",choice:"exclude" }]);
   const text = "（拍手）えーと、うーん…あああ！雑音。雨、犬、ドキドキ。";
-  const parts = annotate(text);
+  const parts = annotate(await split(text));
   assert.equal(parts.map(p => p.text).join(""),text);
   assert.deepEqual(parts.filter(p => p.unknown).map(p => p.text),["雨","犬","ドキドキ"]);
 });
 
-test("polite forms use a dictionary verb for selection and knowledge without consuming the next word", async () => {
+test("conjugated forms use a dictionary verb for selection and knowledge without consuming the next word", async () => {
   const { annotator } = await import("../src/features/vocabulary/annotate.ts");
-  const { politeStem } = await import("../tools/dictionary.mjs");
-  const verbs = [
-    ["致す","v5s"], ["いたす","v5s"], ["書く","v5k"], ["食べる","v1"],
-    ["来る","vk"], ["する","vs-i"], ["おっしゃる","v5aru"], ["泳ぐ","v5g"],
-  ];
-  const stems = Object.fromEntries(verbs.map(([word, tag]) => [politeStem(word,[tag]),word]));
   const known = { word:"致す", reading:"いたす", status:"KNOWN" };
-  const segment = annotator([known, {word:"致",reading:"",status:"UNKNOWN"}], stems);
-  const parts = segment("致します本日は");
+  const segment = async (text, words = [known, {word:"致",reading:"",status:"UNKNOWN"}]) => annotator(words)(await split(text));
+  const parts = await segment("致します本日は");
   assert.deepEqual(parts[0],{ text:"致します", lemma:"致す", unknown:false });
   assert.equal(parts.slice(1).map(part => part.text).join(""),"本日は");
-  assert.equal(segment("いたしました")[0].unknown,false);
-  assert.equal(annotator([{ ...known, status:"UNKNOWN" }], stems)("致します")[0].unknown,true);
-  assert.equal(annotator([{ ...known, choice:"exclude" }], stems)("致します")[0].unknown,false);
-  for (const [text,lemma] of [["書きませんでした","書く"],["食べました","食べる"],["来ます","来る"],
-    ["しましょう","する"],["おっしゃいます","おっしゃる"],["泳ぎません","泳ぐ"]]) {
-    assert.deepEqual(segment(text+"。")[0],{text,lemma,unknown:true});
+  assert.equal((await segment("いたしました"))[0].unknown,false);
+  assert.equal((await segment("致します",[{ ...known, status:"UNKNOWN" }]))[0].unknown,true);
+  assert.equal((await segment("致します",[{ ...known, choice:"exclude" }]))[0].unknown,false);
+  for (const [text,lemma] of [["書きませんでした","書く"],["食べちゃった","食べる"],["来ます","来る"],
+    ["しましょう","する"],["おっしゃいます","おっしゃる"],["泳がなきゃ","泳ぐ"]]) {
+    assert.deepEqual((await segment(text+"。"))[0],{text,lemma,unknown:true});
+    assert.equal((await segment(text+"。",[{word:lemma,reading:"",status:"KNOWN"}]))[0].unknown,false);
   }
-  assert.equal(segment("致、します")[0].lemma,undefined);
-  assert.equal(segment("致し ます")[0].lemma,undefined);
+  assert.equal((await segment("致、します"))[0].lemma,undefined);
+});
+
+test("phrases built only from known kana words stay quiet while unfamiliar ones are coloured", async () => {
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const entry = word => ({ word, reading:"", status:"KNOWN" });
+  const parts = await split("雨かもしれない");
+  assert.equal(parts.map(part => part.text).join("/"),"雨/かもしれない");
+  assert.equal(annotator([entry("雨")])(parts)[1].unknown,true);
+  assert.equal(annotator(["雨", "かも", "し", "れ", "ない"].map(entry))(parts)[1].unknown,false);
+});
+
+test("speaker labels and reading notes keep character names whole in every line", async () => {
+  const { findNames } = await import("../src/features/mining/names.ts");
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const { createSplitter } = await import("../src/features/vocabulary/split.ts");
+  const lines = ["（雪乃丞）おはよう", "（水篠雪乃丞(みずしのゆきのじょう)）うん", "水篠(みずしの)さんは？", "（詩織君）はい", "（料理研副部長）始めます", "雪乃丞が来た", "音楽(おんがく)を聞く"];
+  const names = findNames(lines);
+  assert.deepEqual(names, ["水篠", "詩織", "雪乃丞", "音楽"].sort());
+  const read = createSplitter({});
+  const [first, , noted, , , plain, song] = await read(lines, names);
+  assert.deepEqual(first.map(token => token.text), ["（", "雪乃丞", "）", "おはよう"]);
+  assert.deepEqual(noted[0], { text: "水篠(みずしの)", word: false, lemma: "水篠" });
+  assert.equal(plain[0].text, "雪乃丞");
+  assert.deepEqual(song[0], { text: "音楽(おんがく)", word: true, lemma: "音楽" });
+  assert.equal(annotator([])(first)[1].unknown, false);
+});
+
+test("subtitle entities for text direction never reach the caption", () => {
+  assert.equal(parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\n&lrm;雨&nbsp;だ&rlm;").at(0).text, "雨 だ");
+});
+
+test("subtitle batches are unique, ordered and bounded", async () => {
+  const { batches } = await import("../src/features/mining/split.ts");
+  const texts = Array.from({ length: 95 }, (_, i) => "行" + i);
+  assert.deepEqual(batches([...texts, texts[0], ""]).map(group => group.length), [40, 40, 15]);
+  assert.deepEqual(batches(texts).flat(), texts);
+});
+
+test("only Japanese subtitle tracks are checked online", async () => {
+  const { japanese } = await import("../src/features/mining/split.ts");
+  assert.equal(japanese(["おはよう", "行くぞ"]), true);
+  assert.equal(japanese(["Good morning, everyone.", "おはよう"]), true);
+  for (const texts of [[], ["Good morning"], ["你好，我们走吧"], ["안녕하세요"], ["This is the word 花見 (はな) in a very long English explanation of it"]])
+    assert.equal(japanese(texts), false);
 });

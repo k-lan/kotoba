@@ -4,6 +4,7 @@ export { groupCue, groupLimit, locate, markLine, recentClip, youtubeOrigin, type
 export { readSubtitles } from "./subtitles.ts";
 export { youtubeLink } from "./youtube.ts";
 export type { Entry, Lookup } from "./dictionary.ts";
-export { useMeaning, splitWords } from "./lookup.tsx";
+export { useMeaning } from "./lookup.tsx";
+export { useWords } from "./split.ts";
 export { shortcut } from "./keys.ts";
 export { focusedLine, Icon, SubtitleLine, SubtitlePanel, Transcript, useSubtitleSettings, type SubtitleOption } from "./captions.tsx";

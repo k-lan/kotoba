@@ -1,11 +1,12 @@
-import type { MarkWord } from "../../contracts.ts";
+import type { MarkWord, SplitLines } from "../../contracts.ts";
 import { useWindowKey } from "../../ui.tsx";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { label, preferred, type LocalVideo } from "./local.ts";
 import { groupCue, groupLimit, locate, markLine, recentClip, type Annotate, type Group, type Selection } from "./model.ts";
 import { lookupWord } from "./dictionary.ts";
-import { splitWords, useMeaning } from "./lookup.tsx";
+import { useMeaning } from "./lookup.tsx";
+import { useWords } from "./split.ts";
 import { readSubtitles, synchronize } from "./subtitles.ts";
 import { shortcut } from "./keys.ts";
 import {
@@ -18,6 +19,8 @@ type Props = {
   external: { id: string; file: File } | undefined;
   markWord: MarkWord;
   annotate: Annotate | undefined;
+  split: SplitLines;
+  refine: SplitLines;
   busy: boolean;
   choose: () => void;
   close: () => void;
@@ -25,7 +28,7 @@ type Props = {
   mine: (selection: Selection, preview?: boolean) => void;
 };
 
-export function Player({ markWord, file, external, annotate, busy, choose, close, report, mine }: Props) {
+export function Player({ markWord, file, external, annotate, split, refine, busy, choose, close, report, mine }: Props) {
   const { info } = file;
   const meaning = useMeaning<number>(lookupWord, markWord);
   const settings = useSubtitleSettings();
@@ -71,11 +74,10 @@ export function Player({ markWord, file, external, annotate, busy, choose, close
     gcTime: 0,
     staleTime: Infinity,
   });
-  const lines = useMemo(() => synchronize(subs.data ?? [], Number(offset) || 0, info.duration)
-    .map(line => ({
-      ...line,
-      parts: (annotate ?? splitWords)(line.text),
-    })), [subs.data, info.duration, offset, annotate]);
+  const cues = useMemo(() => synchronize(subs.data ?? [], Number(offset) || 0, info.duration), [subs.data, info.duration, offset]);
+  const texts = useMemo(() => (subs.data ?? []).map(line => line.text), [subs.data]);
+  const wordsIn = useWords(texts, cues[stopped >= 0 ? stopped : cursor.current]?.text, split, refine, annotate);
+  const lines = useMemo(() => cues.map(line => ({ ...line, parts: wordsIn(line.text) })), [cues, wordsIn]);
   const { current, previous, next } = stopped >= 0 && lines[stopped]
     ? { current: stopped, previous: stopped - 1, next: stopped + 1 } : cursor;
   const follow = useCallback(() => {
@@ -93,9 +95,9 @@ export function Player({ markWord, file, external, annotate, busy, choose, close
       node.pause();
       pin(stop.index);
     }
-    const at = locate(lines, now);
+    const at = locate(cues, now);
     highlight(old => old.current === at.current && old.previous === at.previous ? old : at);
-  }, [lines, info.duration]);
+  }, [cues, info.duration]);
   const watch = useCallback(() => {
     follow();
     const timer = window.setInterval(follow, 80);

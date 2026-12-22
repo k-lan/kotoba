@@ -61,7 +61,7 @@ Choose **ブラウザでログイン**, then **復習アプリにログイン** 
 
 ## Word marks, duplicates and undo
 
-The miner groups dictionary-backed polite forms such as 致します under 致す for lookups, marks and card targets. The original subtitle remains intact. Hover over a subtitle word or open its lookup in the MKV or YouTube player. Use **1** for Unknown, **2** for Learning, **3** for Known, or **4** for Ignore. The same actions appear in the lookup. Select a phrase first to mark the whole phrase. Press a different number to correct a mark. Marks affect the vocabulary estimate and subtitle colouring without creating a card, grading a review or awarding listening credit. Later reviews can change the estimate. Ignore hides the term and leaves a reversible exclusion. Apply `migrations/0013_word_marks.sql` before deploying.
+The miner groups conjugated forms such as 致します, 食べちゃった and 知らねえ under 致す, 食べる and 知る for lookups, marks and card targets. The original subtitle remains intact. Hover over a subtitle word or open its lookup in the MKV or YouTube player. Use **1** for Unknown, **2** for Learning, **3** for Known, or **4** for Ignore. The same actions appear in the lookup. Select a phrase first to mark the whole phrase. Press a different number to correct a mark. Marks affect the vocabulary estimate and subtitle colouring without creating a card, grading a review or awarding listening credit. Later reviews can change the estimate. Ignore hides the term and leaves a reversible exclusion. Apply `migrations/0013_word_marks.sql` before deploying.
 
 Quick save checks a selected word against active card targets when the dictionary can identify it unambiguously. If a card already covers the word, including an alternate spelling, use **E** to intentionally save another context. Vocabulary and listening totals count unambiguous variants of one JMdict entry with the same reading once. Search retains each original spelling and its review history.
 
@@ -167,14 +167,20 @@ Open **採集** in the desktop app. Drop an MKV with an optional subtitle file, 
 - The app prefers Japanese audio, then the default track. On YouTube it uses Japanese creator captions when available, then Japanese automatic captions. Check generated text and timing before saving. When captions are unavailable, add your own or use the five-second shortcut.
 - The **字幕** panel holds the subtitle track, audio track, timing offset and **互換モード**. Japanese dialogue is preferred over dubs and commentary. **ファイルを追加** loads SRT, VTT, ASS or SSA, including Shift JIS. Positive offsets delay the text. Image-based tracks need a text subtitle file. Try **互換モード** if the app cannot play the source codecs. Conversion to H.264/AAC can take several minutes.
 - **G** opens the transcript, where you can search and click a line to jump. Use **←** or **→** to move by line, **R** to replay and **Q** to save the selected target or whole line. **E** opens the editor, **W** shows or hides subtitles, **L** marks lines for a grouped card and **F** toggles fullscreen. Without subtitles, pause and mine the last five seconds.
-- **未習得に色** colours likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature segments Japanese with `Intl.Segmenter` and matches normalized terms, readings and compounds against the cached list. Known and ignored matches, explicit exclusions, common hesitation sounds and recognized bracketed sound cues stay unmarked. Reload an open video after changing exclusions on another device. Inflections, names and ambiguous readings can be misclassified.
+- **未習得に色** colours likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature splits lines with the bundled JMdict reader, resolves conjugated and casual forms to their dictionary form, and matches those terms, readings and compounds against the cached list. The line on screen is split first and the rest of the track follows in batches. Until a line is ready it shows rough, uncoloured boundaries. Known and ignored matches, explicit exclusions, common hesitation sounds and recognized bracketed sound cues stay unmarked. Reload an open video after changing exclusions on another device. Inflections, names and ambiguous readings can be misclassified.
 - Preview the actual audio and frame, adjust the clip (up to 60 seconds), or join the next line. Select sentence text to fill the target. Save with **⌘/Ctrl + Enter**. The authenticated API stores the note, media ranges and fresh FSRS schedule in D1 and the attachments in R2. Keep the full form under 8 MiB.
 
-Full videos and subtitles from local files stay on this computer. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
+Full videos stay on this computer. Subtitle lines containing ambiguous words go to Google as described below. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
 
 ### Source boundaries
 
 The mining model uses seconds for cues, clip bounds and frame times. A source supplies a duration and a cancellable capture function. The desktop app prepares MKVs for playback and capture. YouTube link parsing lives in the mining feature. Caption retrieval and conversion live in `tools/mining/youtube.mjs`. The desktop YouTube player in `src/youtube` uses the same editor, vocabulary annotator and card creation API. Its preload communicates with the main process through Electron IPC. The app entry point connects Vocabulary, Mining and Study. The Worker stores a card's media in one pack using the existing range reader. The initial card context uses the existing trigger from migration 0007.
+
+### Ambiguous words
+
+Captions appear at once with the local splitter. When a track is Japanese, `src/features/vocabulary/doubts.ts` then lists the words with several dictionary entries (いった as 行く or 言う) and the cuts `Intl.Segmenter` disagrees with. The authenticated Worker sends each of these with up to one neighbouring line on either side to Gemini Decision 2, which picks an entry, a cut or neither. Answers below 0.8 confidence leave the local result in place, as does any failure. YouTube captions, AI subtitles and MKV or external files all take this path. Captions read from the YouTube player itself, used only when no timed track is available, keep the local result.
+
+The Mac app stores answers in `word-senses.json` in its data folder, keyed by a hash of the question, so replaying a video sends nothing. The key comes from Secrets Store. See [Provider keys](#provider-keys). Use a key from a paid project: Google may use free tier requests to improve its products, and the free tier allows only 50,000 tokens a minute. Without a key the local splitter works alone.
 
 ## Generated cards
 
@@ -196,7 +202,7 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | `ANTHROPIC_KEY` | Missed expressions, generated cards and sample sentences |
 | `AZURE_SPEECH_KEY` | `AZURE_KEY` | Generated subtitles, generated cards and sample audio |
-| `GEMINI_API_KEY` | `GEMINI_KEY` | Reserved for subtitle word splitting |
+| `GEMINI_API_KEY` | `GEMINI_KEY` | Ambiguous subtitle words |
 
 `cloudflare.config.ts` holds the store ID and the bindings. Neither is secret. `AZURE_SPEECH_REGION` is a plain text binding there. Worker code reads keys only through `readKey` in `worker/keys.ts`.
 
@@ -230,6 +236,8 @@ Anthropic and Azure must never bill separately. The account settings enforce thi
 
 - **Anthropic:** the key's organization uses promotional credits and has auto-reload off. Requests stop when the organization has no credits left.
 - **Azure Speech:** the resource stays on **Free (F0)**. Sample audio uses only standard `Neural` voices, because the free allowance doesn't list HD or MAI voices.
+
+Gemini uses a paid project, so subtitle checks are billed there.
 
 ### Add or replace a key
 
@@ -315,6 +323,10 @@ Migration 0008 normalizes derived readings where the vocabulary confirms the kan
 In a Python 3.12 virtual environment, run `python -m pip install -r tools/linguistics.txt` and then `python -m unittest discover -s tests -p 'test_*.py'`. Run `python tools/analyze.py < private/sentences.jsonl > private/analysis.jsonl` with one JSON object containing `id` (context ID) and `sentence` per line. Review the readings and grammar candidates before loading the resulting objects as `language_analysis.analysis` keyed by `context_id` in migration 0009. Run `tools/index-analysis.sql` after loading reviewed targets. It saves the previous occurrence links and updates the derived index. The original sentences and scheduling data stay intact.
 
 Word lookups use the analysis for the matching context version. New subtitle imports and edited versions need a separate analysis pass. The Worker does not run Sudachi.
+
+### Subtitle word splitting
+
+`src/features/vocabulary/split.ts` corrects known mistakes in the JMdict reader. Names in speaker labels and in reading notes such as 水篠(みずしの) are kept whole throughout that subtitle file (`src/features/mining/names.ts`), are never coloured as unknown, and a reading note stays with the word before it. The splitter does not understand the sentence, so homographs such as いった, 通った and 開いた can resolve to the wrong verb and unfamiliar names can be cut. `tests/split.test.mjs` holds hand-checked lines. It also compares example sentences with SudachiPy using `tests/split-reference.json`, which stores example IDs, word boundaries and dictionary forms. After changing the jisho package, run `node tools/split-reference.mjs` in the Python environment above to regenerate it.
 
 ### Mining dictionary
 

@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { studyFixture } from "../tools/dev/study.mjs";
 import { hostedLibrary, browserLogin } from "../tools/desktop/hosted.mjs";
 import { desktopService } from "../tools/desktop/service.mjs";
@@ -114,6 +117,25 @@ test("YouTube sees the hosted vocabulary and its existing word status", async t 
     { word: "朝", reading: "あさ", status: "KNOWN" },
     { word: "雨", reading: "あめ", status: "KNOWN" },
   ]);
+});
+
+test("the desktop shell splits bounded subtitle batches for the YouTube player", async t => {
+  const root = mkdtempSync(join(tmpdir(), "kotoba-split-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "ui/assets/dict"), { recursive: true });
+  writeFileSync(join(root, "ui/assets/dict/verbs.json"), '{"stems":{"会い":"会う"}}');
+  const app = desktopService({ root });
+  const { lines } = await app.fromYoutube(page, { kind: "split", texts: ["会いに行った", ""] });
+  assert.deepEqual(lines, [[
+    { text: "会い", word: true, lemma: "会う" }, { text: "に", word: true }, { text: "行った", word: true, lemma: "行く" },
+  ], []]);
+  for (const texts of ["雨", [1], Array(51).fill("雨"), ["雨".repeat(2001)]])
+    assert.ok((await app.fromYoutube(page, { kind: "split", texts })).error);
+  const named = await app.fromYoutube(page, { kind: "split", texts: ["雪乃丞が来た"], names: ["雪乃丞"] });
+  assert.equal(named.lines[0][0].text, "雪乃丞");
+  for (const names of ["雪", [1], ["雪".repeat(7)], Array(201).fill("雪乃")])
+    assert.ok((await app.fromYoutube(page, { kind: "split", texts: ["雨"], names })).error);
+  assert.ok((await app.fromYoutube("https://accounts.google.com/", { kind: "split", texts: ["雨"] })).error);
 });
 
 test("only the original YouTube video can undo a new card and the removal survives restart", async t => {
