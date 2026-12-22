@@ -9,10 +9,10 @@ import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
 import { silence } from "./audio.ts";
-import { Button, fadeCopies, Loading, Placeholder, smoothly, useWindowKey, wordButton } from "../../ui.tsx";
+import { Button, fadeCopies, Loading, Placeholder, smoothly, useWindowKey } from "../../ui.tsx";
+import { Japanese } from "../../words.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
-type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
 interface Props {
   note: (Fields & { detail?: string | null; analysis?: string | null }) | undefined;
   audio: File | null | undefined;
@@ -37,32 +37,14 @@ interface Props {
   undo: () => void;
   back: () => void;
   edit: (after: Fields) => Promise<void>;
-  lookup: Lookup;
+  lookups: { readonly current: number };
   children: (edit: { begin: () => void; discard: () => void; disabled: boolean } | undefined) => ReactNode;
 }
 
-function Sentence({
-  text,
-  tokens,
-  lookup,
-}: {
-  text: string;
-  tokens: (string | string[])[] | undefined;
-  lookup: Lookup;
-}) {
-  return alignWords(cleanText(text), tokens).map((part, i) =>
-    typeof part === "string" ? (
-      part
-    ) : (
-      <button
-        key={i}
-        className={"inline " + wordButton}
-        onClick={(event) => lookup(part, event.currentTarget)}
-      >
-        {part[0]}
-      </button>
-    ),
-  );
+function Sentence({ text, tokens }: { text: string; tokens: (string | string[])[] | undefined }) {
+  const clean = cleanText(text);
+  const known = alignWords(clean, tokens).map((part) => typeof part === "string" ? { text: part } : { text: part[0] ?? "", detail: part });
+  return <Japanese text={clean} known={known} />;
 }
 
 const card = "article:not([data-copy]), footer:not([data-copy])";
@@ -92,7 +74,7 @@ export function Review({
   undo,
   back,
   edit,
-  lookup,
+  lookups,
   children,
 }: Props) {
   const [submitted, setSubmitted] = useState<{ source: Fields; values: Fields }>();
@@ -101,6 +83,7 @@ export function Review({
   const listening = !wordFirst && !!(audio || audioPending);
   const { wave, slider, progress, seek, timer, attempt, shown, status, mount, manualPlay, flip } =
     useAttempt(!!note, audio, listening, observe);
+  const [earlier] = useState(() => lookups.current);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
   const { details, analysis, target, definition, sentence, parts } = useMemo(() => {
@@ -115,12 +98,8 @@ export function Review({
   function rate(index: number) {
     if (!shown || saving || draft || !intervals[index]) return;
     fadeCopies(card);
-    grade(index, timer.finish(), { ...attempt, ended: Date.now() });
+    grade(index, timer.finish(), { ...attempt, lookups: lookups.current - earlier, ended: Date.now() });
   }
-  const inspect: Lookup = (detail, anchor) => {
-    attempt.lookups++;
-    lookup(detail, anchor);
-  };
   function begin() {
     if (!note) return;
     silence();
@@ -328,7 +307,7 @@ export function Review({
                   id="ja"
                   className="mx-auto max-w-[26em] min-w-0 text-center font-card text-[clamp(24px,3.4vw,40px)] leading-snug whitespace-pre-line wrap-anywhere"
                 >
-                  <Sentence lookup={inspect} text={note.ja} tokens={sentence} />
+                  <Sentence text={note.ja} tokens={sentence} />
                 </h1>
               )}
             </div>
@@ -387,22 +366,12 @@ export function Review({
                       <>
                         <h2 id="target" className="mb-2 text-[2em] leading-snug text-oak empty:hidden">
                           <Sentence
-                            lookup={inspect}
                             text={target}
                             tokens={analysis?.target ? [analysis.target] : details[1]}
                           />
                         </h2>
                         <div id="definition" className="whitespace-pre-line text-ink">
-                          {parts.map((part, i) =>
-                            typeof part === "string" ? (
-                              part
-                            ) : (
-                              <ruby key={i}>
-                                {part.word}
-                                <rt>{part.reading}</rt>
-                              </ruby>
-                            ),
-                          )}
+                          <Japanese text={parts} />
                         </div>
                       </>
                     )}

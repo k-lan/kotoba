@@ -44,10 +44,10 @@ test("review and edit keep definition breaks and separate joined dictionary entr
   const { definitionParts, editableDefinition } = await import("../src/features/flashcards/definition.ts");
   const raw = "朝 ★★・ morning・ early (time)夜 (よる) ★★★・ night";
   const expected = "朝 ★★\n・ morning\n・ early (time)\n夜 (よる) ★★★\n・ night";
-  assert.deepEqual(definitionParts(raw), [expected]);
+  assert.deepEqual(definitionParts(raw), [{ text: expected }]);
   assert.equal(editableDefinition(expected), expected);
   assert.equal(editableDefinition("一\r\n\r\n二<br>三・four"), "一\n\n二\n三・four");
-  assert.deepEqual(definitionParts("a\n\n朝[あさ]<br/>b"), ["a\n\n", {word:"朝",reading:"あさ"}, "\nb"]);
+  assert.deepEqual(definitionParts("a\n\n朝[あさ]<br/>b"), [{text:"a\n\n"}, {text:"朝",reading:"あさ"}, {text:"\nb"}]);
 });
 
 test("vocabulary shares pending work and retries failed preloads", async t => {

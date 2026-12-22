@@ -1,3 +1,5 @@
+import type { Furigana } from "../../contracts.ts";
+
 const annotation = /\[(?:[^\]\n]*;[^\]\n]*|[ぁ-ゖァ-ヺー]+(?:,[ぁ-ゖァ-ヺー]+)?)\]/gu;
 
 export function cleanText(text: string) {
@@ -25,15 +27,15 @@ export function editableDefinition(text: string) {
 }
 
 export function definitionParts(text: string) {
-  const parts: (string | { word: string; reading: string })[] = [];
+  const parts: Furigana[] = [];
   const normalized = definitionLines(text);
   let start = 0;
   for (const match of normalized.matchAll(/([一-龯々]+)\[([ぁ-ゖァ-ヺー]+)(?:[,;][^\]\n]*)?\]/gu)) {
-    parts.push(normalized.slice(start, match.index).replace(annotation, ""));
-    parts.push({ word: match[1] ?? "", reading: match[2] ?? "" });
+    parts.push({ text: normalized.slice(start, match.index).replace(annotation, "") });
+    parts.push({ text: match[1] ?? "", reading: match[2] ?? "" });
     start = match.index + match[0].length;
   }
-  parts.push(normalized.slice(start).replace(annotation, ""));
+  parts.push({ text: normalized.slice(start).replace(annotation, "") });
   return parts;
 }
 

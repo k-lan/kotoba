@@ -1,6 +1,7 @@
 import { api, clock, skillName } from "../../contracts.ts";
 import { useState, type ReactNode } from "react";
 import { BackButton, Button, Choices, Crossfade, smoothly } from "../../ui.tsx";
+import { Japanese } from "../../words.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import type { Word } from "./data.ts";
@@ -149,7 +150,7 @@ export function Entry({
                         {c.speaker ? " · " + c.speaker : ""}
                         {c.start != null ? " · " + clock(c.start / 1000) : ""}
                       </p>
-                      <p className="font-card text-lg wrap-anywhere">{access.clean(c.sentence)}</p>
+                      <p className="font-card text-lg wrap-anywhere"><Japanese text={access.clean(c.sentence)} /></p>
                     </div>
                     {c.audio && (
                       <Button

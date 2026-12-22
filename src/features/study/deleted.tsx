@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { DeletedCard } from "../../contracts.ts";
 import { Button, Crossfade, smoothly } from "../../ui.tsx";
+import { Japanese } from "../../words.tsx";
 import { changeDeleted } from "./queries.ts";
 
 export default function DeletedCards({ clean, refresh, loading }: {
@@ -28,8 +29,8 @@ export default function DeletedCards({ clean, refresh, loading }: {
         {cards.data?.map((card) => (
           <li key={card.eventId} className="flex items-start gap-2 rounded-panel bg-surface p-3">
             <div className="min-w-0 flex-1">
-              <p className="font-card text-lg leading-snug wrap-anywhere">{clean(card.ja)}</p>
-              <p className="mt-1 font-card text-oak empty:hidden">{clean(card.target)}</p>
+              <p className="font-card text-lg leading-snug wrap-anywhere"><Japanese text={clean(card.ja)} /></p>
+              <p className="mt-1 font-card text-oak empty:hidden"><Japanese text={clean(card.target)} /></p>
               <time className="text-sm text-subtle">{new Date(card.at).toLocaleDateString("ja-JP", { dateStyle: "medium" })}に削除</time>
             </div>
             <Button size="sm" variant="ghost" disabled={restoring.isPending}

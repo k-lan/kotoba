@@ -1,4 +1,5 @@
 import { BackButton, Button, LoadingRows, Retry, rowHighlight } from "../../ui.tsx";
+import { Japanese, WordLink } from "../../words.tsx";
 import { skillName } from "../../contracts.ts";
 import { connected, watchConnection } from "./offline.ts";
 import { useCallback, useSyncExternalStore, type ReactNode } from "react";
@@ -164,7 +165,7 @@ export function DictionaryEntry({
       <div className="sticky-fade flex items-center gap-3 bg-canvas py-2 [#dictionary_&]:bg-raised">
         <BackButton aria-label="戻る" iconSize={19} className="size-10" onClick={back} />
         <h2 className="flex flex-wrap items-center gap-x-3">
-          <strong className="font-card text-4xl text-oak">{written}</strong>
+          <strong className="font-card text-4xl text-oak"><WordLink detail={[written, reading]}>{written}</WordLink></strong>
           {written !== reading && <span className="text-subtle">{reading}</span>}
           {word.common && <Common />}
         </h2>
@@ -189,7 +190,7 @@ export function DictionaryEntry({
           ))}
         </div>
       )}
-      {!entry && <p className="mt-4">{word.meaning}</p>}
+      {!entry && <p className="mt-4"><Japanese text={word.meaning} /></p>}
       {details.isPending && <LoadingRows rows={3} />}
       <Retry query={details}>語義・例文を再取得</Retry>
       <ol className="mt-4 space-y-4">
@@ -198,10 +199,10 @@ export function DictionaryEntry({
             <span className="mt-0.5 text-sm text-oak tabular-nums">{s.number}</span>
             <div lang="en">
               <p className="text-xs text-subtle">{[...s.pos, ...s.marks].map(tag).join(" · ")}</p>
-              <p>{s.glosses.map((g) => g.text).join("; ")}</p>
+              <p><Japanese text={s.glosses.map((g) => g.text).join("; ")} /></p>
               {s.notes.map((note) => (
                 <p key={note} className="text-sm text-subtle">
-                  {note}
+                  <Japanese text={note} />
                 </p>
               ))}
               {([["関連", s.seeAlso], ["対義語", s.antonyms]] satisfies [string, readonly string[]][]).map(([name, words]) => words.length > 0 && (
@@ -220,7 +221,7 @@ export function DictionaryEntry({
             {conjugations.map(([full, short]) => (
               <div key={full} className="contents">
                 <dt className="text-subtle">{full}</dt>
-                <dd>{short}</dd>
+                <dd><Japanese text={short} /></dd>
               </div>
             ))}
           </dl>
@@ -232,16 +233,7 @@ export function DictionaryEntry({
           {examples.map((e) => (
             <div key={e.credit.id + "/" + e.sense} className="mb-4 border-l-2 border-oak/40 pl-3">
               <p className="font-card text-lg leading-loose">
-                {e.furigana.map((part, i) =>
-                  part.reading ? (
-                    <ruby key={i}>
-                      {part.text}
-                      <rt>{part.reading}</rt>
-                    </ruby>
-                  ) : (
-                    part.text
-                  ),
-                )}
+                <Japanese text={e.furigana} />
               </p>
               <details
                 className="text-sm"
@@ -253,7 +245,7 @@ export function DictionaryEntry({
                 }}
               >
                 <summary className="py-1 text-oak">英訳</summary>
-                <p lang="en">{e.english}</p>
+                <p lang="en"><Japanese text={e.english} /></p>
               </details>
               <a
                 className="inline-block py-1 text-[0.625rem] leading-4 text-subtle"
@@ -277,7 +269,7 @@ export function DictionaryEntry({
           ))}
           {personal.data?.examples.map((e) => (
             <p key={e.sentence} className="mt-2 font-card text-lg">
-              {clean(e.sentence)}
+              <Japanese text={clean(e.sentence)} />
             </p>
           ))}
         </>

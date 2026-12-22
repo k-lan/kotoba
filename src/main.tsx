@@ -1,7 +1,8 @@
 import { queueLookups, startLookupSync } from "./lookup-queue.ts";
-import { api } from "./contracts.ts";
+import { api, type WordDetail } from "./contracts.ts";
 import { Loading, useSearchQuery } from "./ui.tsx";
-import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useState, type ReactNode } from "react";
+import { WordProvider } from "./words.tsx";
+import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -31,9 +32,11 @@ import {
 } from "./features/study/index.ts";
 import {
   DictionaryView,
+  findWord,
   LanguagePage,
   lookupHistory,
   type Hit,
+  readSentence,
   refineLines,
   splitLines,
   useCaptionAnnotator,
@@ -95,8 +98,9 @@ function useShell() {
   const [dialog, open] = useState<"words" | "statistics" | "generated" | "deleted">();
   const [search, setSearch] = useState("");
   const [query, ask] = useSearchQuery();
-  const [dictionary, showDictionary] = useState<{ term: string; hit?: Hit }>();
-  const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
+  const [dictionary, showDictionary] = useState<{ id: string; term: string; hit?: Hit }>();
+  const [word, select] = useState<{ id: string; detail: WordDetail; anchor: HTMLElement; range?: Range | undefined }>();
+  const lookups = useRef(0);
   function observe(kind: string, data: object) {
     const card = reviewing && !dialog && dictionary === undefined ? study.card : undefined;
     const event = {
@@ -119,13 +123,18 @@ function useShell() {
       body: JSON.stringify([event]),
     }).catch(() => undefined);
   }
-  function track(kind: string, detail: readonly string[], context?: string) {
+  function track(kind: string, detail: WordDetail) {
     const [surface, reading, accent, , , base] = detail;
-    observe(kind, { context, surface, reading, accent, lemma: base || surface });
+    observe(kind, { surface, reading, accent, lemma: base || surface });
   }
-  function lookup(detail: readonly string[], anchor: HTMLElement, context?: string) {
-    track("lookup", detail, context);
-    select({ detail, anchor });
+  function lookup(detail: WordDetail, anchor: HTMLElement, range?: Range) {
+    if (reviewing && !dialog && dictionary === undefined) lookups.current++;
+    const term = detail[5] || detail[0] || "";
+    void (detail[1] ? Promise.resolve(null) : findWord(term).catch(() => null))
+      .then((found) => track("lookup", found ? [detail[0] ?? "", found.reading, ...detail.slice(2)] : detail));
+    const id = crypto.randomUUID();
+    const nested = anchor.closest('[data-slot="word-popover"]');
+    select((current) => nested && current ? { ...current, id, detail } : { id, detail, anchor, range });
   }
   function dismiss() {
     silence();
@@ -193,7 +202,7 @@ function useShell() {
     },
     dictionary: (term: string) => {
       dismiss();
-      showDictionary({ term });
+      showDictionary({ id: crypto.randomUUID(), term });
     },
     stats: () => open("statistics"),
     generated: () => open("generated"),
@@ -226,6 +235,7 @@ function useShell() {
     open,
     word,
     lookup,
+    lookups,
     dismiss,
     release,
     actions,
@@ -248,6 +258,7 @@ function Shell() {
   };
   return (
     <StudyContext.Provider value={page}>
+    <WordProvider open={page.lookup} read={readSentence} find={findWord}>
       {youtube.marker}
       <main
         className={
@@ -300,6 +311,7 @@ function Shell() {
       {page.dictionary !== undefined && (
         <Dialog id="dictionary" close={() => page.showDictionary(undefined)}>
           <DictionaryView
+            key={page.dictionary.id}
             card={reviewing && !dialog ? study.card?.id : undefined}
             initial={page.dictionary.term}
             initialHit={page.dictionary.hit}
@@ -311,14 +323,16 @@ function Shell() {
       )}
       {word && (
         <Lookup
-          key={JSON.stringify(word.detail)}
+          key={word.id}
           detail={word.detail}
           anchor={word.anchor}
+          range={word.range}
           actions={actions}
-          container={word.anchor.closest("#words") ?? document.body}
+          container={word.anchor.closest<HTMLElement>('[role="dialog"]') ?? document.body}
           dismiss={() => release(word)}
         />
       )}
+    </WordProvider>
     </StudyContext.Provider>
   );
 }
@@ -329,7 +343,7 @@ function Vocabulary({ browse }: { browse?: (view: string) => void }) {
     <Words
       browse={browse}
       {...(browse ? { query, everywhere: !!search } : {})}
-      openEntry={(term, hit) => showDictionary({ term, hit })}
+      openEntry={(term, hit) => showDictionary({ id: crypto.randomUUID(), term, hit })}
       lookup={lookup}
       play={actions.pronounce}
       stop={silence}
@@ -340,7 +354,7 @@ function Vocabulary({ browse }: { browse?: (view: string) => void }) {
 }
 
 function Language() {
-  const { dismiss, lookup, clear } = usePage();
+  const { dismiss, clear } = usePage();
   const { tab } = words.useSearch();
   async function change(next: string) {
     dismiss();
@@ -351,7 +365,7 @@ function Language() {
     if (next === "expressions") clear();
   }
   return (
-    <LanguagePage view={tab} change={change} session={session} clean={cleanText} lookup={lookup}>
+    <LanguagePage view={tab} change={change} session={session} clean={cleanText}>
       <Vocabulary browse={change} />
     </LanguagePage>
   );
@@ -433,7 +447,7 @@ function Home() {
 }
 
 function Study() {
-  const { study, lookup, observe, actions, open } = usePage();
+  const { study, lookups, observe, actions, open } = usePage();
   const { card, last, undo } = study;
   const view = card?.id + "-" + card?.revision + "-" + actions.wordFirst;
   const [first, arrive] = useState<string>();
@@ -469,7 +483,7 @@ function Study() {
       undo={undo}
       back={back}
       edit={study.edit}
-      lookup={lookup}
+      lookups={lookups}
     >
       {edit => <Menu actions={actions} review={{ edit, dictionary: () => actions.dictionary(""), words: () => open("words") }} />}
     </Review>

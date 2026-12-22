@@ -41,6 +41,7 @@ export function createChecker() {
     ["src/features/vocabulary/explorer.tsx", ["react","@tanstack/react-query","@phosphor-icons/react"]],
     ["src/features/vocabulary/learning.ts", ["@tanstack/react-query"]],
     ["src/features/study/index.ts", ["react","@tanstack/react-query"]],
+    ["src/words.tsx", ["react", "@tanstack/react-query"]],
     ["src/ui.tsx", ["react", "react-dom", "radix-ui", "@phosphor-icons/react", "clsx", "tailwind-merge"]],
     ["src/features/mining/mining.tsx", ["react"]],
     ["src/features/mining/captions.tsx", ["react"]],
@@ -68,6 +69,7 @@ export function createChecker() {
   ]);
   const externalEffects = new Map([
     ["src/ui.tsx", ["listenForKeys"]],
+    ["src/words.tsx", ["listenForSelection"]],
     ["src/main.tsx", ["watchReviewMotion", "listenForStudyChanges"]],
     ["src/features/flashcards/attempt.ts", ["autoplayCard"]],
     ["src/features/vocabulary/dictionary.tsx", ["prepareOfflineDictionary"]],
@@ -140,7 +142,7 @@ export function createChecker() {
             const entry = file === "src/main.tsx" || file.startsWith("src/youtube/");
             const local = file.startsWith("src/youtube/") && target.startsWith("youtube/");
             const lookups = target === "lookup-queue.ts" && ["src/main.tsx", "src/features/vocabulary/activity.ts", "src/features/mining/dictionary.ts"].includes(file);
-            if (!lookups && target !== "contracts.ts" && target !== "ui.tsx" && (
+            if (!lookups && target !== "contracts.ts" && target !== "ui.tsx" && target !== "words.tsx" && (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
                 : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))

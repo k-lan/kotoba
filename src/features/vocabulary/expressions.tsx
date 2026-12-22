@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BackButton, Button, Crossfade, Input, ListRow, smoothly, Toggle, wordButton } from "../../ui.tsx";
+import { BackButton, Button, Crossfade, Input, ListRow, smoothly, Toggle } from "../../ui.tsx";
+import { Japanese } from "../../words.tsx";
 import { key, label, normalize, wordsQuery } from "./data.ts";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -11,8 +12,6 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { directory, expressionsQuery, post, type Entry } from "./directory.ts";
 import { shortDate } from "./learning.ts";
 import { ExpressionsLoading, TermText } from "./loading.tsx";
-
-type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
 
 const styleLabels = { casual: "タメ口", polite: "丁寧語", alternative: "別の言い方" };
 const field = "w-full rounded-panel bg-canvas p-3 text-base outline-oak placeholder:text-subtle";
@@ -81,20 +80,7 @@ function Composer({ busy, save }: { busy: boolean; save: (form: HTMLFormElement,
 
 const suggest = <><SparkleIcon size={17} />提案を見る</>;
 
-function Sentence({ text, lookup }: { text: string; lookup: Lookup }) {
-  const parts = useQuery({ queryKey: ["sentence", text], queryFn: async () => (await import("./lexicon.ts")).readSentence(text), staleTime: Infinity });
-  return (parts.data ?? [{ text, detail: undefined }]).map(({ text, detail }, i) =>
-    detail ? (
-      <button key={i} className={"inline " + wordButton} onClick={(event) => lookup(detail, event.currentTarget)}>
-        {text}
-      </button>
-    ) : (
-      text
-    ),
-  );
-}
-
-export function Expressions({ lookup }: { lookup: Lookup }) {
+export function Expressions() {
   const client = useQueryClient();
   const history = useQuery(expressionsQuery);
   const vocabulary = useQuery(wordsQuery);
@@ -197,18 +183,18 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
         </div>
         <div ref={panel} className="-mx-1 scroll-fade overflow-y-auto overscroll-contain px-1 pb-6 wrap-anywhere">
           <h1 lang="en" className="mt-2 text-2xl leading-snug font-semibold">
-            {entry.english}
+            <Japanese text={entry.english} />
           </h1>
           <p className="mt-2 mb-8 text-sm text-subtle">
             {shortDate.format(entry.created)}
-            {entry.context && " · " + entry.context}
+            {entry.context && <> · <Japanese text={entry.context} /></>}
           </p>
           {status}
           {entry.notes && (
             <div className="mb-8">
               <h2 className={heading}>自分のメモ</h2>
               <p className="font-card text-xl leading-relaxed whitespace-pre-line">
-                <Sentence text={entry.notes} lookup={lookup} />
+                <Japanese text={entry.notes} />
               </p>
             </div>
           )}
@@ -219,10 +205,10 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
                   <div key={a.ja}>
                     <h2 className={heading}>{a.style ? styleLabels[a.style] : "0" + (i + 1)}</h2>
                     <p className="font-card text-2xl leading-relaxed" lang="ja">
-                      <Sentence text={a.ja} lookup={lookup} />
+                      <Japanese text={a.ja} />
                     </p>
                     <p className="mt-2 max-w-prose text-sm leading-relaxed text-subtle" lang="en">
-                      {a.nuance}
+                      <Japanese text={a.nuance} />
                     </p>
                   </div>
                 ))}
@@ -231,12 +217,9 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
               <ul>
                 {suggestions.terms.map((term, i) => (
                   <li key={i} className="flex items-center gap-3 py-2.5">
-                    <button
-                      className={"min-w-0 flex-1 px-1 py-0.5 " + wordButton}
-                      onClick={(event) => lookup([term.word, term.reading], event.currentTarget)}
-                    >
-                      <TermText {...term} />
-                    </button>
+                    <div className="min-w-0 flex-1 px-1 py-0.5">
+                      <TermText {...term} linked />
+                    </div>
                     <span className="text-xs text-leaf">{label(terms.get(key(term))?.status ?? "")}</span>
                     <Button
                       variant="ghost"

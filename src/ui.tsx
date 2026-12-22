@@ -257,7 +257,7 @@ export function WordPopover({
   close,
   children,
 }: {
-  anchor: HTMLElement;
+  anchor: { getBoundingClientRect: () => DOMRect };
   container: HTMLElement;
   close: () => void;
   children: React.ReactNode;
