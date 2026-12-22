@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
-import { api, maxCardBytes, type StudyPath, type CardFields, type GeneratedAction } from "../../contracts.ts";
+import { api, maxCardBytes, type StudyPath, type CardFields, type DeletedAction, type GeneratedAction } from "../../contracts.ts";
 
 interface Note extends CardFields {
   detail?: string | null;
@@ -24,7 +24,7 @@ export async function post(path: StudyPath, body?: string | FormData, priority: 
   const response = await fetch(path + query, {
     method: "POST",
     priority,
-    keepalive: path === api.rate || path === api.undo || path === api.edit || path === api.generated,
+    keepalive: path === api.rate || path === api.undo || path === api.edit || path === api.generated || path === api.deleted,
     body: body ?? null,
   }).catch(() => {
     throw new Error("通信できませんでした。もう一度お試しください。");
@@ -42,6 +42,8 @@ export async function post(path: StudyPath, body?: string | FormData, priority: 
 }
 
 export const generate = (action: GeneratedAction) => post(api.generated, JSON.stringify(action));
+
+export const changeDeleted = (action: DeletedAction) => post(api.deleted, JSON.stringify(action));
 
 export type Day = { day: string; total: number; again: number; elapsed: number; timed: number };
 

@@ -184,6 +184,12 @@ Captions appear at once with the local splitter. When a track is Japanese, `src/
 
 The Mac app stores answers in `word-senses.json` in its data folder, keyed by a hash of the question, so replaying a video sends nothing. The key comes from Secrets Store. See [Provider keys](#provider-keys). Use a key from a paid project: Google may use free tier requests to improve its products, and the free tier allows only 50,000 tokens a minute. Without a key the local splitter works alone.
 
+## Deleting cards
+
+**メニュー → カードを削除** on an answer hides that card. It works on every card, and the undo button brings it back at once. **メニュー → 削除したカード** lists deleted cards, newest first, and **元に戻す** restores one with its progress.
+
+Nothing is erased. The card's row in `schedules` is suspended and a `cardDeleted` row in `observations` records the card and its word. Restoring reverses both. While a card is deleted, no generated card is made or shown for its word. Mining the word again still works.
+
 ## Generated cards
 
 Kotoba can write listening cards for common words that aren't in the deck yet. This is off until **メニュー → 自動作成カード → 復習に加える** is turned on.
@@ -193,7 +199,7 @@ Kotoba can write listening cards for common words that aren't in the deck yet. T
 - **Timer:** while the switch is on, the production Worker checks every hour and keeps 30 cards ready, making at most 15 per run to stay under the Azure limit of 20 requests a minute. **5枚作成** makes cards at any time, including while the switch is off.
 - **Logs:** each hourly run writes one line, such as `Hourly cards: 13 made, 2 failed, 26 of 30 waiting` or `Hourly cards: switched off`. Each skipped word gets its own line with the reason. Open **kotoba → Observability** in the Cloudflare dashboard and search for `Hourly cards`. Cloudflare keeps logs for up to 7 days. Per-request logs stay off.
 - **Daily limit:** 15 new cards a day from 4 a.m. in Japan. Mined cards count first and are never held back. Generated cards pause while more than 150 reviews are due.
-- **知っている** marks the word known. **却下** removes the card. Both can be undone. A rejected word gets one different sentence, then is dropped.
+- **知っている** marks the word known. **却下** removes the card. Both can be undone. A rejected word gets one different sentence, then is dropped. To drop the word at once, delete the card instead.
 
 Turning the switch off hides every generated card and stops the timer's work. Turning it back on restores the cards with their progress. Review history and words marked known stay as they are. The switch, rejections and failures are rows in `observations`.
 

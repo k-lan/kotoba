@@ -7,6 +7,7 @@ import { madeMessage } from "../src/features/study/card.ts";
 import { memoryD1 } from "../tools/dev/d1.mjs";
 import { addModel } from "./database.mjs";
 import { dayStart } from "../worker/daily.ts";
+import { deleted } from "../worker/deleted.ts";
 import { generated, make, refill } from "../worker/generated.ts";
 import { kana } from "../src/contracts.ts";
 import { check } from "../worker/sentence.ts";
@@ -339,4 +340,47 @@ test("a generated card problem never blocks ordinary reviews", async t => {
 test("the study day starts at four in the morning in Japan", () => {
   assert.equal(new Date(dayStart(Date.parse("2026-12-22T18:59:00Z"))).toISOString(), "2026-12-21T19:00:00.000Z");
   assert.equal(new Date(dayStart(Date.parse("2026-12-22T19:00:00Z"))).toISOString(), "2026-12-22T19:00:00.000Z");
+});
+
+test("deleting any card hides it, stops new cards for its word, and restores exactly", async t => {
+  const { DB, env, act, queue, one, mined, calls } = setup(t, words.slice(0, 3));
+  const change = body => deleted(DB, new Request("https://example.org" + api.deleted, { method: "POST", body: JSON.stringify(body) }));
+  const schedules = () => DB.sql.prepare("SELECT * FROM schedules ORDER BY card_id").all();
+  const [hard, spare] = [words[0][0], words[1][0]];
+  mined("mine-hard", review, hard);
+  await make(env);
+  assert.deepEqual(calls.claude.map(call => call.word), [spare, words[2][0]]);
+  await act({ action: "switch", on: true });
+  assert.equal((await queue()).due, 3);
+  const before = schedules();
+  const generatedId = one("SELECT id FROM cards WHERE target=? AND id GLOB 'gen-*'", spare);
+  const events = [];
+  for (const id of ["mine-hard", generatedId]) {
+    const response = await change({ action: "delete", id });
+    assert.equal(response.status, 200);
+    events.push((await response.json()).eventId);
+    assert.equal((await change({ action: "delete", id })).status, 409);
+  }
+  assert.equal((await queue()).due, 1);
+  await make(env);
+  assert.equal(calls.claude.length, 2);
+  assert.equal(one("SELECT count(*) FROM cards"), 3);
+  assert.deepEqual((await (await change({ action: "list" })).json()).map(card => card.target), [spare, hard]);
+  for (const eventId of events) assert.equal((await change({ action: "restore", eventId })).status, 204);
+  assert.deepEqual(schedules(), before);
+  assert.equal((await queue()).due, 3);
+  assert.equal((await change({ action: "restore", eventId: events[0] })).status, 409);
+  assert.deepEqual(await (await change({ action: "list" })).json(), []);
+});
+
+test("a waiting generated card stays hidden while its word's mined card is deleted", async t => {
+  const { DB, env, act, queue, one, mined } = setup(t, words.slice(0, 1));
+  const change = body => deleted(DB, new Request("https://example.org" + api.deleted, { method: "POST", body: JSON.stringify(body) }));
+  await make(env);
+  mined("mine-same", review, words[0][0]);
+  await act({ action: "switch", on: true });
+  assert.equal((await queue()).id, "mine-same");
+  await change({ action: "delete", id: "mine-same" });
+  assert.equal((await queue()).due, 0);
+  assert.equal(one("SELECT suspended FROM schedules WHERE card_id GLOB 'gen-*'"), 1);
 });

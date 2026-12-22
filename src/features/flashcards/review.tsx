@@ -32,12 +32,13 @@ interface Props {
   observe: (kind: string, data: object) => void;
   grade: (index: number, elapsed: number, evidence: object) => void;
   remove: ((action: "known" | "reject") => void) | undefined;
+  discard: () => void;
   fresh: boolean;
   undo: () => void;
   back: () => void;
   edit: (after: Fields) => Promise<void>;
   lookups: { readonly current: number };
-  children: (edit: { begin: () => void; disabled: boolean } | undefined) => ReactNode;
+  children: (edit: { begin: () => void; discard: () => void; disabled: boolean } | undefined) => ReactNode;
 }
 
 function Sentence({ text, tokens }: { text: string; tokens: (string | string[])[] | undefined }) {
@@ -68,6 +69,7 @@ export function Review({
   observe,
   grade,
   remove,
+  discard,
   fresh,
   undo,
   back,
@@ -147,9 +149,9 @@ export function Review({
     if (canUndo) fadeCopies(card);
     undo();
   }
-  function discard(action: "known" | "reject") {
+  function leave(action: () => void) {
     fadeCopies(card);
-    remove?.(action);
+    action();
   }
   const { bind, key, outside } = interactions({
     pointer, editing, saving, shown, flip: turn, rate, save, cancel: () => smoothly(() => setDraft(undefined)), undo: revert, back, manualPlay,
@@ -230,7 +232,7 @@ export function Review({
         >
           <span className="max-[420px]:sr-only">残り</span>{loading ? <Placeholder text="000" /> : <span className={arriving ? "ui-enter" : ""}>{due}</span>}枚
         </span>
-        {children(shown ? { begin, disabled: !canEdit } : undefined)}
+        {children(shown ? { begin, discard: () => leave(discard), disabled: !canEdit } : undefined)}
       </header>
       {loading && (
         <Loading className="flex w-full flex-1 flex-col items-center px-[min(5vw,40px)] pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
@@ -387,9 +389,9 @@ export function Review({
           {remove && (
             <div id="generatedActions" className="flex gap-1">
               {fresh && (
-                <Button variant="ghost" size="sm" disabled={saving} onClick={() => discard("known")}>知っている</Button>
+                <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => remove("known"))}>知っている</Button>
               )}
-              <Button variant="ghost" size="sm" disabled={saving} onClick={() => discard("reject")}>却下</Button>
+              <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => remove("reject"))}>却下</Button>
             </div>
           )}
           <div
