@@ -58,7 +58,7 @@ async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>
   for (const row of rows?.results ?? []) {
     if (!("card_id" in row)) continue;
     const card = state(row);
-    const score = card.state === 2 ? scheduler.get_retrievability(card, now, false) : -1;
+    const score = card.state === 2 ? scheduler.get_retrievability(card, now, false) : card.state === 0 ? -1 : -2;
     scored.push({ row, score, fresh: card.state === 0 && row.card_id.startsWith("gen-") });
   }
   scored.sort((a,b) => a.score - b.score);

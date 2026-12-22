@@ -102,6 +102,30 @@ test("saved grades refill the tail without replacing a later card or an undo", a
   assert.equal(replenish(changed, saved), changed);
 });
 
+test("a newly due card waits behind the card on screen", async t => {
+  const { QueryClient } = await import("@tanstack/react-query");
+  const { hold } = await import("../src/features/study/index.ts");
+  const { queue } = await import("../src/features/study/queries.ts");
+  const [a, b, c] = Array.from("abc", id => ({ id, revision: 0, ja: id, intervals: [1,2,3,4] }));
+  const current = { id: "a", revision: 0, note: a, due: 2, reviewed: 0, wake: 1, upcoming: [b] };
+  const saved = { id: "c", revision: 0, note: c, intervals: c.intervals, due: 3, reviewed: 1, wake: null, upcoming: [a, b] };
+  const client = new QueryClient();
+  t.after(() => client.clear());
+  t.mock.method(globalThis, "fetch", async () => Response.json(saved));
+  client.setQueryData(queue.queryKey, current);
+  for (const next of [hold(current, saved), await client.fetchQuery(queue)]) {
+    assert.equal(next.id, "a");
+    assert.equal(next.note.ja, "a");
+    assert.equal(next.due, 3);
+    assert.deepEqual(next.upcoming.map(card => card.id), ["c", "b"]);
+  }
+  assert.equal(hold({ ...current, id: "gone" }, saved), saved);
+  assert.equal(hold({ id: "", revision: 0, due: 0, reviewed: 1, wake: 1 }, saved), saved);
+  assert.equal(hold(undefined, saved), saved);
+  const finished = { due: 0, reviewed: 3, wake: null };
+  assert.equal(hold(current, finished), finished);
+});
+
 test("preloading covers the whole due list with bounded concurrency and reuses cached images", async t => {
   const { QueryClient } = await import("@tanstack/react-query");
   const { mediaQuery, preloadImages } = await import("../src/features/study/queries.ts");

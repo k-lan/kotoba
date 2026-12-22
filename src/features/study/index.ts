@@ -2,9 +2,9 @@ import { api, type CardFields, type CardDraft, type SaveResult } from "../../con
 import { cardForm } from "./card.ts";
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { changeDeleted, generate, post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
+import { changeDeleted, generate, hold, post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
 
-export { mediaQuery, statsQuery, type Today };
+export { hold, mediaQuery, statsQuery, type Today };
 export const loadRecentCards = () => import("./recent.tsx");
 export const loadGenerated = () => import("./generated.tsx");
 export const loadDeleted = () => import("./deleted.tsx");
@@ -71,7 +71,7 @@ export function useStudy(reviewing: boolean) {
         return;
       }
       expire("stats", "learning");
-      if (data && job.generation === generation.current) client.setQueryData(queue.queryKey, data);
+      if (data && job.generation === generation.current) client.setQueryData(queue.queryKey, current => hold(current, data));
       else await client.invalidateQueries({ queryKey: queue.queryKey });
     },
   });
@@ -93,7 +93,7 @@ export function useStudy(reviewing: boolean) {
     refetchOnReconnect: !busy,
     refetchInterval: ({ state }) => {
       const wake = state.data?.wake;
-      if (reviewing || busy || !wake || state.error || wake - Date.now() > 2147483647) return false;
+      if ((reviewing && !state.data?.note) || busy || !wake || state.error || wake - Date.now() > 2147483647) return false;
       return Math.max(1000, wake - Date.now() + 250);
     },
   });
