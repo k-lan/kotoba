@@ -99,7 +99,7 @@ function useShell() {
   const [dialog, open] = useState<"words" | "statistics" | "generated" | "deleted">();
   const [search, setSearch] = useState("");
   const [query, ask] = useSearchQuery();
-  const [dictionary, showDictionary] = useState<{ id: string; term: string; hit?: Hit }>();
+  const [dictionary, showDictionary] = useState<{ id: string; term: string; hit?: Hit; watching?: boolean | undefined }>();
   const [word, select] = useState<{ id: string; detail: WordDetail; anchor: HTMLElement; range?: Range | undefined }>();
   const lookups = useRef(0);
   function observe(kind: string, data: object) {
@@ -175,6 +175,15 @@ function useShell() {
   const onTab = useEffectEvent((event: Event) => {
     if (event instanceof CustomEvent && typeof event.detail === "string") void go(event.detail);
   });
+  const onDictionary = useEffectEvent((event: Event) => {
+    if (!(event instanceof CustomEvent) || typeof event.detail !== "string") return;
+    dismiss();
+    showDictionary({ id: crypto.randomUUID(), term: event.detail, watching: true });
+  });
+  function closeDictionary() {
+    showDictionary(undefined);
+    if (dictionary?.watching) youtube.resume();
+  }
   function cardsChanged() {
     study.refresh();
     if (!client.isMutating({ mutationKey: ["word-mark"] })) void client.invalidateQueries({ queryKey: wordsQuery.queryKey });
@@ -183,13 +192,16 @@ function useShell() {
   useEffect(function listenForStudyChanges() {
     const refresh = () => onCreation();
     const tab = (event: Event) => onTab(event);
+    const define = (event: Event) => onDictionary(event);
     window.addEventListener("kotoba-word-marked", refreshWords);
     window.addEventListener("kotoba-card-created", refresh);
     window.addEventListener("kotoba-tab", tab);
+    window.addEventListener("kotoba-dictionary", define);
     return () => {
       window.removeEventListener("kotoba-word-marked", refreshWords);
       window.removeEventListener("kotoba-card-created", refresh);
       window.removeEventListener("kotoba-tab", tab);
+      window.removeEventListener("kotoba-dictionary", define);
     };
   }, []);
 
@@ -207,7 +219,7 @@ function useShell() {
     },
     dictionary: (term: string) => {
       dismiss();
-      showDictionary({ id: crypto.randomUUID(), term });
+      showDictionary((current) => ({ id: crypto.randomUUID(), term, watching: current?.watching }));
     },
     stats: () => open("statistics"),
     generated: () => open("generated"),
@@ -234,6 +246,7 @@ function useShell() {
     go,
     dictionary,
     showDictionary,
+    closeDictionary,
     observe,
     study,
     cardsChanged,
@@ -315,7 +328,7 @@ function Shell() {
         </Dialog>
       )}
       {page.dictionary !== undefined && (
-        <Dialog id="dictionary" close={() => page.showDictionary(undefined)}>
+        <Dialog id="dictionary" close={page.closeDictionary}>
           <DictionaryView
             key={page.dictionary.id}
             card={reviewing && !dialog ? study.card?.id : undefined}
@@ -391,7 +404,7 @@ const markWord: MarkWord = {
 };
 
 function Mine() {
-  const { cardsChanged } = usePage();
+  const { cardsChanged, actions } = usePage();
   const annotate = useCaptionAnnotator();
   if (!canMine) return <Navigate to="/" replace />;
   return (
@@ -410,6 +423,7 @@ function Mine() {
         split={splitLines}
         refine={refineLines}
         markWord={markWord}
+        dictionary={actions.dictionary}
         save={async (draft) => {
           const result = await createCard(draft);
           if (result.added) cardsChanged();

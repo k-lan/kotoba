@@ -367,6 +367,18 @@
 }
 .mining-meaning:popover-open { display: flex; flex-direction: column; }
 .meaning-body { min-height: 0; overflow: auto; padding: 14px 18px; }
+.mining-meaning .word-card-actions button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+.mining-meaning .word-card-actions button:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .mining-meaning .mining-marks { display: flex; gap: 5px; margin-top: 4px; }
 .mining-meaning .mining-marks button {
   flex: 1;

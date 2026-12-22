@@ -27,6 +27,7 @@ Preconditions: `open app`. FFmpeg and ffprobe are installed.
 - **Meaning.** Click a word in the line, then `press q`. The new card in `cards` has the word as target and its reading and English meaning as definition. A save with no word selected has neither.
 - **Undo.** `press Mod+z`, then `wait "取り消しました"`. `cards` no longer lists it.
 - **Mark.** In a session opened with `--slow`, find a word with `data-unknown` using `eval`, `hover` it and `press 3`. Its `data-unknown` and the 習得済み message change at once, not after the three-second save, and stay that way ten seconds later. `press 1` brings the color back at once. If the save fails, the color returns and the message says 保存できませんでした。.
+- **Dictionary.** Click a word in the line, then `click "友達を辞書で調べる"`. The 辞書 dialog opens on the word over the paused video. `press Escape` returns to the video, and Space plays it only after that.
 - **Rare words.** `seek 16.5` shows 文字起こしの内容です。, a line without speech. `eval` finds `data-unknown="rare"` on 文字起こし and an empty `data-unknown` on 内容. `press g` lists the line with the same marks. `shot` shows oak and green in both.
 - **Edit.** `press e` opens the editor with the sentence. `press Escape` closes it.
 - **Fades.** At `--size 780x560`, `press e`, then scroll with `eval "document.querySelector('#editor form').scrollTop = 60"`. `shot` shows the fields fading at the top and bottom while the panel stays solid. `.panel-body` and `.meaning-body` are the scrolling parts of the 字幕 panel and the word meaning.

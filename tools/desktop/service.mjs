@@ -84,6 +84,10 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
         void post(api.events, [miningLookup(message.text, entry, "youtube:" + id)]).catch(() => undefined);
       return { entry };
     }
+    if (message?.kind === "dictionary" && typeof message.text === "string" && message.text && message.text.length <= 100) {
+      notify("dictionary", message.text);
+      return { opened: true };
+    }
     if (id && message?.kind === "mark" && message.id === id && wordStates.includes(message.mark?.status)) {
       const { word, reading, status } = message.mark;
       if (typeof word !== "string" || typeof reading !== "string" || word.length > 100 || reading.length > 100)

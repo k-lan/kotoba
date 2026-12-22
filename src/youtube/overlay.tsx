@@ -21,6 +21,7 @@ type Props = {
   active: () => boolean;
   lookup: Lookup;
   markWord: MarkWord;
+  dictionary: (term: string) => void;
   connect: () => Promise<Marked[]>;
   connectCommon: () => Promise<ReadonlySet<string>>;
   annotate: (words: Marked[], common?: ReadonlySet<string>) => Annotate;
@@ -34,7 +35,7 @@ type Props = {
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, report, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
@@ -58,7 +59,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
   });
   const [line, show] = useState<Cue>();
   const [previous, remember] = useState<Cue>();
-  const meaning = useMeaning<Cue>(lookup, markWord);
+  const meaning = useMeaning<Cue>(lookup, markWord, dictionary);
   const settings = useSubtitleSettings(meaning.clear);
   const hidden = !settings.visible;
   const { group, ungroup, mark, take } = useGroup(report, () => { if (!panel.transcript) command("transcript"); });
