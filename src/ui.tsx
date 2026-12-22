@@ -55,7 +55,7 @@ export function Placeholder({ text }: { text: string }) {
 function Digits({ text, roll = false }: { text: string; roll?: boolean }) {
   return Array.from(text, (character, i) =>
     /\d/.test(character) ? (
-      <span key={text.length - i} className="digit">
+      <span key={text.length - i} className={"digit" + (roll && i ? " ui-enter" : "")}>
         <span
           className={"block " + (roll ? "roll" : "")}
           style={{ translate: "0 -" + character + "0%", animationDelay: (text.length - i - 1) * 60 + "ms" }}
@@ -64,7 +64,7 @@ function Digits({ text, roll = false }: { text: string; roll?: boolean }) {
         </span>
       </span>
     ) : (
-      <span key={text.length - i}>{character}</span>
+      <span key={text.length - i} className={roll ? "ui-enter" : ""}>{character}</span>
     ),
   );
 }
@@ -73,10 +73,10 @@ export function RollingNumber({ value, reserve }: { value: number | undefined; r
   const text = value?.toLocaleString("ja-JP");
   return (
     <span className="relative inline-grid justify-items-start tabular-nums *:[grid-area:1/1]">
-      <span aria-hidden className={"flex " + (text === undefined ? "skeleton-text" : "invisible")}>
-        <Digits text={reserve} />
-      </span>
-      {text !== undefined && (
+      <span aria-hidden className="invisible flex"><Digits text={reserve} /></span>
+      {text === undefined ? (
+        <span aria-hidden className="flex select-none"><Digits text="0" /></span>
+      ) : (
         <>
           <span className="sr-only">{text}</span>
           <span aria-hidden className="flex select-none"><Digits text={text} roll /></span>
