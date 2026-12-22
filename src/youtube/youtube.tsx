@@ -22,6 +22,12 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     return reply.words;
   }
 
+  async function connectCommon() {
+    const reply = await request({ kind: "common" });
+    if (!("common" in reply)) throw new Error("頻出語を取得できません。");
+    return new Set(reply.common);
+  }
+
   const splitter = (kind: "split" | "refine"): SplitLines => async (texts, names) => {
     const reply = await request({ kind, texts, names });
     if (!("lines" in reply)) throw new Error("字幕を分割できません。");
@@ -35,6 +41,10 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     return "entry" in reply ? reply.entry : null;
   }
 
+  function dictionary(text: string) {
+    void send({ kind: "dictionary", text }).catch(() => undefined);
+  }
+
   async function captions(id: string) {
     const reply = await request({ kind: "captions", id });
     if (!("cues" in reply)) throw new Error("字幕を取得できません。");
@@ -45,10 +55,14 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     if (!audio || !image) throw new Error("音声と画像が必要です。");
     const reply = await request({ kind: "save", card, audio: await encode(audio), image: await encode(image) });
     if (!("added" in reply)) throw new Error("保存できませんでした。");
+    if (reply.added) refreshWords();
     return reply;
   };
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  function refreshWords() {
+    if (!client.isMutating({ mutationKey: ["word-mark"] })) void client.invalidateQueries({ queryKey: ["words"] });
+  }
   let panel: Panel = { menu: "compact", transcript: false };
   let mounted: ReturnType<typeof mount> | undefined;
 
@@ -57,7 +71,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     if (action === "toggle" && panel.menu === "open") {
       void client.refetchQueries({
         type: "active",
-        predicate: query => query.state.status === "error" && ["words", "captions"].includes(String(query.queryKey[0])),
+        predicate: query => query.state.status === "error" && ["words", "commonTerms", "captions"].includes(String(query.queryKey[0])),
       });
     }
     mounted?.render();
@@ -91,6 +105,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     async function undo(receipt: string) {
       const reply = await request({ kind: "undoCreation", receipt, source: "youtube:" + id });
       if (!("removed" in reply)) throw new Error("保存を取り消せませんでした。");
+      if (reply.removed) refreshWords();
       return reply.removed;
     }
     function generate(action: SubtitleAction) {
@@ -98,7 +113,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, annotate: vocabulary.annotator, split, refine, lookup, markWord, captions, generate, save, undo }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, connectCommon, annotate: vocabulary.annotator, split, refine, lookup, markWord, dictionary, captions, generate, save, undo }} />
       </QueryClientProvider>);
     }
     render();

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { fetchCaptions } from "../mining/youtube.mjs";
 import { createSplitter } from "../../src/features/vocabulary/split.ts";
+import { commonTerms } from "../../src/features/vocabulary/common.ts";
 import { createRefiner } from "../../src/features/vocabulary/doubts.ts";
 import { senseCache } from "./senses.mjs";
 import { subtitleService } from "./subtitles.mjs";
@@ -31,6 +32,7 @@ async function asset(root, path, ui) {
 export function desktopService({ root, ui, api: forward, temp, media, notify, speech, senses }) {
   let variants;
   let splitter;
+  let common;
   const dictionary = async name => JSON.parse(await readFile(join(root, "ui/assets", name + ".json"), "utf8"));
   const request = (path, body, options) => new Request(libraryOrigin + path, { method: "POST", body, ...options });
   const post = (path, data, options) => handle(request(path, JSON.stringify(data), options));
@@ -82,6 +84,10 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
         void post(api.events, [miningLookup(message.text, entry, "youtube:" + id)]).catch(() => undefined);
       return { entry };
     }
+    if (message?.kind === "dictionary" && typeof message.text === "string" && message.text && message.text.length <= 100) {
+      notify("dictionary", message.text);
+      return { opened: true };
+    }
     if (id && message?.kind === "mark" && message.id === id && wordStates.includes(message.mark?.status)) {
       const { word, reading, status } = message.mark;
       if (typeof word !== "string" || typeof reading !== "string" || word.length > 100 || reading.length > 100)
@@ -102,6 +108,7 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
       });
       return { lines: await (await splitter)[message.kind](texts, names) };
     }
+    if (message?.kind === "common") return { common: await (common ??= commonTerms()) };
     if (message?.kind === "words") {
       const [response, progress] = await Promise.all([post(api.words), post(api.progress)]);
       if (!response.ok || !progress.ok) return { error: "単語帳を取得できませんでした。" };

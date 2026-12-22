@@ -74,6 +74,22 @@ test("underline Japanese missing from vocabulary or marked unknown, respecting c
   assert.deepEqual(tokens.filter(t => t.unknown).map(t => t.text), ["猫", "傘"]);
 });
 
+test("unknown words that no common entry covers are marked rare", async () => {
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const { commonTerms } = await import("../src/features/vocabulary/common.ts");
+  const text = "会話の内容を文字起こしして食べました。";
+  const tokens = await split(text);
+  const words = [{ word: "会話", reading: "かいわ", status: "KNOWN" }, { word: "起業家精神", reading: "", status: "KNOWN" }];
+  const common = new Set(await commonTerms());
+  const parts = annotator(words, common)(tokens);
+  const unknown = parts.filter(part => part.unknown);
+  assert.deepEqual(unknown.filter(part => part.rare).map(part => part.text), ["文字起こし"]);
+  assert.ok(unknown.some(part => part.text === "内容") && unknown.some(part => part.lemma === "食べる"));
+  assert.ok(!parts[0].unknown && !parts[0].rare);
+  assert.ok(annotator(words)(tokens).every(part => !part.rare));
+  assert.equal(annotator([{ word: "文字起こし", reading: "", status: "KNOWN" }], common)(tokens).some(part => part.rare), false);
+});
+
 test("navigation keeps both neighbors during gaps and restores overlapping dialogue", () => {
   const lines = [{ start: 2, end: 6 }, { start: 3, end: 4 }, { start: 15, end: 18 }];
   assert.equal(locate(lines, 3.5).current, 1);

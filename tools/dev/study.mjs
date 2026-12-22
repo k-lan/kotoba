@@ -11,6 +11,8 @@ import { previewStorage } from "./remote.mjs";
 import { api } from "../../src/contracts.ts";
 import { memoryD1 } from "./d1.mjs";
 import { answer } from "./http.mjs";
+import { headwords } from "../headwords.mjs";
+import { shards } from "../dictionary.mjs";
 import { lines, picture, speech } from "./media.mjs";
 
 const stored = { ANTHROPIC_API_KEY: "ANTHROPIC_KEY", AZURE_SPEECH_KEY: "AZURE_KEY" };
@@ -38,7 +40,20 @@ function waiting(db) {
   }
 }
 
-export function studyFixture({ sample = false, modelConfig = {} } = {}) {
+export function dictionaryAssets() {
+  let heads;
+  let words;
+  return {
+    async fetch(input) {
+      const [, folder, page] = /^\/assets\/(heads|dict)\/(\d+)\.json$/.exec(new URL(input).pathname) ?? [];
+      if (!folder) return new Response(null, { status: 404 });
+      const body = folder === "dict" ? (words ??= shards())[page] : (await (heads ??= headwords())).get(Number(page)) ?? '{"entries":[]}';
+      return body ? new Response(body) : new Response(null, { status: 404 });
+    },
+  };
+}
+
+export function studyFixture({ sample = false, modelConfig = {}, assets } = {}) {
   const bindings = Object.fromEntries(Object.entries(modelConfig).map(([name, value]) =>
     name in stored ? [stored[name], { get: async () => value }] : [name, value]));
   const DB = memoryD1();
@@ -76,7 +91,7 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
     },
     handle(request) {
       request.headers.set("Cookie", "__Host-kotoba=" + token);
-      return worker.fetch(request, { DB, MEDIA, ...bindings });
+      return worker.fetch(request, { DB, MEDIA, ...(assets && { ASSETS: assets }), ...bindings });
     },
   };
 }
@@ -133,7 +148,7 @@ function library(study, guarded) {
 }
 
 export async function sampleLibrary(modelConfig = {}) {
-  const fixture = studyFixture({ sample: true, modelConfig });
+  const fixture = studyFixture({ sample: true, modelConfig, assets: dictionaryAssets() });
   await listening(fixture);
   return library(fixture, url => url.startsWith(api.expressions) && modelConfig.ANTHROPIC_API_KEY);
 }

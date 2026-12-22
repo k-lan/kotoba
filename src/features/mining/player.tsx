@@ -18,6 +18,7 @@ type Props = {
   file: LocalVideo;
   external: { id: string; file: File } | undefined;
   markWord: MarkWord;
+  dictionary: (term: string) => void;
   annotate: Annotate | undefined;
   split: SplitLines;
   refine: SplitLines;
@@ -32,9 +33,9 @@ function Control(props: ComponentProps<typeof IconButton>) {
   return <IconButton className="stage-button" {...props} />;
 }
 
-export function Player({ markWord, file, external, annotate, split, refine, busy, choose, close, report, mine }: Props) {
+export function Player({ markWord, dictionary, file, external, annotate, split, refine, busy, choose, close, report, mine }: Props) {
   const { info } = file;
-  const meaning = useMeaning<number>(lookupWord, markWord);
+  const meaning = useMeaning<number>(lookupWord, markWord, dictionary);
   const settings = useSubtitleSettings(meaning.clear);
   const [audio, selectAudio] = useState(() => preferred(info.audio, true));
   const [attachment, attach] = useState(external);
@@ -181,7 +182,7 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
   useWindowKey(event => {
     const container = workspace.current;
     if (!container) return;
-    if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+    if (document.querySelector("dialog[open], #dictionary") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
       typing(event.target)) return;
     if (meaning.shortcut(event, container)) return;
     const key = event.key.toLowerCase();

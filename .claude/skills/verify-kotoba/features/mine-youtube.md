@@ -8,6 +8,7 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 - `yt-save` records the line and saves a card.
 - `yt-undo` removes the saved card.
 - `yt-mark` changes a word's color and state with `1` to `4`.
+- `yt-rare` colors unknown words oak instead of green when they are not common.
 - `yt-menu` opens the subtitle menu and transcript.
 
 ## How to get to it (user POV)
@@ -23,9 +24,13 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Pick a line.** `seek 5.5 --view youtube`. `wait "駅の前で友達を待っています" --view youtube` confirms the line.
 - **Save.** `press q --view youtube`, then `wait "カードを保存しました" --view youtube`. Saving replays the line, so it takes about four seconds.
 - **Check.** `cards` lists it first with source `youtube:sample_A-12`.
+- **Word state.** Select a green word before saving. A few seconds after the save it loses its green, and searching for it in 単語帳 lists it as 学習中. Undo turns it green again.
+- **Meaning.** Click a word in the line, then `press q --view youtube`. The new card in `cards` has the word as target and its reading and English meaning as definition. A save with no word selected has neither.
 - **Undo.** `press Mod+z --view youtube`. About a second later, `cards` no longer lists it.
 - **Mark.** In a session opened with `--slow`, `hover` a green word in the line and `press 3`. `shot` straight away shows it white, before the three-second save ends, and another ten seconds later still does. `press 1` turns it green again at once.
-- **Transcript.** `press g --view youtube` shows all four lines.
+- **Dictionary.** Click a word, then `click "友達を辞書で調べる" --view youtube`. YouTube hides and 辞書 opens on the word in the main view. Closing it with `press Escape` brings back the same video, still paused.
+- **Rare words.** `seek 16.5 --view youtube`, then `shot`: 文字起こし is oak and 内容 is green, in the line and in the transcript.
+- **Transcript.** `press g --view youtube` shows all five lines.
 - **Fades.** At `--size 780x560`, with the transcript open, `shot` shows its lines fading into the panel edge instead of being cut off.
 - **Proof.** `shot youtube-saved --view youtube`.
 

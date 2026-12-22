@@ -53,9 +53,24 @@ export const statsQuery = queryOptions({
   staleTime: 60000,
 });
 
+export function hold(current: Today | undefined, saved: Today): Today {
+  if (!current?.note || !saved.note) return saved;
+  const { id, revision, note, intervals = [], upcoming = [] } = saved;
+  const cards = [{ ...note, id, revision, intervals }, ...upcoming];
+  const held = cards.find(card => card.id === current.id);
+  if (!held || held.id === id) return saved;
+  return {
+    ...saved, id: held.id, revision: held.revision, intervals: held.intervals, note: held,
+    upcoming: cards.filter(card => card !== held),
+  };
+}
+
 export const queue = queryOptions({
   queryKey: ["today"],
-  queryFn: async (): Promise<Today> => (await post(api.today)).json(),
+  queryFn: async ({ client, queryKey }): Promise<Today> => {
+    const saved: Today = await (await post(api.today)).json();
+    return hold(client.getQueryData<Today>(queryKey), saved);
+  },
   staleTime: (q) => Math.min(60000, Math.max(0, (q.state.data?.wake ?? Infinity) - q.state.dataUpdatedAt)),
 });
 

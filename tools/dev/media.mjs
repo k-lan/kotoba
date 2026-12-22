@@ -11,6 +11,7 @@ export const lines = [
   { text: "昨日、新しい本を買いました。", target: "買う", definition: "かう\nto buy\n\nI bought a new book yesterday." },
   { text: "明日も雨が降るそうです。", target: "降る", definition: "ふる\nto fall\n\nI hear it will rain tomorrow too." },
 ].map((line, i) => ({ ...line, start: 1 + i * 4, end: 4 + i * 4 }));
+const captions = [...lines, { text: "文字起こしの内容です。", start: 16, end: 17 }];
 const duration = 17;
 const speechFile = i => "tools/dev/speech/" + (i + 1) + ".mp3";
 export const speech = i => readFileSync(speechFile(i));
@@ -28,7 +29,7 @@ export async function sampleMedia(dir) {
   const mkv = join(dir, "sample.mkv");
   const mp4 = join(dir, "sample.mp4");
   const srt = join(dir, "sample.srt");
-  await writeFile(srt, lines.map(({ text, start, end }, i) =>
+  await writeFile(srt, captions.map(({ text, start, end }, i) =>
     [i + 1, stamp(start) + " --> " + stamp(end), text, ""].join("\n")).join("\n"));
   const delayed = lines.map(({ start }, i) => `[${i + 1}:a]adelay=${start * 1000}[a${i}]`).join(";");
   const mixed = lines.map((_, i) => `[a${i}]`).join("") + `amix=inputs=${lines.length}:normalize=0,apad=whole_dur=${duration}[a]`;
@@ -41,7 +42,7 @@ export async function sampleMedia(dir) {
     "-metadata:s:a:0", "language=jpn", "-metadata:s:s:0", "language=jpn", "-t", String(duration), mkv,
   ]);
   await run("ffmpeg", ["-v", "error", "-y", "-i", mkv, "-map", "0:v", "-map", "0:a", "-c", "copy", "-movflags", "+faststart", mp4]);
-  await writeFile(join(dir, "captions.json3"), JSON.stringify({ events: lines.map(({ text, start, end }) =>
+  await writeFile(join(dir, "captions.json3"), JSON.stringify({ events: captions.map(({ text, start, end }) =>
     ({ tStartMs: start * 1000, dDurationMs: (end - start) * 1000, segs: [{ utf8: text }] })) }));
   const downloader = join(dir, "bin/yt-dlp");
   await writeFile(downloader, `#!/bin/sh\ncp "${join(dir, "captions.json3")}" video.ja.json3\necho '[{"title":"Sample","language":"ja"},true]'\n`);

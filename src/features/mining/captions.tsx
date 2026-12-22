@@ -62,7 +62,7 @@ export function useGroup(report: (text: string) => void, start: () => void) {
 
 function words(parts: Parts, colour: boolean) {
   return parts.map((part, i) => (
-    <span key={i} data-term={part.lemma ?? ""} data-unknown={colour && part.unknown ? "" : undefined}>
+    <span key={i} data-term={part.lemma ?? ""} data-unknown={colour && part.unknown ? part.rare ? "rare" : "" : undefined}>
       {part.text}
     </span>
   ));
@@ -234,6 +234,7 @@ const paths = {
   edit: "M5 19l1-4L16 5l3 3L9 18z",
   list: "M5 7h14M5 12h14M5 17h9",
   captions: "M3 6h18v12H3zM7 11h3M13 11h4M7 14.5h6M16 14.5h1",
+  dictionary: "M12 7c-2-1.6-4.6-2-8-2v13c3.4 0 6 .4 8 2 2-1.6 4.6-2 8-2V5c-3.4 0-6 .4-8 2zM12 7v13",
   close: "M6 6l12 12M18 6L6 18",
   minimize: "M6 12h12",
   fullscreen: "M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4",

@@ -427,3 +427,12 @@ test("subtitle lines come from a complete reply, and the transcript is sent with
   for (const bad of [null, [], { transcript: "文" }, { before: "", transcript: "", after: "" }, { before: "", transcript: "文".repeat(12001), after: "" }])
     assert.equal((await post("subtitle-lines", JSON.stringify(bad))).status, 400);
 });
+
+test("a word on a YouTube video opens the dictionary, and no other page can open it", async () => {
+  const sent = [];
+  const app = desktopService({ api: assert.fail, notify: (...event) => sent.push(event) });
+  assert.deepEqual(await app.fromYoutube(page, { kind: "dictionary", text: "要約" }), { opened: true });
+  assert.ok((await app.fromYoutube("https://accounts.google.com/?v=" + id, { kind: "dictionary", text: "要約" })).error);
+  for (const text of ["", "あ".repeat(101), { word: "要約" }]) assert.ok((await app.fromYoutube(page, { kind: "dictionary", text })).error);
+  assert.deepEqual(sent, [["dictionary", "要約"]]);
+});

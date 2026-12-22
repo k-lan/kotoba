@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { wordStates, type MarkWord, type WordMark } from "../../contracts.ts";
 import { markable, markShortcut, statusNames } from "./marks.ts";
 import { WordCard } from "../../words.tsx";
+import { IconButton } from "./captions.tsx";
 import type { Lookup } from "./dictionary.ts";
 
 type Picked<T> = { click: string; cue: T; text: string; anchor: HTMLElement };
@@ -21,8 +22,8 @@ function selected(anchor: HTMLElement) {
   return row?.contains(range.anchorNode) && row.contains(range.focusNode) ? range.toString().trim() : "";
 }
 
-function Meaning({ click, text, anchor, lookup, close, mark, state, errorMessage }: {
-  click: string; text: string; anchor: HTMLElement; lookup: Lookup; close: () => void;
+function Meaning({ click, text, anchor, lookup, close, dictionary, mark, state, errorMessage }: {
+  click: string; text: string; anchor: HTMLElement; lookup: Lookup; close: () => void; dictionary: (term: string) => void;
   mark: (value: WordMark) => void; state: WordMark["status"] | undefined; errorMessage: string;
 }) {
   const { data, error, isPending } = useQuery({
@@ -53,7 +54,8 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, errorMessage
     <div className="meaning-body scroll-fade">
     <WordCard word={text} base={spelling === text ? "" : spelling}
       reading={!/^[ぁ-ゖァ-ヺー・]+$/.test(spelling) && data?.reading}
-      meaning={isPending ? undefined : data?.meaning ?? null} failed={!!error}>
+      meaning={isPending ? undefined : data?.meaning ?? null} failed={!!error}
+      actions={<IconButton icon="dictionary" label={spelling + "を辞書で調べる"} onClick={() => dictionary(spelling)} />}>
     {markable(text) && <div className="mining-marks" role="group" aria-label={text + "の状態"}>
       {wordStates.map((status, i) => <button key={status} type="button"
         aria-pressed={state === status} aria-keyshortcuts={String(i + 1)}
@@ -67,10 +69,15 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, errorMessage
   </div>;
 }
 
-export function useMeaning<T>(lookup: Lookup, mark: MarkWord) {
+export function useMeaning<T>(lookup: Lookup, mark: MarkWord, openDictionary: (term: string) => void) {
   const [picked, set] = useState<Picked<T>>();
   function clear() {
     set(undefined);
+  }
+  async function dictionary(term: string) {
+    clear();
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+    openDictionary(term);
   }
   function inspect(cue: T, anchor: HTMLElement, video?: HTMLVideoElement | null) {
     const text = selected(anchor) || target(anchor.closest("[data-term]"));
@@ -102,7 +109,7 @@ export function useMeaning<T>(lookup: Lookup, mark: MarkWord) {
   }
   const state = !update.isError && change?.word === picked?.text ? change?.status : undefined;
   const popup = picked && <Meaning key={picked.click} click={picked.click} text={picked.text} anchor={picked.anchor}
-    lookup={lookup} close={clear} mark={update.mutate} state={state}
+    lookup={lookup} close={clear} dictionary={term => void dictionary(term)} mark={update.mutate} state={state}
     errorMessage={change?.word === picked.text ? failure : ""} />;
   const feedback = !picked && change && <span key={update.submittedAt + failure} className="mark-feedback" role="status">
     {change.word} · {failure || statusNames[change.status]}
