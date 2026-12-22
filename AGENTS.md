@@ -4,7 +4,7 @@ Run every command through `./run`. It finds Node 24 and pnpm, and installs depen
 | --- | --- |
 | `./run check` | Required before committing. About 15 seconds |
 | `./run control` | Drives the real Mac app or website with sample data, one command at a time. `--help` lists the commands |
-| `./run dev` | Web version with a sample deck |
+| `./run dev` | Web version. Uses the shared preview data where it has access, otherwise a sample deck, and prints which. Add `--mode sample` to force the sample deck |
 | `./run app` | Mac app with a sample library and a stand-in YouTube page. Add `--live` for real YouTube. Cards still go to the sample library |
 
 After changing the interface, mining or `tools/desktop`, follow `.claude/skills/verify-kotoba/SKILL.md` to prove the change in the running app. Don't write a separate browser or Electron script. Say what you didn't verify.

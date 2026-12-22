@@ -50,7 +50,7 @@ async function desktop() {
 }
 
 async function web() {
-  const server = await createVite({ logLevel: "error" });
+  const server = await createVite({ mode: "sample", logLevel: "error" });
   await server.listen();
   return { origin: "http://127.0.0.1:" + server.httpServer.address().port, close: () => server.close() };
 }

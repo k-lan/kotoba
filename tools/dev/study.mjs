@@ -1,9 +1,13 @@
-import { loadEnv } from "vite";
+import { createServer, loadEnv } from "vite";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
 import { origin } from "../../worker/auth.ts";
-import worker from "../../worker/index.ts";
+import worker, { serve } from "../../worker/index.ts";
+import { previews } from "../../previews.ts";
+import { previewStorage } from "./remote.mjs";
 import { api } from "../../src/contracts.ts";
 import { memoryD1 } from "./d1.mjs";
 import { answer } from "./http.mjs";
@@ -64,6 +68,8 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
     throw error;
   }
   return {
+    DB,
+    MEDIA,
     close() {
       packs.clear();
       DB.sql.close();
@@ -71,6 +77,22 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
     handle(request) {
       request.headers.set("Cookie", "__Host-kotoba=" + token);
       return worker.fetch(request, { DB, MEDIA, ...bindings });
+    },
+  };
+}
+
+async function sharedStudy() {
+  const server = await createServer({ configFile: "tools/dev/shared/vite.config.mjs", mode: "development" });
+  await server.listen();
+  const local = server.resolvedUrls.local[0].slice(0, -1);
+  return {
+    close: () => server.close(),
+    async handle(request) {
+      const { pathname, search } = new URL(request.url);
+      const headers = { origin: local };
+      const type = request.headers.get("Content-Type");
+      if (type) headers["Content-Type"] = type;
+      return fetch(local + pathname + search, { method: "POST", headers, body: await request.arrayBuffer() });
     },
   };
 }
@@ -89,11 +111,9 @@ async function listening(fixture) {
   }
 }
 
-export async function sampleLibrary(modelConfig = {}) {
-  const fixture = studyFixture({ sample: true, modelConfig });
-  await listening(fixture);
+function library(study, guarded) {
   return {
-    close: fixture.close,
+    close: study.close,
     async serve(req, res) {
       if (req.method !== "POST") return false;
       if (req.url === api.logout) {
@@ -101,21 +121,59 @@ export async function sampleLibrary(modelConfig = {}) {
         return true;
       }
       if (!req.url.startsWith("/api/")) return false;
-      if (req.url.startsWith(api.expressions) && modelConfig.ANTHROPIC_API_KEY &&
-          (req.headers.origin !== "http://" + req.headers.host ||
-            !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
+      if (guarded(req.url) && (req.headers.origin !== "http://" + req.headers.host ||
+          !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
         res.writeHead(403).end();
         return true;
       }
-      await answer(req, res, origin, fixture.handle, { origin });
+      await answer(req, res, origin, study.handle, { origin });
       return true;
     },
   };
 }
 
+export async function sampleLibrary(modelConfig = {}) {
+  const fixture = studyFixture({ sample: true, modelConfig });
+  await listening(fixture);
+  return library(fixture, url => url.startsWith(api.expressions) && modelConfig.ANTHROPIC_API_KEY);
+}
+
+export async function hostedStudy(address, key) {
+  const { origin: home, protocol, hostname } = new URL(address);
+  if (protocol !== "https:" || !/^[a-z0-9-]+-kotoba\.[a-z0-9-]+\.workers\.dev$/.test(hostname))
+    throw new Error("The address in previews.ts must be a Kotoba Preview");
+  const { DB, MEDIA } = previewStorage(home, key);
+  await DB.prepare("SELECT 1").first();
+  return {
+    close() {},
+    handle: request => serve(request, { DB, MEDIA }, () => undefined),
+  };
+}
+
+function signedIn() {
+  const { stdout } = spawnSync(resolve("node_modules/.bin/cf"), ["auth", "whoami"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try { return JSON.parse(stdout).authenticated === true; }
+  catch { return false; }
+}
+
+export async function chooseLibrary({ mode, key, modelConfig, address = previews.address, cloudflare = signedIn, direct = sharedStudy }) {
+  const sample = async reason => ({ data: await sampleLibrary(modelConfig), shared: false, label: "sample deck in memory (" + reason + ")" });
+  const preview = (study, label) => ({ data: library(study, () => true), shared: true, label });
+  if (mode !== "development") return sample("requested");
+  try {
+    if (cloudflare()) return preview(await direct(), "shared preview data, through your Cloudflare sign-in");
+    if (address) return preview(await hostedStudy(address, key), "shared preview data");
+  } catch (error) { return sample("preview data is unavailable: " + error.message); }
+  return sample("no preview access here");
+}
+
 export async function devStudy(server) {
-  const library = await sampleLibrary(loadEnv(server.config.mode, process.cwd(), "ANTHROPIC_"));
-  server.httpServer?.once("close", library.close);
+  const { mode } = server.config;
+  const modelConfig = loadEnv(mode, process.cwd(), "ANTHROPIC_");
+  const { KOTOBA_PREVIEW_KEY: key } = loadEnv(mode, process.cwd(), "KOTOBA_PREVIEW_");
+  const { data, label } = await chooseLibrary({ mode, key, modelConfig });
+  server.config.logger.info("\n  Kotoba data: " + label);
+  server.httpServer?.once("close", data.close);
   server.middlewares.use((req, res, next) =>
-    library.serve(req, res).then(served => served || next(), next));
+    data.serve(req, res).then(served => served || next(), next));
 }
