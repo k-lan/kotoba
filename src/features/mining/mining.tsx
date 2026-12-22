@@ -24,7 +24,7 @@ export function Mining({ markWord, dictionary, annotate, split, refine, save, un
   function attach(file?: File) {
     setExternal(file && { file, id: crypto.randomUUID() });
   }
-  const { editing, edit, busy, notice, report, mine, editor } = useCards(save, undo);
+  const { editing, edit, busy, notice, report, mine, editor, chooser } = useCards(save, undo);
   const [opening, wait] = useState(false);
   const session = useRef<AbortController | null>(null);
   const movieFile = useRef<HTMLInputElement>(null);
@@ -148,6 +148,7 @@ export function Mining({ markWord, dictionary, annotate, split, refine, save, un
         {notice}
       </p>
       {editor}
+      {chooser}
     </div>
   );
 }

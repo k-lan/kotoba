@@ -3,7 +3,7 @@ import { useWindowKey } from "../../ui.tsx";
 import { useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { label, preferred, type LocalVideo } from "./local.ts";
-import { locate, recentClip, type Annotate, type Selection } from "./model.ts";
+import { locate, recentClip, unknownWords, type Annotate, type Selection } from "./model.ts";
 import { lookupWord } from "./dictionary.ts";
 import { useMeaning } from "./lookup.tsx";
 import { useWords } from "./split.ts";
@@ -168,11 +168,14 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
     const time = node.currentTime;
     const at = locate(lines, time);
     const grouped = take(lines, selected);
-    if (grouped) return mine({ source: file.source(audio), ...grouped, time, target }, preview);
+    if (grouped) {
+      const { cue, following, texts } = grouped;
+      return mine({ source: file.source(audio), cue, following, time, target, unknown: unknownWords(texts.map(wordsIn)) }, preview);
+    }
     const index = selected ?? (!node.seeking && stopped >= 0 && lines[stopped] ? stopped : at.current);
     const cue = lines[index] ?? recentClip(time, info.duration);
     const following = lines.slice(index < 0 ? at.next : index + 1);
-    mine({ source: file.source(audio), cue, following, time, target }, preview);
+    mine({ source: file.source(audio), cue, following, time, target, unknown: unknownWords([wordsIn(cue.text)]) }, preview);
   }
   function fullscreen(container: Element | null | undefined) {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});

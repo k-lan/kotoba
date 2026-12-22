@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { liveCaptions } from "../src/youtube/captions.ts";
 import { changePanel } from "../src/youtube/menu.ts";
-import { shortcut } from "../src/features/mining/keys.ts";
+import { chooserKey, shortcut } from "../src/features/mining/keys.ts";
 import { decode } from "../src/youtube/bridge.ts";
 import { youtubeOrigin } from "../src/features/mining/model.ts";
 
@@ -21,6 +21,14 @@ test("video controls preserve navigation and distinct quick-save and preview act
   assert.equal(shortcut({ key: "F" }, true), "fullscreen");
   assert.equal(shortcut({ key: "f", metaKey: true }, true), undefined);
   assert.equal(shortcut({ key: "q" }, true), "save");
+});
+
+test("choosing a word takes number keys, saves without one on 0 and cancels on Escape", () => {
+  const words = ["用語", "解説"];
+  assert.deepEqual(chooserKey({ key: "2" }, words), { word: "解説" });
+  assert.deepEqual(chooserKey({ key: "0" }, words), { word: "" });
+  assert.deepEqual(chooserKey({ key: "Escape" }, words), { word: undefined });
+  for (const event of [{ key: "3" }, { key: "q" }, { key: "1", metaKey: true }]) assert.equal(chooserKey(event, words), undefined);
 });
 
 test("YouTube rolling captions keep their onset, finalize at a change and forget old text after seeking", () => {

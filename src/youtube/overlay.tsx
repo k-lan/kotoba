@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   focusedLine, IconButton, locate, mineLabel, readSubtitles, recentClip, shortcut, SubtitleLine, SubtitlePanel,
-  Transcript, typing, useCards, useGroup, useMeaning, useSubtitleSettings, useWords,
+  Transcript, typing, unknownWords, useCards, useGroup, useMeaning, useSubtitleSettings, useWords,
   type Annotate, type Cue, type Lookup, type Save, type SubtitleOption, type UndoCreation,
 } from "../features/mining/index.ts";
 import type { Marked } from "../features/vocabulary/index.ts";
@@ -37,7 +37,7 @@ type Props = {
 
 export function Overlay({ host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
-  const { editor, capturing, busy, notice: cardNotice, report, mine } = useCards(save, undo);
+  const { editor, capturing, busy, notice: cardNotice, report, mine, chooser } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
   const [generated, setGenerated] = useState<Cue[]>();
   const [generating, setGenerating] = useState(false);
@@ -150,6 +150,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
     await mine({
       source: streamingSource(video, id, active), cue: { ...selected, end }, following, time,
       target: /[\p{L}\p{N}]/u.test(target) ? target : "",
+      unknown: unknownWords((grouped?.texts ?? [selected.text]).map(wordsIn)),
     }, preview);
     if (resume && active()) void video.play().catch(() => {});
   }
@@ -273,5 +274,6 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
     {meaning.picked && meaning.popup}
     {meaning.feedback}
     {editor}
+    {chooser}
   </div>;
 }

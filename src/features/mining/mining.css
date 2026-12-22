@@ -394,6 +394,41 @@
 .mining-meaning .mining-marks button:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .mining-meaning .mining-marks button[aria-pressed="true"] { background: var(--leaf); color: var(--canvas); }
 .mining-meaning [role="alert"] { color: var(--danger); }
+#wordChooser {
+  position: fixed;
+  inset: 12% auto auto 50%;
+  width: max-content;
+  max-width: min(480px, 90vw);
+  max-height: 60vh;
+  margin: 0;
+  padding: 16px 18px 12px;
+  overflow: auto;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 8px 32px #00000059;
+  color: var(--ink);
+  font: 15px/1.5 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: auto;
+}
+#wordChooser p { margin: 0 0 12px; }
+#wordChooser > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#wordChooser > div:last-child { margin-top: 10px; }
+#wordChooser button {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--oak) 18%, transparent);
+  color: var(--ink);
+  font: 600 17px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+#wordChooser button:hover { background: color-mix(in srgb, var(--oak) 34%, transparent); }
+#wordChooser small { margin-right: 8px; color: var(--subtle); font-size: 12px; font-weight: 400; }
+#wordChooser .quiet { background: transparent; color: var(--subtle); font-size: 13px; font-weight: 400; }
+#wordChooser .quiet:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .mark-feedback {
   position: absolute;
   top: 15%;

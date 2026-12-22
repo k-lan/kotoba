@@ -24,7 +24,17 @@ export type Source = {
 export type Save = (draft: CardDraft) => Promise<SaveResult>;
 export type UndoCreation = (receipt: string, source?: string) => Promise<boolean>;
 export type Annotate = (tokens: readonly Token[]) => { text: string; unknown: boolean; lemma?: string; rare?: true }[];
-export type Selection = { source: Source; cue: Cue; following: Cue[]; time: number; target: string };
+export type Selection = { source: Source; cue: Cue; following: Cue[]; time: number; target: string; unknown?: string[] };
+
+export function unknownWords(lines: readonly ReturnType<Annotate>[]) {
+  return [...new Set(lines.flat().filter(part => part.unknown).map(part => part.lemma ?? part.text))];
+}
+
+export function targetChoices({ cue, target, unknown = [] }: Pick<Selection, "cue" | "target" | "unknown">) {
+  const whole = target.trim() === cue.text.trim();
+  if (target && (!whole || !unknown.length)) return [target];
+  return unknown;
+}
 
 export function validate(clip: Clip, duration: number) {
   const { start, end, frame } = clip;
