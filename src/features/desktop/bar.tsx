@@ -1,10 +1,12 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Button, pauseMedia } from "../../ui.tsx";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
 import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
+import { SubtitlesIcon } from "@phosphor-icons/react/Subtitles";
 
 type State = { visible: boolean; account: string; url: string; back: boolean; forward: boolean; loading: boolean };
 type Action = "open" | "study" | "youtube" | "back" | "forward" | "reload" | "toggle" | "external";
@@ -21,33 +23,55 @@ declare global {
   }
 }
 
-export function DesktopBar({ children }: { children: ReactNode }) {
+export function useYoutube(opened: () => void) {
   const [page, update] = useState<State>();
+  const visible = useRef(false);
+  const watching = useRef(false);
   const listen = useCallback(() => window.kotoba?.listen(state => {
     if (state.visible) pauseMedia();
+    if (state.visible && !visible.current) {
+      watching.current = true;
+      opened();
+    }
+    visible.current = state.visible;
     update(state);
-  }), []);
-  const desktop = window.kotoba;
-  if (!desktop) return null;
-  const { navigate } = desktop;
-  return <nav id="desktop" ref={listen} aria-label="YouTube" hidden={!page?.visible}
-    className="flex items-center gap-3 pt-3 pr-6 pb-3 pl-23 select-none"
-    onKeyDown={e => e.stopPropagation()}>
-    {page?.visible && <>
-      {children}
-      <span className="mx-auto flex min-w-0 items-center gap-2 text-sm text-subtle">
-        {page.account && <><LockSimpleIcon className="shrink-0" /><span className="truncate">{new URL(page.account).host}</span></>}
-      </span>
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" aria-label="戻る" disabled={!page.back} onClick={() => navigate("back")}><CaretLeftIcon size={18} /></Button>
-        <Button variant="ghost" size="icon" aria-label="進む" disabled={!page.forward} onClick={() => navigate("forward")}><CaretRightIcon size={18} /></Button>
-        <Button variant="ghost" size="icon" aria-label="更新" onClick={() => navigate("reload")}><ArrowClockwiseIcon size={18} /></Button>
-        {page.account && <Button size="sm" onClick={() => navigate("external")} title="ブラウザのログイン状態はアプリと共有されません">
-          ブラウザで開く<ArrowSquareOutIcon />
-        </Button>}
-        {page.url && new URL(page.url).searchParams.has("v") &&
-          <Button id="overlay" size="sm" disabled={page.loading} onClick={() => navigate("toggle")}>字幕とカード</Button>}
-      </div>
-    </>}
-  </nav>;
+  }), [opened]);
+  return {
+    page: page?.visible ? page : undefined,
+    marker: window.kotoba && <div id="desktop" ref={listen} hidden={!page?.visible} />,
+    visit(to: string) {
+      window.kotoba?.navigate(to === "/mine" && watching.current ? "youtube" : "study");
+    },
+    leave() {
+      watching.current = false;
+      window.kotoba?.navigate("study");
+    },
+  };
+}
+
+export function YoutubeAccount({ page }: { page: State }) {
+  return <span className="flex h-11 min-w-0 items-center justify-center gap-2 text-sm text-subtle">
+    <LockSimpleIcon className="shrink-0" />
+    <span className="truncate">{new URL(page.account).host}</span>
+  </span>;
+}
+
+export function YoutubeTools({ page, leave }: { page: State; leave: () => void }) {
+  const navigate = window.kotoba?.navigate;
+  if (!navigate) return null;
+  const video = page.url && new URL(page.url).searchParams.has("v");
+  return <div role="group" aria-label="YouTube" className="flex h-11 items-center gap-1">
+    <Button variant="ghost" size="icon" className="size-9" aria-label="戻る" disabled={!page.back} onClick={() => navigate("back")}><CaretLeftIcon size={18} /></Button>
+    <Button variant="ghost" size="icon" className="size-9" aria-label="進む" disabled={!page.forward} onClick={() => navigate("forward")}><CaretRightIcon size={18} /></Button>
+    <Button variant="ghost" size="icon" className="size-9" aria-label="更新" onClick={() => navigate("reload")}><ArrowClockwiseIcon size={18} /></Button>
+    {video && <Button id="overlay" variant="ghost" size="icon" className="size-9" aria-label="字幕とカード" title="字幕とカード"
+      disabled={page.loading} onClick={() => navigate("toggle")}><SubtitlesIcon size={18} /></Button>}
+    {page.account && <Button size="sm" onClick={() => navigate("external")} title="ブラウザのログイン状態はアプリと共有されません">
+      ブラウザで開く<ArrowSquareOutIcon />
+    </Button>}
+    <Button id="movies" size="sm" className="ml-1 max-lg:size-9 max-lg:min-h-0 max-lg:px-0" title="YouTube を閉じて動画ファイルを開く" onClick={leave}>
+      <FilmStripIcon size={18} className="lg:hidden" />
+      <span className="max-lg:sr-only">動画ファイル</span>
+    </Button>
+  </div>;
 }

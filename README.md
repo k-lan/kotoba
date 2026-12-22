@@ -61,8 +61,8 @@ Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker
 
 Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 
-- **⌘1** returns to study. Use **採集** for cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
-- **⌘2** opens YouTube. Find videos with YouTube's own search or the signed-in account's history. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the toolbar for mining controls. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザで開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
+- **⌘1**, **⌘2** and **⌘3** open 今日, 採集 and 単語帳. Use **採集** for YouTube, cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
+- Choose **YouTube** in 採集. The tabs and word search stay on top. 採集 and ⌘2 then return to the open video until **動画ファイル** in the top bar closes YouTube. Find videos with YouTube's own search or the signed-in account's history. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the top bar for mining controls. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザで開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
 - The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves bundled assets and local video on a private protocol. It forwards only approved study requests. YouTube runs in a separate sandboxed view.
 
 ## Word marks, duplicates and undo
@@ -135,7 +135,7 @@ The client buffers up to 24 cards and fetches upcoming audio. On entering review
 
 ### YouTube in the Mac app
 
-Press **⌘2** and open a video. Use **字幕とカード** in the toolbar or the subtitle icon in the player to open the menu. The app uses yt-dlp for timed Japanese captions when available. It can also follow visible YouTube captions with approximate timing. **ファイルを追加** in the **字幕** panel loads your own SRT, VTT, ASS or SSA file.
+Choose **YouTube** in 採集 and open a video. Use **字幕とカード** in the top bar or the subtitle icon in the player to open the menu. The app uses yt-dlp for timed Japanese captions when available. It can also follow visible YouTube captions with approximate timing. **ファイルを追加** in the **字幕** panel loads your own SRT, VTT, ASS or SSA file.
 
 When saving, the player replays the selected interval in real time and restores your position and speed. The card includes a JPEG, WebM audio, sentence and target. With no text, the last five seconds open in the editor. Only capture content you have permission to use.
 

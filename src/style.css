@@ -86,13 +86,14 @@
   }
 }
 
-#desktop, #desktop + main header, #desktop + main::before { -webkit-app-region: drag; }
-#desktop button, #desktop + main :is(button, input, a, select, textarea) { -webkit-app-region: no-drag; }
-#desktop + main::before { content: ""; position: fixed; inset: 0 0 auto; height: 56px; pointer-events: none; }
-#desktop + main header:not(#navigation) { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); }
+#desktop + main header, #desktop + main::before { -webkit-app-region: drag; }
+#desktop + main :is(button, input, a, select, textarea) { -webkit-app-region: no-drag; }
+#desktop + main::before { content: ""; position: fixed; inset: 0 0 auto; height: 68px; pointer-events: none; }
+#desktop + main header:not(#navigation) { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); padding-block: 12px; }
 #desktop + main #navigation { padding-left: 92px; }
-#desktop + main:has(#workspace) { padding-top: 44px; }
-#desktop:not([hidden]) + main { display: none; }
+#desktop[hidden] + main:has(#workspace) { padding-top: 44px; }
+#desktop:not([hidden]) + main > :not(#navigation) { visibility: hidden; }
+#desktop:not([hidden]) + main > #navigation { display: grid; }
 
 @utility ui-enter {
   @media (prefers-reduced-motion: no-preference) {

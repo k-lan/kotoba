@@ -16,6 +16,7 @@ const help = `Drive the real app with sample data. One session per checkout stay
   ./run control hover "<name>"        Move the pointer over something, without clicking
   ./run control type "<text>"         Type into the focused field
   ./run control press <key>           q, Space, Escape, ArrowRight, Mod+z
+  ./run control menu <item>           Choose an app menu item by label or shortcut: 今日, CmdOrCtrl+1 (app)
   ./run control go <path or URL>      /words, /review, or a YouTube link (app)
   ./run control load [file]           Open a video. Defaults to the 17-second sample
   ./run control wait "<text>"         Wait up to 15 seconds for text to appear
@@ -234,6 +235,10 @@ const actions = {
   click: (page, name) => click(page, name),
   hover: async (page, name) => ({ hovered: line((await point(page, name)).node) }),
   press: (page, key) => press(page, key),
+  async menu(page, item) {
+    await page.run("console.info(" + JSON.stringify("kotoba-menu:" + item) + ")");
+    return { chose: item };
+  },
   async type(page, text) {
     await page.send("Input.insertText", { text });
     return { typed: text };
@@ -285,7 +290,7 @@ const actions = {
   },
   eval: async (page, expression) => ({ value: await page.run(expression) }),
 };
-const needs = { click: "a name", hover: "a name", press: "a key", type: "text", go: "a path", wait: "text", seek: "a time", eval: "an expression" };
+const needs = { click: "a name", hover: "a name", press: "a key", menu: "an item", type: "text", go: "a path", wait: "text", seek: "a time", eval: "an expression" };
 
 async function main() {
   if (command === "open") return open(args[0]);

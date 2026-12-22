@@ -1,1 +1,1 @@
-export { DesktopBar } from "./bar.tsx";
+export { useYoutube, YoutubeAccount, YoutubeTools } from "./bar.tsx";
