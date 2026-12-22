@@ -104,7 +104,7 @@ export function useMeaning<T>(lookup: Lookup, mark: MarkWord) {
   const popup = picked && <Meaning key={picked.click} click={picked.click} text={picked.text} anchor={picked.anchor}
     lookup={lookup} close={clear} mark={update.mutate} state={state}
     errorMessage={change?.word === picked.text ? failure : ""} />;
-  const feedback = !picked && change && <span key={update.submittedAt} className="mark-feedback" role="status">
+  const feedback = !picked && change && <span key={update.submittedAt + failure} className="mark-feedback" role="status">
     {change.word} · {failure || statusNames[change.status]}
   </span>;
   return { picked, clear, inspect, popup, shortcut, feedback };
