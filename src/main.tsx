@@ -15,7 +15,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { Celebration, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
+import { Celebration, Destinations, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
@@ -218,10 +218,13 @@ function Shell() {
   };
   return (
     <StudyContext.Provider value={page}>
-      {canMine && <DesktopBar go={(to) => {
-        page.find("");
-        void router.navigate({ to });
-      }} />}
+      {canMine && <DesktopBar>
+        <Destinations current="/mine" go={(to) => {
+          page.find("");
+          void router.navigate({ to });
+          window.kotoba?.navigate("study");
+        }} />
+      </DesktopBar>}
       <main
         className={
           "relative mx-auto flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] " +
