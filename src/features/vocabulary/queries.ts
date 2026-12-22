@@ -1,6 +1,6 @@
 import { api, japaneseText, loadAsset, type SplitLines, type WordMark, type WordPiece, type WordQuestion } from "../../contracts.ts";
 import { useMemo } from "react";
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
 import { annotator } from "./annotate.ts";
 import { captionWords, variantKeys } from "./coverage.ts";
 import { applyMark, indexWords, variantsQuery, wordsQuery } from "./data.ts";
@@ -17,11 +17,17 @@ export function useVocabulary() {
   return { data, error, stats, variants, keys };
 }
 
+const commonQuery = queryOptions({
+  queryKey: ["commonTerms"], staleTime: Infinity, networkMode: "always",
+  queryFn: async () => new Set(await (await import("./common.ts")).commonTerms()),
+});
+
 export function useCaptionAnnotator() {
   const { data, stats: { data: progress }, keys } = useVocabulary();
+  const { data: common } = useQuery(commonQuery);
   return useMemo(
-    () => data && annotator(captionWords(data.words, progress, keys)),
-    [data, progress, keys],
+    () => data && annotator(captionWords(data.words, progress, keys), common),
+    [data, progress, keys, common],
   );
 }
 

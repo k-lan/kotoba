@@ -8,6 +8,7 @@ Open a video with subtitles, pick a line and save it as a card with its audio an
 - `mkv-save` saves the current line with one key.
 - `mkv-undo` removes the saved card.
 - `mkv-mark` changes a word's color and state with `1` to `4`.
+- `mkv-rare` colors unknown words oak instead of green when they are not common.
 - `mkv-edit` previews the card before saving.
 
 ## How to get to it (user POV)
@@ -19,12 +20,13 @@ Open a video with subtitles, pick a line and save it as a card with its audio an
 
 Preconditions: `open app`. FFmpeg and ffprobe are installed.
 
-- **Open.** `click "採集"`, then `load`. The sample has four spoken lines, starting at 1, 5, 9 and 13 seconds.
+- **Open.** `click "採集"`, then `load`. The sample has four spoken lines, starting at 1, 5, 9 and 13 seconds, and a silent one at 16.
 - **Pick a line.** `seek 5.5`. `wait "駅の前で友達を待っています"` confirms the line. `snapshot` lists subtitles word by word.
 - **Save.** `press q`, then `wait "カードを保存しました"`.
 - **Check.** `cards` lists the sentence first, with `audio`, `image` and source `mkv`.
 - **Undo.** `press Mod+z`, then `wait "取り消しました"`. `cards` no longer lists it.
 - **Mark.** In a session opened with `--slow`, find a word with `data-unknown` using `eval`, `hover` it and `press 3`. Its `data-unknown` and the 習得済み message change at once, not after the three-second save, and stay that way ten seconds later. `press 1` brings the color back at once. If the save fails, the color returns and the message says 保存できませんでした。.
+- **Rare words.** `seek 16.5` shows 文字起こしの内容です。, a line without speech. `eval` finds `data-unknown="rare"` on 文字起こし and an empty `data-unknown` on 内容. `press g` lists the line with the same marks. `shot` shows oak and green in both.
 - **Edit.** `press e` opens the editor with the sentence. `press Escape` closes it.
 - **Fades.** At `--size 780x560`, `press e`, then scroll with `eval "document.querySelector('#editor form').scrollTop = 60"`. `shot` shows the fields fading at the top and bottom while the panel stays solid. `.panel-body` and `.meaning-body` are the scrolling parts of the 字幕 panel and the word meaning.
 - **Proof.** `shot mkv-saved` straight after saving.

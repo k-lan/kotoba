@@ -28,6 +28,7 @@ export function createChecker() {
     ["src/features/vocabulary/lexicon.ts", ["@johnmorrisdotca/jisho/words", "@johnmorrisdotca/jisho/entries", "@johnmorrisdotca/jisho/examples"]],
     ["src/features/vocabulary/split.ts", ["@johnmorrisdotca/jisho/words"]],
     ["src/features/vocabulary/doubts.ts", ["@johnmorrisdotca/jisho/words"]],
+    ["src/features/vocabulary/common.ts", ["@johnmorrisdotca/jisho/words"]],
     ["src/features/vocabulary/language.tsx", ["react"]],
     ["src/features/vocabulary/sections.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/vocabulary/translator.tsx", ["@tanstack/react-query"]],
