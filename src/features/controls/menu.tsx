@@ -8,6 +8,7 @@ import { DeviceMobileIcon } from "@phosphor-icons/react/DeviceMobile";
 import { SignOutIcon } from "@phosphor-icons/react/SignOut";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
+import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useRef, useState } from "react";
 import {
   Button,
@@ -26,6 +27,7 @@ interface Actions {
   switchPrompt: () => void;
   stats: () => void;
   generated: () => void;
+  deleted: () => void;
   refresh: () => void;
   logout: () => void;
   requestShake: (() => Promise<boolean>) | undefined;
@@ -34,7 +36,7 @@ interface Actions {
 }
 
 interface ReviewTools {
-  edit: { begin: () => void; disabled: boolean } | undefined;
+  edit: { begin: () => void; discard: () => void; disabled: boolean } | undefined;
   dictionary: () => void;
   words: () => void;
 }
@@ -75,10 +77,16 @@ export function Menu({ actions, review }: { actions: Actions; review?: ReviewToo
         {review && (
           <>
             {review.edit && (
-              <DropdownMenuItem id="edit" onSelect={() => { editAfterClose.current = true; }} disabled={review.edit.disabled}>
-                <PencilSimpleIcon />
-                カードを編集
-              </DropdownMenuItem>
+              <>
+                <DropdownMenuItem id="edit" onSelect={() => { editAfterClose.current = true; }} disabled={review.edit.disabled}>
+                  <PencilSimpleIcon />
+                  カードを編集
+                </DropdownMenuItem>
+                <DropdownMenuItem id="deleteCard" onSelect={review.edit.discard} disabled={review.edit.disabled}>
+                  <TrashIcon />
+                  カードを削除
+                </DropdownMenuItem>
+              </>
             )}
             <DropdownMenuItem id="openDictionary" onSelect={review.dictionary}>
               <BookOpenIcon />
@@ -97,6 +105,10 @@ export function Menu({ actions, review }: { actions: Actions; review?: ReviewToo
         <DropdownMenuItem id="generatedButton" onSelect={actions.generated}>
           <SparkleIcon />
           自動作成カード
+        </DropdownMenuItem>
+        <DropdownMenuItem id="deletedButton" onSelect={actions.deleted}>
+          <TrashIcon />
+          削除したカード
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={actions.refresh}>
           <ArrowClockwiseIcon />

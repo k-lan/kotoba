@@ -73,3 +73,17 @@ export function GeneratedLoading() {
     </Loading>
   );
 }
+
+export function DeletedLoading() {
+  return (
+    <Loading className="grid gap-2">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="rounded-panel bg-surface p-3">
+          <p className="truncate font-card text-lg leading-snug"><Placeholder text="この本はとても厚い。" /></p>
+          <p className="mt-1 font-card"><Placeholder text="厚い" /></p>
+          <p className="text-sm"><Placeholder text="2026/01/01に削除" /></p>
+        </div>
+      ))}
+    </Loading>
+  );
+}

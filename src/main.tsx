@@ -15,7 +15,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useYoutube, YoutubeAccount, YoutubeTools } from "./features/desktop/index.ts";
-import { Celebration, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
+import { Celebration, DeletedLoading, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
@@ -24,6 +24,7 @@ import {
   mediaQuery,
   loadRecentCards,
   loadGenerated,
+  loadDeleted,
   loadStats,
   statsQuery,
   useStudy,
@@ -56,6 +57,7 @@ const home = createRoute({ getParentRoute: () => root, path: "/", component: Hom
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
 const Stats = lazy(loadStats);
 const GeneratedCards = lazy(loadGenerated);
+const DeletedCards = lazy(loadDeleted);
 const RecentCards = lazy(loadRecentCards);
 const Mining = lazy(() => import("./features/mining/index.ts"));
 const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
@@ -90,7 +92,7 @@ function useShell() {
   const reviewing = useRouterState({ select: (s) => s.location.pathname === "/review" });
   const study = useStudy(reviewing);
   const youtube = useYoutube(showMiner);
-  const [dialog, open] = useState<"words" | "statistics" | "generated">();
+  const [dialog, open] = useState<"words" | "statistics" | "generated" | "deleted">();
   const [search, setSearch] = useState("");
   const [query, ask] = useSearchQuery();
   const [dictionary, showDictionary] = useState<{ term: string; hit?: Hit }>();
@@ -195,6 +197,7 @@ function useShell() {
     },
     stats: () => open("statistics"),
     generated: () => open("generated"),
+    deleted: () => open("deleted"),
     refresh: study.refresh,
     logout: study.logout,
     requestShake,
@@ -289,7 +292,9 @@ function Shell() {
             ? staged(<StatsLoading />, (loading) => <Stats card={study.card} busy={study.busy} loading={loading} />)
             : dialog === "generated"
               ? staged(<GeneratedLoading />, (loading) => <GeneratedCards play={actions.pronounce} refresh={study.refresh} loading={loading} />)
-              : <Vocabulary />}
+              : dialog === "deleted"
+                ? staged(<DeletedLoading />, (loading) => <DeletedCards clean={cleanText} refresh={study.refresh} loading={loading} />)
+                : <Vocabulary />}
         </Dialog>
       )}
       {page.dictionary !== undefined && (
@@ -459,6 +464,7 @@ function Study() {
       observe={observe}
       grade={(index, ms, data) => study.grade(index, ms, { ...data, session })}
       remove={card?.note && card.id.startsWith("gen-") ? study.remove : undefined}
+      discard={study.discard}
       fresh={card?.revision === 0}
       undo={undo}
       back={back}

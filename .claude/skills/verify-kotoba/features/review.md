@@ -9,6 +9,7 @@ Grade due cards one at a time until none are left. The next card appears at once
 - `undo` returns the last card.
 - `finish` shows 復習完了 when the queue is empty.
 - `edit` changes the sentence, target or definition of the current card.
+- `delete` hides the current card for good, until it is restored from 削除したカード.
 - `popup` shows a word's reading, history and examples when you choose it.
 - `tools` opens 辞書 and 単語帳 over the review without leaving it.
 
@@ -27,6 +28,7 @@ Preconditions: a new session. The home page shows 5 cards due.
 - **Undo.** `press Mod+z`. The count goes back up and the same card returns.
 - **Finish.** `press Space`, then `press 4`, once per card, until `wait "復習完了"` succeeds. Always run this step after changing review code: an empty queue has no card and has crashed before.
 - **Edit.** On an answer, `click "メニュー"`, `click "カードを編集"`, `click "語義" --role textbox`, `type "テスト"`, then `click "完了"`. The answer shows テスト. `go /review` and reveal again to confirm it was saved.
+- **Delete.** On an answer, `click "メニュー"`, then `click "カードを削除"`. The next card appears, the count drops by one and the reviews done today don't change. `press Mod+z` brings the same card back. Delete it again, `go /review` and check it stays gone. See [Menu](menu.md) to restore it.
 - **Pop-up.** On the 朝 answer, `click "朝" --role button --nth 1`. The dialog 単語の読み shows あさ. `click "用例・履歴"` loads its history, which is 記録なし in a new session. `press Escape` closes it.
 - **Tools.** `click "メニュー"`, then `click "辞書"` or `click "単語帳"`. A dialog opens and the address stays `/review`. `press Escape` returns to the card.
 - **Proof.** `shot review-answer` on an answer and `shot review-finished` at the end.
