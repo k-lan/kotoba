@@ -223,7 +223,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
             <TrashIcon size={18} />
           </Button>
         </div>
-        <div ref={panel} className="-mx-1 overflow-y-auto overscroll-contain px-1 pb-6 wrap-anywhere">
+        <div ref={panel} className="-mx-1 scroll-fade overflow-y-auto overscroll-contain px-1 pb-6 wrap-anywhere">
           <h1 lang="en" className="mt-2 text-2xl leading-snug font-semibold">
             {entry.english}
           </h1>
@@ -331,7 +331,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
         </div>
       )}
       {status}
-      <div ref={panel} className="-mx-2 overflow-y-auto overscroll-contain px-2 pb-4">
+      <div ref={panel} className="-mx-2 scroll-fade overflow-y-auto overscroll-contain px-2 pb-4">
         {!practice && composing && <Composer busy={busy} save={save} />}
         {vocabulary.error && (
           <Button variant="ghost" onClick={() => void vocabulary.refetch()}>
