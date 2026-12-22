@@ -249,7 +249,7 @@ Run `./run dev --mode sample` to force the sample deck. Tests always use it. Wit
 
 #### Cloud agents
 
-Save the preview key once in the service's secret settings, as a secret its proxy adds to requests where offered. Limit it to `*.<account subdomain>.workers.dev` and allow that host if the network is restricted. Anyone can publish on `*.workers.dev`, so never send the key to that whole range. Never give an agent a Cloudflare API token for this: a D1 token covers every database in the account, including the live one.
+Save the preview key once in the service's secret settings, as a secret its proxy adds to requests where offered. Limit it to `*.kaelan-trowbridge.workers.dev` and allow that host if the network is restricted. Anyone can publish on `*.workers.dev`, so never send the key to that whole range. Never give an agent a Cloudflare API token for this: a D1 token covers every database in the account, including the live one.
 
 - **Claude:** open the project's cloud environment, select **Network secrets → Add secret** and keep **Bearer**. Nothing else is needed.
 - **Services that use a placeholder or a plain variable:** name it `KOTOBA_PREVIEW_KEY`.
@@ -261,20 +261,14 @@ The key allows reading, changing and deleting preview data, including with raw S
 
 `./run preview:database` applies pending migrations to the preview database and adds the sample deck if it has no cards. It stops unless the database is named `kotoba-preview`. Run it from your own computer after adding a migration. Never run `cf d1 migrations apply` on the live database: its migrations were applied by hand, so the command would run them all again.
 
-#### First-time setup
+#### The `dev` Preview
 
-The database, bucket and `KOTOBA_PREVIEW_KEY` in **Secrets Store** already exist. A computer that is signed in to Cloudflare needs nothing more. For cloud agents:
+`address` in `previews.ts` points to a permanent Preview named `dev`, which gives cloud agents the preview data. A new cloud service only needs the key. Upload it again after changing `worker/preview.ts`, or if it was deleted:
 
-1. Deploy `main` once. This turns on Preview addresses.
-2. Upload a permanent Preview named `dev`:
-
-   ```sh
-   ./run check --web
-   ./run exec cf previews deploy --mode release --preview-name dev
-   ```
-
-3. Put its address, `https://dev-kotoba.<account subdomain>.workers.dev`, in `previews.ts`.
-4. Save the key in each cloud service as described above.
+```sh
+./run check --web
+./run exec cf previews deploy --mode release --preview-name dev
+```
 
 A Preview for every branch is optional. In **kotoba → Settings → Builds**, set up Worker Previews and enable preview builds. Keep the build command and set the preview command to `./node_modules/.bin/cf previews deploy --mode release`. Cloudflare says this switch can't be reversed.
 
