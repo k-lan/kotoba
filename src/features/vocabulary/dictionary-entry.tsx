@@ -1,4 +1,4 @@
-import { BackButton, Button, LoadingRows, Retry } from "../../ui.tsx";
+import { BackButton, Button, LoadingRows, Retry, rowHighlight } from "../../ui.tsx";
 import { skillName } from "../../contracts.ts";
 import { connected, watchConnection } from "./offline.ts";
 import { useCallback, useSyncExternalStore, type ReactNode } from "react";
@@ -62,7 +62,7 @@ export function Results({
       {hits.map((hit, i) => {
         const { word, path } = hit;
         return (
-          <li key={word.id + "/" + word.reading} data-rank={i + 1} className="flex items-center">
+          <li key={word.id + "/" + word.reading} data-rank={i + 1} className={"flex items-center " + rowHighlight}>
             <Button
               variant="row"
               size="none"

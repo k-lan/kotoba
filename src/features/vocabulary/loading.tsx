@@ -23,7 +23,7 @@ export function WordsLoading() {
   return (
     <Loading className="divide-y divide-ink/10">
       {["確認", "食べる", "準備", "暖かい", "経験", "説明", "届く", "厚い"].map((word) => (
-        <div key={word} className="flex items-center gap-1">
+        <div key={word} className="flex items-center">
           <div className={"flex " + wordRow}>
             <span className={wordTitle}>
               <span className="font-card text-xl font-semibold sm:text-2xl"><Placeholder text={word} /></span>
@@ -32,7 +32,7 @@ export function WordsLoading() {
             <span className={wordExample}><Placeholder text="もう一度お願いします。" /></span>
             <span className={wordSource}><Placeholder text="YouTube" /></span>
           </div>
-          <span className="mr-9 pl-2 text-xs"><Placeholder text="習得済み" /></span>
+          <span className="mr-9 pl-3 text-xs"><Placeholder text="習得済み" /></span>
         </div>
       ))}
     </Loading>
@@ -90,7 +90,7 @@ export function DictionaryLoading() {
       <div className="flex h-12 shrink-0 items-center rounded-full bg-surface px-4 text-oak">
         <MagnifyingGlassIcon size={21} />
       </div>
-      <div className="mt-2 -ml-1 min-h-0 flex-1 overflow-hidden px-1 [scrollbar-gutter:stable]">
+      <div className="mt-2 -mr-1 -ml-2 min-h-0 flex-1 overflow-hidden px-2 [scrollbar-gutter:stable]">
         <div className="flex flex-wrap items-center gap-1.5 py-2">
           <div className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-subtle">
             {dictionaryTabs.map((title) => <span key={title} className="flex min-h-10 items-center px-3">{title}</span>)}

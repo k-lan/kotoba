@@ -12,6 +12,7 @@ const help = `Drive the real app with sample data. One session per checkout stay
   ./run control doctor                Is a session up, which kind, and has it logged errors
   ./run control snapshot              Every visible role and name, including the YouTube overlay
   ./run control click "<name>"        Click by accessible name. --role button and --nth 2 narrow it
+  ./run control hover "<name>"        Move the pointer over something, without clicking
   ./run control type "<text>"         Type into the focused field
   ./run control press <key>           q, Space, Escape, ArrowRight, Mod+z
   ./run control go <path or URL>      /words, /review, or a YouTube link (app)
@@ -139,7 +140,7 @@ async function visible({ send }) {
 const line = ({ role, name, value, disabled, focused }) =>
   role + ' "' + name + '"' + (value === undefined ? "" : " = " + value) + (disabled ? " (disabled)" : "") + (focused ? " (focused)" : "");
 
-async function click(page, name) {
+async function point(page, name) {
   const plain = new Set(["StaticText", "heading", "image", "dialog", "group", "navigation", "status"]);
   let nodes;
   function matches() {
@@ -163,6 +164,11 @@ async function click(page, name) {
   if (!quad) throw new Error('"' + name + '" is not on screen');
   const at = { x: (quad[0] + quad[4]) / 2, y: (quad[1] + quad[5]) / 2 };
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+  return { node, at };
+}
+
+async function click(page, name) {
+  const { node, at } = await point(page, name);
   for (const type of ["mousePressed", "mouseReleased"])
     await page.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
   return { clicked: line(node) };
@@ -224,6 +230,7 @@ async function open(kind = "app") {
 const actions = {
   snapshot: async page => ({ screen: (await visible(page)).map(line) }),
   click: (page, name) => click(page, name),
+  hover: async (page, name) => ({ hovered: line((await point(page, name)).node) }),
   press: (page, key) => press(page, key),
   async type(page, text) {
     await page.send("Input.insertText", { text });
@@ -276,7 +283,7 @@ const actions = {
   },
   eval: async (page, expression) => ({ value: await page.run(expression) }),
 };
-const needs = { click: "a name", press: "a key", type: "text", go: "a path", wait: "text", seek: "a time", eval: "an expression" };
+const needs = { click: "a name", hover: "a name", press: "a key", type: "text", go: "a path", wait: "text", seek: "a time", eval: "an expression" };
 
 async function main() {
   if (command === "open") return open(args[0]);

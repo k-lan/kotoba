@@ -17,6 +17,7 @@ import {
   Placeholder,
   Retry,
   RollingNumber,
+  rowHighlight,
   smoothly,
 } from "../../ui.tsx";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
@@ -144,7 +145,7 @@ export function Words({
         aria-label={w.word + "の詳細"}
         variant="row"
         size="none"
-        className="min-h-12 gap-3 px-2 text-right text-xs text-subtle"
+        className="min-h-12 gap-3 self-stretch pr-2 pl-3 text-right text-xs text-subtle hover:text-ink"
         onClick={() => smoothly(() => select(w.id))}
       >
         <span>
@@ -271,7 +272,7 @@ export function Words({
       <div
         id="results"
         key={input + statusFilter}
-        className="-mx-1 min-h-40 flex-1 [#words_&]:h-[min(44dvh,380px)] [#words_&]:flex-none overflow-auto overscroll-contain px-1"
+        className="-mx-2 min-h-40 flex-1 [#words_&]:h-[min(44dvh,380px)] [#words_&]:flex-none overflow-auto overscroll-contain px-2"
       >
         {phrase && (
           <div role="status" className="flex items-start gap-3 px-1 pb-3">
@@ -421,7 +422,7 @@ function WordRows({
   return words.map((word) => {
     const example = examples.data?.get(word.id);
     return (
-      <li key={word.id} className="flex items-center gap-1">
+      <li key={word.id} className={"flex items-center " + rowHighlight}>
         <Button
           variant="row"
           size="none"
