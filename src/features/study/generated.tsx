@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { PlayIcon } from "@phosphor-icons/react/Play";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { api, type GeneratedAction, type GeneratedCard, type GeneratedState } from "../../contracts.ts";
-import { Button, LoadingRows, Switch } from "../../ui.tsx";
+import { Button, Switch } from "../../ui.tsx";
 import { post } from "./queries.ts";
 
 async function send<T>(action: GeneratedAction): Promise<T> {
@@ -43,9 +43,10 @@ function Row({ card, play }: { card: GeneratedCard; play: (name: string, report:
   );
 }
 
-export default function GeneratedCards({ play, refresh }: {
+export default function GeneratedCards({ play, refresh, loading }: {
   play: (name: string, report: (text: string) => void) => void;
   refresh: () => void;
+  loading: ReactNode;
 }) {
   const [message, setMessage] = useState("");
   const state = useQuery({
@@ -67,7 +68,7 @@ export default function GeneratedCards({ play, refresh }: {
     onSuccess: ({ made }) => setMessage(made ? made + "枚作成しました。" : "新しいカードはありません。"),
     onSettled: () => state.refetch(),
   });
-  if (state.isPending) return <LoadingRows rows={4} />;
+  if (state.isPending) return loading;
   if (!state.data) return <Button variant="ghost" onClick={() => void state.refetch()}>再読み込み</Button>;
   const { on, ready } = state.data;
   const checked = change.isPending ? change.variables : on;

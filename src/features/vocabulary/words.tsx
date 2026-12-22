@@ -12,6 +12,8 @@ import {
   DropdownMenuTrigger,
   Input,
   LoadingRows,
+  Placeholder,
+  RollingNumber,
   ToggleGroup,
   ToggleGroupItem,
 } from "../../ui.tsx";
@@ -29,6 +31,7 @@ import { useRecorder } from "./activity.ts";
 import { useVocabulary } from "./queries.ts";
 import { searchWords } from "./search.ts";
 import { Entry } from "./explorer.tsx";
+import { NotesLoading, WordsLoading, wordExample, wordRow, wordSource, wordTitle } from "./loading.tsx";
 import { detail, post, seconds, type Access } from "./learning.ts";
 
 const Results = lazy(async () => ({ default: (await import("./dictionary-entry.tsx")).Results }));
@@ -78,6 +81,7 @@ export function Words({
   const progress = stats.data;
   const counts = useMemo(() => coverage(data?.words ?? [], progress, keys), [data, progress, keys]);
   const ready = !!(data && progress && keys);
+  const waiting = !error && (!data || stats.isPending || variants.isPending);
   const [restore, setRestore] = useState("");
   const [lastHidden, remember] = useState<Word>();
   const client = useQueryClient();
@@ -198,20 +202,20 @@ export function Words({
           </Button>
         )}
       </div>}
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-2 px-1 text-xs text-subtle">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-2 px-1 text-xs text-subtle">
         {([["語彙", counts.estimate], ["聞き取り", counts.heard]] satisfies [string, number][]).map(([name, n]) => (
           <span key={name} className="flex items-baseline gap-2">
             <strong className={"font-card font-normal leading-none text-oak tabular-nums " + (external === undefined ? "text-3xl" : "text-5xl sm:text-6xl")}>
-              {ready ? n.toLocaleString("ja-JP") : "—"}
+              {ready || waiting ? <RollingNumber value={ready ? n : undefined} reserve="0,000" /> : "—"}
             </strong>
             {name}
           </span>
         ))}
-        <span id="matches" className="ml-auto self-center">
+        <span id="matches" className="ml-auto min-w-13 self-center text-right tabular-nums">
           {error
             ? "取得失敗"
-            : !data || (terms.isFetching && !hits.length)
-              ? "読み込み中…"
+            : waiting || (terms.isFetching && !hits.length)
+              ? <Placeholder text="0,000件" />
               : count.toLocaleString() + "件"}
         </span>
         {external !== undefined && browse && (
@@ -325,11 +329,12 @@ export function Words({
             <div className="flex items-center justify-between">
               <h2 className="px-1 text-xs text-subtle">言えなかった表現</h2>
               <Button variant="ghost" size="sm" onClick={() => browse("expressions")}>
-                {notes.length ? "すべて " + notes.length : "追加"}
+                {history.isPending ? <Placeholder text="すべて 0" /> : notes.length ? "すべて " + notes.length : "追加"}
                 <CaretRightIcon size={14} />
               </Button>
             </div>
             <ul className="divide-y divide-ink/10">
+              {history.isPending && <NotesLoading />}
               {notes.slice(0, 3).map((entry) => (
                 <li key={entry.id}>
                   <Button variant="row" size="none" className="min-h-12 w-full gap-3 px-1 py-2" onClick={() => browse("expressions")}>
@@ -342,7 +347,7 @@ export function Words({
             <h2 className="mt-4 px-1 text-xs text-subtle">単語</h2>
           </section>
         )}
-        {!data && !error && <LoadingRows />}
+        {waiting && <WordsLoading />}
         {extra.length > 0 && (
           <ul aria-label="言えなかった表現の単語" className="divide-y divide-ink/10">
             {extra.slice(0,limit).map(term => (
@@ -362,7 +367,7 @@ export function Words({
         )}
         {sentence && (
           <div ref={searched}>
-            <Suspense fallback={<LoadingRows />}>
+            <Suspense fallback={<LoadingRows tall />}>
               <Results
                 key={group + sort}
                 query={input}
@@ -393,10 +398,10 @@ export function Words({
             </a>
           </div>
         )}
-        {data && !count && !terms.isFetching && (
+        {data && !waiting && !count && !terms.isFetching && (
           <p className="py-12 text-center text-sm text-subtle">該当する単語はありません。</p>
         )}
-        <ul key={group + sort} className="divide-y divide-ink/10">
+        {!waiting && <ul key={group + sort} className="divide-y divide-ink/10">
           {Array.from({ length: Math.ceil(Math.min(hits.length, limit) / 50) }, (_, i) => (
             <WordRows key={i} words={hits.slice(i * 50, (i + 1) * 50)} access={access} status={status} />
           ))}
@@ -407,7 +412,7 @@ export function Words({
               </Button>
             </li>
           )}
-        </ul>
+        </ul>}
         <details className="mt-4 text-xs leading-relaxed text-subtle">
           <summary>非表示の語</summary>
           <div className="my-2 flex flex-wrap items-center gap-2">
@@ -449,20 +454,20 @@ function WordRows({
         <Button
           variant="row"
           size="none"
-          className="min-h-16 min-w-0 flex-1 flex-col items-stretch justify-center gap-1 px-1 py-3 sm:min-h-[76px] sm:flex-row sm:items-center sm:gap-5"
+          className={wordRow}
           onClick={(event) => access.lookup(detail(word), event.currentTarget)}
         >
-          <span className="flex min-w-0 items-baseline gap-2 sm:w-1/4 sm:flex-col sm:gap-0">
+          <span className={wordTitle}>
             <span className="font-card text-xl font-semibold wrap-anywhere sm:text-2xl">{word.word}</span>
             {word.word !== word.reading && (
               <span className="text-sm text-subtle wrap-anywhere">{word.reading}</span>
             )}
           </span>
-          <span className="min-w-0 truncate font-card text-sm text-subtle sm:flex-1 sm:text-base sm:text-ink">
-            {example && access.clean(example.sentence)}
+          <span className={wordExample}>
+            {examples.isPending ? <Placeholder text="もう一度お願いします。" /> : example ? access.clean(example.sentence) : "\u00a0"}
           </span>
-          <span className="hidden w-28 truncate text-sm text-subtle md:block">
-            {example && sourceName(example.source)}
+          <span className={wordSource}>
+            {examples.isPending ? <Placeholder text="YouTube" /> : example && sourceName(example.source)}
           </span>
         </Button>
         {status(word)}

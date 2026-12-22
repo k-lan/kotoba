@@ -14,8 +14,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { DesktopBar } from "./features/desktop/index.ts";
-import { LoadingRows } from "./ui.tsx";
-import { Celebration, Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";
+import { Celebration, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, WeekLoading } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
@@ -30,6 +29,7 @@ import {
   loadWeek,
 } from "./features/study/index.ts";
 import {
+  DictionaryLoading,
   loadDictionary,
   LanguagePage,
   type Hit,
@@ -252,12 +252,12 @@ function Shell() {
       {dialog && (
         <Dialog id={dialog} title={dialog === "statistics" ? "統計" : dialog === "generated" ? "自動作成カード" : "単語帳"} close={close}>
           {dialog === "statistics" ? (
-            <Suspense fallback={<LoadingRows />}>
-              <Stats card={study.card} busy={study.busy} />
+            <Suspense fallback={<StatsLoading />}>
+              <Stats card={study.card} busy={study.busy} loading={<StatsLoading />} />
             </Suspense>
           ) : dialog === "generated" ? (
-            <Suspense fallback={<LoadingRows rows={4} />}>
-              <GeneratedCards play={actions.pronounce} refresh={study.refresh} />
+            <Suspense fallback={<GeneratedLoading />}>
+              <GeneratedCards play={actions.pronounce} refresh={study.refresh} loading={<GeneratedLoading />} />
             </Suspense>
           ) : (
             <Vocabulary />
@@ -266,7 +266,7 @@ function Shell() {
       )}
       {page.dictionary !== undefined && (
         <Dialog id="dictionary" title="辞書" close={() => page.showDictionary(undefined)}>
-          <Suspense fallback={<LoadingRows />}>
+          <Suspense fallback={<DictionaryLoading />}>
             <Dictionary
               card={reviewing && !dialog ? study.card?.id : undefined}
               initial={page.dictionary.term}
@@ -362,8 +362,8 @@ function Mine() {
           return removed;
         }}
       >
-        <Suspense fallback={null}>
-          <RecentCards />
+        <Suspense fallback={<RecentLoading />}>
+          <RecentCards loading={<RecentLoading />} />
         </Suspense>
       </Mining>
     </Suspense>
@@ -391,13 +391,13 @@ function Home() {
       start={start}
       emptyAction={window.kotoba ? "例文を追加" : "復習リストを更新"}
       week={
-        <Suspense fallback={<div className="h-[104px] w-[220px]" />}>
-          <Week />
+        <Suspense fallback={<WeekLoading />}>
+          <Week loading={<WeekLoading />} />
         </Suspense>
       }
     >
-      <Suspense fallback={null}>
-        <RecentCards />
+      <Suspense fallback={<RecentLoading />}>
+        <RecentCards loading={<RecentLoading />} />
       </Suspense>
       {card?.celebrate && <Celebration close={() => void celebrated()} />}
     </HomePanel>
@@ -474,7 +474,7 @@ createRoot(app).render(
           <a href="/words" className="text-sm text-oak">アプリを再読み込み</a>
         </header>
         <div className="min-h-0 flex-1">
-          <Suspense fallback={<LoadingRows />}>
+          <Suspense fallback={<DictionaryLoading />}>
             <Dictionary card={undefined} initial="" initialHit={undefined} session={session} clean={cleanText} source="offline" />
           </Suspense>
         </div>

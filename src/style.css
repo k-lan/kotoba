@@ -116,6 +116,22 @@
   @apply rounded-full bg-ink/10 motion-safe:animate-pulse;
 }
 
+@utility skeleton-text {
+  @apply relative text-transparent select-none motion-safe:animate-pulse;
+  &::after {
+    content: "";
+    @apply absolute inset-x-0 top-1/2 h-[.8em] -translate-y-1/2 rounded-inner bg-ink/10;
+  }
+}
+
+@utility roll {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: roll 700ms cubic-bezier(.2, .8, .2, 1) backwards;
+    transition: translate 500ms cubic-bezier(.2, .8, .2, 1);
+  }
+}
+@keyframes roll { from { translate: 0 0; } }
+
 .review-toolbar {
   margin-top: env(safe-area-inset-top);
   isolation: isolate;

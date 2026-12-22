@@ -10,7 +10,7 @@ import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
 import { silence } from "./audio.ts";
-import { Button } from "../../ui.tsx";
+import { Button, Placeholder } from "../../ui.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
@@ -229,13 +229,25 @@ export function Review({
           id="count"
           className="mr-auto rounded-full px-2 py-1 whitespace-nowrap text-subtle tabular-nums max-[420px]:px-1 max-[420px]:text-xs"
         >
-          <span className="max-[420px]:sr-only">残り</span>{due}枚
+          <span className="max-[420px]:sr-only">残り</span>{loading ? <Placeholder text="000" /> : due}枚
         </span>
         {children(shown ? { begin, disabled: !canEdit } : undefined)}
       </header>
       {loading && (
-        <div className="m-auto grid w-2/3 max-w-80 justify-items-center gap-4" role="status" aria-label="読み込み中">
-          <span className="skeleton h-5 w-full" /><span className="skeleton h-5 w-2/3" />
+        <div className="flex w-full flex-1 flex-col items-center px-[min(5vw,40px)] pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" role="status" aria-label="読み込み中…">
+          {wordFirst ? (
+            <span className="my-auto font-card text-[clamp(30px,10vw,54px)] leading-snug"><Placeholder text="確認する" /></span>
+          ) : (
+            <>
+              <div className="my-auto grid justify-items-center gap-2">
+                <div className="flex h-14 items-center gap-[5px] text-oak/40">
+                  {Array.from({ length: 6 }, (_, i) => <span key={i} className="size-[3px] rounded-full bg-current" />)}
+                </div>
+                <div className="grid h-11 w-[min(16rem,68vw)] items-center"><span className="skeleton h-1.5" /></div>
+              </div>
+              <span className="grid size-11 place-items-center"><span className="skeleton size-6" /></span>
+            </>
+          )}
         </div>
       )}
       <article

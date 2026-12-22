@@ -1,10 +1,11 @@
-import { LoadingRows } from "../../ui.tsx";
+import type { ReactNode } from "react";
+import { Placeholder } from "../../ui.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { statsQuery, type Today } from "./queries.ts";
 
-export default function Stats({ card, busy }: { card: Today | undefined; busy: boolean }) {
+export default function Stats({ card, busy, loading }: { card: Today | undefined; busy: boolean; loading: ReactNode }) {
   const { data: days, error } = useQuery({ ...statsQuery, enabled: !busy });
-  if (!days) return error ? <p>統計を読み込めませんでした。</p> : <LoadingRows />;
+  if (!days) return error ? <p>統計を読み込めませんでした。</p> : loading;
   const total = days.reduce((sum, d) => sum + d.total, 0);
   const again = days.reduce((sum, d) => sum + d.again, 0);
   const peak = Math.max(1, ...days.map((d) => d.total));
@@ -14,11 +15,9 @@ export default function Stats({ card, busy }: { card: Today | undefined; busy: b
   const average = (ms: number, count: number) => (count ? (ms / count / 1000).toFixed(1) + "秒/枚" : "—");
   return (
     <>
-      {card && (
-        <div>
-          今日の復習 {card.reviewed}回 · 残り{card.due}枚
-        </div>
-      )}
+      <div>
+        {card ? <>今日の復習 {card.reviewed}回 · 残り{card.due}枚</> : <Placeholder text="今日の復習 000回 · 残り000枚" />}
+      </div>
       <div
         className="mt-5 [&>div]:mt-3 [&>div]:grid [&>div]:grid-cols-[52px_1fr_44px] [&>div]:items-center [&>div]:gap-2 [&>div]:text-right [&>div]:tabular-nums"
         id="week"
@@ -54,9 +53,9 @@ export default function Stats({ card, busy }: { card: Today | undefined; busy: b
 
 const weekday = new Intl.DateTimeFormat("ja-JP", { weekday: "short", timeZone: "Asia/Tokyo" });
 
-export function Week() {
-  const { data: days } = useQuery(statsQuery);
-  if (!days) return <div className="h-[104px] w-[220px]" />;
+export function Week({ loading }: { loading: ReactNode }) {
+  const { data: days, error } = useQuery(statsQuery);
+  if (!days) return error ? <div className="h-29 w-51" /> : loading;
   const total = days.reduce((sum, d) => sum + d.total, 0);
   const again = days.reduce((sum, d) => sum + d.again, 0);
   const elapsed = days.reduce((sum, d) => sum + d.elapsed, 0);
@@ -64,7 +63,7 @@ export function Week() {
   const peak = Math.max(1, ...days.map((d) => d.total));
   const now = Date.now();
   return (
-    <div id="week" className="ui-enter text-xs text-subtle">
+    <div id="week" className="w-51 text-xs text-subtle">
       <div className="flex items-end gap-5">
         {days.map((day, i) => {
           const last = i === days.length - 1;
@@ -83,7 +82,7 @@ export function Week() {
           );
         })}
       </div>
-      <p className="mt-3 tabular-nums">
+      <p className="mt-3 whitespace-nowrap tabular-nums">
         <strong className="font-semibold text-ink">{total}</strong> 回
         {total > 0 && (
           <>

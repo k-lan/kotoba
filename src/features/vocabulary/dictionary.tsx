@@ -8,6 +8,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { commonWords, initials, loadPage, pageFor, prefixes, search, unique, type Hit } from "./lexicon.ts";
 import { DictionaryEntry, Results } from "./dictionary-entry.tsx";
 import { useActivity, type Totals } from "./activity.ts";
+import { dictionaryTabs } from "./loading.tsx";
 import { Button, LoadingRows, Select, Toggle, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
 
 type Props = {
@@ -28,7 +29,6 @@ const date = (at: number) =>
   });
 const clicks = (word: Totals) => word.lookups + word.opens + word.external;
 const muted = "py-4 text-center text-sm text-subtle";
-const tabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 
 function useDictionaryResults(query: string, tab: string, section: string, commonOnly: boolean, limit: number) {
   const terms = useQuery({
@@ -323,7 +323,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                     extend(40);
                   }}
                 >
-                  {tabs.map((t) => (
+                  {dictionaryTabs.map((t) => (
                     <ToggleGroupItem key={t} value={t} className="text-xs">
                       {t}
                     </ToggleGroupItem>
@@ -375,7 +375,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                   </Button>
                 )}
                 {(query && terms.isPending) || (browsing && (byReading ? heads.isPending : common.isPending)) ? (
-                  <LoadingRows />
+                  <LoadingRows tall />
                 ) : (
                   <Results
                     key={query}

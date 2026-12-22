@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
-import { Button, LoadingRows } from "../../ui.tsx";
+import { Button } from "../../ui.tsx";
+import { DictionaryLoading, ExpressionsLoading } from "./loading.tsx";
 
 const Expressions = lazy(() => import("./expressions.tsx"));
 const Dictionary = lazy(() => import("./dictionary.tsx"));
@@ -32,11 +33,11 @@ export function LanguagePage({
       )}
       <div key={view} className="ui-enter -mx-1 min-h-0 flex-1 overflow-auto px-1 pb-1">
         {view === "expressions" ? (
-          <Suspense fallback={<LoadingRows />}>
+          <Suspense fallback={<ExpressionsLoading />}>
             <Expressions leave={() => change("")} lookup={lookup} />
           </Suspense>
         ) : view === "dictionary" ? (
-          <Suspense fallback={<LoadingRows />}>
+          <Suspense fallback={<DictionaryLoading />}>
             <Dictionary
               card={undefined}
               initial=""

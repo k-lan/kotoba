@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import type { Word } from "./data.ts";
+import { EntryLoading } from "./loading.tsx";
 import {
   detail,
   post,
@@ -96,7 +97,7 @@ export function Entry({
       </div>
       <div className="mt-3">{children}</div>
       {!data ? (
-        <p className="my-5">{error ? "取得できませんでした" : "読み込み中…"}</p>
+        error ? <p className="my-5">取得できませんでした</p> : <EntryLoading />
       ) : (
         <>
           <div className="my-4 grid gap-2 rounded-panel bg-surface p-4 text-sm">

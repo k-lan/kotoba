@@ -25,7 +25,7 @@ export function Navigation({
   return (
     <header
       id="navigation"
-      className="grid w-full shrink-0 grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 select-none sm:grid-cols-[1fr_minmax(0,32.5rem)_1fr] sm:px-6"
+      className="grid w-full shrink-0 grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 select-none sm:grid-cols-[minmax(max-content,1fr)_minmax(0,32.5rem)_1fr] sm:px-6"
     >
       <NavigationMenu.Root aria-label="メイン" className="min-w-0">
         <NavigationMenu.List data-slot="navigation-menu-list" className="flex items-center gap-1 sm:-ml-3">

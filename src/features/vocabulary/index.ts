@@ -6,3 +6,4 @@ export { progressQuery } from "./learning.ts";
 export { LanguagePage } from "./language.tsx";
 export const loadDictionary = () => import("./dictionary.tsx");
 export { useCaptionAnnotator } from "./queries.ts";
+export { DictionaryLoading } from "./loading.tsx";

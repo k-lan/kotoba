@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -35,15 +35,16 @@ function Detail({ card }: { card: SavedCard }) {
     <div className="flex flex-col gap-3 px-2 pt-1 pb-5 text-sm sm:pl-10">
       {card.target && <strong className="font-card text-xl font-medium text-oak">{card.target}</strong>}
       {card.definition && <p className="whitespace-pre-line wrap-anywhere">{card.definition}</p>}
+      {image.isLoading && <span className="skeleton aspect-video h-48 max-w-full rounded-panel" />}
       {frame && <img className="max-h-48 max-w-full self-start rounded-panel" ref={frame} alt="カードの画像" />}
-      {clip && <audio controls className="max-w-full" ref={clip} />}
+      {(clip || audio.isLoading) && <audio controls className="max-w-full" ref={clip} />}
       {(image.error || audio.error) && <p role="alert">メディアを読み込めませんでした。</p>}
       <time className="text-subtle">{new Date(card.created).toLocaleString("ja-JP")}</time>
     </div>
   );
 }
 
-export default function RecentCards() {
+export default function RecentCards({ loading }: { loading: ReactNode }) {
   const [expanded, expand] = useState(false);
   const [selected, select] = useState<string>();
   const cards = useInfiniteQuery({
@@ -53,6 +54,7 @@ export default function RecentCards() {
       (await post(api.cards, undefined, "auto", pageParam ? "?before=" + pageParam : "")).json(),
     getNextPageParam: (page) => page.next,
   });
+  if (cards.isPending) return loading;
   const items = cards.data?.pages.flatMap((page) => page.items) ?? [];
   if (!items.length && !cards.isError) return null;
   return (
@@ -95,7 +97,7 @@ export default function RecentCards() {
                 <span className="hidden w-28 text-left text-sm sm:block">
                   {youtube ? "YouTube" : card.source === "mkv" ? "動画ファイル" : "手入力"}
                 </span>
-                <span className="text-sm tabular-nums">{stamp(card)}</span>
+                <span className="w-11 text-right text-sm tabular-nums">{stamp(card)}</span>
                 {open ? <CaretDownIcon /> : <CaretRightIcon />}
               </Button>
               {open && <Detail card={card} />}

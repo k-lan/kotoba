@@ -48,13 +48,53 @@ export function useExit(close: () => void) {
 export const underline =
   "border-b-2 border-transparent font-semibold text-subtle transition-colors hover:text-ink data-[state=active]:border-oak data-[state=active]:text-oak aria-pressed:border-oak aria-pressed:text-oak";
 
-export function LoadingRows({ rows = 6, label = "読み込み中…" }: { rows?: number; label?: string }) {
+export function Placeholder({ text }: { text: string }) {
+  return <span aria-hidden className="skeleton-text">{text}</span>;
+}
+
+function Digits({ text, roll = false }: { text: string; roll?: boolean }) {
+  return Array.from(text, (character, i) =>
+    /\d/.test(character) ? (
+      <span key={text.length - i} className="h-[1lh] overflow-y-clip">
+        <span
+          className={"block " + (roll ? "roll" : "")}
+          style={{ translate: "0 -" + character + "0%", animationDelay: (text.length - i - 1) * 60 + "ms" }}
+        >
+          {Array.from("0123456789", (digit) => <span key={digit} className="block">{digit}</span>)}
+        </span>
+      </span>
+    ) : (
+      <span key={text.length - i}>{character}</span>
+    ),
+  );
+}
+
+export function RollingNumber({ value, reserve }: { value: number | undefined; reserve: string }) {
+  const text = value?.toLocaleString("ja-JP");
   return (
-    <div role="status" aria-label={label} className="max-h-full divide-y divide-ink/8 overflow-hidden">
+    <span className="relative inline-grid justify-items-start tabular-nums *:[grid-area:1/1]">
+      <span aria-hidden className={"flex " + (text === undefined ? "skeleton-text" : "invisible")}>
+        <Digits text={reserve} />
+      </span>
+      {text !== undefined && (
+        <>
+          <span className="sr-only">{text}</span>
+          <span aria-hidden className="flex select-none"><Digits text={text} roll /></span>
+        </>
+      )}
+    </span>
+  );
+}
+
+export function LoadingRows({ rows = 6, tall = false }: { rows?: number; tall?: boolean }) {
+  return (
+    <div role="status" aria-label="読み込み中…" className="max-h-full divide-y divide-ink/8 overflow-hidden">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-15 items-center gap-4 px-2">
-          <span className={i % 2 ? "skeleton h-4 w-1/3" : "skeleton h-4 w-1/4"} />
-          <span className="skeleton h-3 w-1/5" />
+        <div key={i}>
+          <div className={"flex items-center gap-4 px-2 " + (tall ? "h-19" : "h-15")}>
+            <span className={i % 2 ? "skeleton h-4 w-1/3" : "skeleton h-4 w-1/4"} />
+            <span className="skeleton h-3 w-1/5" />
+          </div>
         </div>
       ))}
     </div>
