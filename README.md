@@ -65,6 +65,8 @@ The miner groups conjugated forms such as 致します, 食べちゃった and �
 
 Quick save checks a selected word against active card targets when the dictionary can identify it unambiguously. If a card already covers the word, including an alternate spelling, use **E** to intentionally save another context. Vocabulary and listening totals count unambiguous variants of one JMdict entry with the same reading once. Search retains each original spelling and its review history.
 
+Saving a card moves its word to **学習中** and lists it in 単語帳 straight away, before the first review. Words already **習得済み** or ignored keep their state. Undoing the save restores the earlier state. A save also lists the words of older unreviewed cards that are missing.
+
 After saving a card, click **取り消す** in the ten-second notification. In the same mining screen or YouTube video, **⌘Z** or **Ctrl+Z** also undoes recent saves, newest first, for up to five minutes per card. The shortcut leaves text editing alone. Duplicates add no undo entry. Undo removes the new card, its schedule, context and captured media. Editing or reviewing a card protects it from removal. Review undo remains separate.
 
 ## Dictionary

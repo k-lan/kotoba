@@ -184,7 +184,11 @@ function useShell() {
     showDictionary(undefined);
     if (dictionary?.watching) youtube.resume();
   }
-  const onCreation = useEffectEvent(study.refresh);
+  function cardsChanged() {
+    study.refresh();
+    if (!client.isMutating({ mutationKey: ["word-mark"] })) void client.invalidateQueries({ queryKey: wordsQuery.queryKey });
+  }
+  const onCreation = useEffectEvent(cardsChanged);
   useEffect(function listenForStudyChanges() {
     const refresh = () => onCreation();
     const tab = (event: Event) => onTab(event);
@@ -245,6 +249,7 @@ function useShell() {
     closeDictionary,
     observe,
     study,
+    cardsChanged,
     dialog,
     open,
     word,
@@ -399,7 +404,7 @@ const markWord: MarkWord = {
 };
 
 function Mine() {
-  const { study, actions } = usePage();
+  const { cardsChanged, actions } = usePage();
   const annotate = useCaptionAnnotator();
   if (!canMine) return <Navigate to="/" replace />;
   return (
@@ -421,12 +426,12 @@ function Mine() {
         dictionary={actions.dictionary}
         save={async (draft) => {
           const result = await createCard(draft);
-          if (result.added) study.refresh();
+          if (result.added) cardsChanged();
           return result;
         }}
         undo={async (receipt, source) => {
           const removed = await undoCreation(receipt, source);
-          study.refresh();
+          if (removed) cardsChanged();
           return removed;
         }}
       >
