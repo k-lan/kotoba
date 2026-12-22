@@ -1,5 +1,6 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { Loading, LoadingRows, Placeholder } from "../../ui.tsx";
+import { Japanese, WordLink } from "../../words.tsx";
 
 export const dictionaryTabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 export const wordRow =
@@ -8,12 +9,18 @@ export const wordTitle = "flex min-w-0 items-baseline gap-2 sm:w-1/4 sm:flex-col
 export const wordExample = "min-w-0 truncate font-card text-sm text-subtle sm:flex-1 sm:text-base sm:text-ink";
 export const wordSource = "hidden w-28 truncate text-sm text-subtle md:block";
 
-export function TermText({ word, reading, meaning, className = "" }: { word: string; reading: string; meaning: string; className?: string }) {
+export function TermText({ word, reading, meaning, linked = false, className = "" }: {
+  word: string;
+  reading: string;
+  meaning: string;
+  linked?: boolean;
+  className?: string;
+}) {
   return (
     <span className="block min-w-0 flex-1 text-left">
-      <span className={"font-card text-lg " + className}>{word}</span>
+      <span className={"font-card text-lg " + className}>{linked ? <WordLink detail={[word, reading]}>{word}</WordLink> : word}</span>
       {reading !== word && <span className="ml-2 text-sm text-subtle">{reading}</span>}
-      <span className="block text-sm text-subtle" lang="en">{meaning}</span>
+      <span className="block text-sm text-subtle" lang="en">{linked ? <Japanese text={meaning} /> : meaning}</span>
     </span>
   );
 }

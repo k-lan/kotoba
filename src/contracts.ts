@@ -52,6 +52,43 @@ export const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 export const kana = (text: string) => text.normalize("NFKC").replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
 export const skillName = (skill: string) => (skill === "listening" ? "聞き取り" : "読解");
 export const clock = (seconds: number) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
+export type WordDetail = readonly string[];
+export type WordPiece = { text: string; detail?: WordDetail | undefined };
+export type Furigana = { text: string; reading?: string | undefined };
+
+export function arrange(text: string, pieces: readonly WordPiece[] | undefined, furigana: readonly Furigana[]) {
+  const spans: { start: number; end: number; reading: string }[] = [];
+  let end = 0;
+  for (const part of furigana) {
+    const start = end;
+    end += part.text.length;
+    if (part.reading) spans.push({ start, end, reading: part.reading });
+  }
+  const words = pieces?.map((piece) => piece.text).join("") === text ? pieces : [{ text }];
+  const result: { detail?: WordDetail | undefined; parts: Furigana[] }[] = [];
+  let start = 0;
+  end = 0;
+  let detail: WordDetail | undefined;
+  for (const word of words) {
+    detail = start === end ? word.detail : [text.slice(start, end + word.text.length), ""];
+    end += word.text.length;
+    if (spans.some((span) => span.start < end && span.end > end)) continue;
+    const parts: Furigana[] = [];
+    let at = start;
+    for (const span of spans) {
+      if (span.start < start || span.end > end) continue;
+      if (span.start > at) parts.push({ text: text.slice(at, span.start) });
+      parts.push({ text: text.slice(span.start, span.end), reading: span.reading });
+      at = span.end;
+      if (detail && !detail[5] && span.start === start && span.end === end) detail = [text.slice(start, end), span.reading];
+    }
+    if (at < end) parts.push({ text: text.slice(at, end) });
+    result.push({ detail, parts });
+    start = end;
+  }
+  return result;
+}
+
 export type Insight = {
   examples: { sentence: string }[];
   history: { skill: string; total: number; passed: number }[];

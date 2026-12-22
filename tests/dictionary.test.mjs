@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { studyFixture } from "../tools/dev/study.mjs";
 import { origin } from "../worker/auth.ts";
 import { miningLookup } from "../src/features/mining/dictionary.ts";
-import { definition, forms, pageFor, prefixes, related, search } from "../src/features/vocabulary/lexicon.ts";
+import { shards } from "../tools/dictionary.mjs";
+import { definition, findWord, forms, pageFor, prefixes, readSentence, related, search } from "../src/features/vocabulary/lexicon.ts";
 
 test("JMdict resolves English, romaji, folded kana, readings, inflections and contracted forms", async () => {
   for (const q of ["食べる", "たべる", "タベル", "taberu", "食べました", "食べちゃった", "食べなきゃ"]) {
@@ -23,6 +24,19 @@ test("JMdict resolves English, romaji, folded kana, readings, inflections and co
   assert.equal(Object.fromEntries(forms(word))["飲んでしまう"], "飲んじゃう");
   assert.equal(Object.fromEntries(forms((await search("行く"))[0].word))["過去"], "行った");
   assert.equal(Object.fromEntries(forms((await search("勉強"))[0].word))["丁寧"], "勉強します");
+});
+
+test("tapped words open with their usual reading unless the card gives one", async (t) => {
+  const pages = shards();
+  t.mock.method(globalThis, "fetch", async (url) => new Response(pages[/dict\/(\d+)/.exec(url)[1]]));
+  for (const [word, reading] of [["本", "ほん"], ["人", "ひと"], ["入る", "はいる"], ["頭", "あたま"]])
+    assert.equal((await findWord(word)).reading, reading);
+  assert.equal((await findWord("本", "もと")).reading, "もと");
+  assert.equal((await findWord("食べちゃった")).written, "食べる");
+  assert.equal(await findWord("夜が"), null);
+  const parts = await readSentence("本を食べた。");
+  assert.deepEqual(parts.map((part) => part.detail?.slice(0, 2)), [["本", ""], undefined, ["食べた", "たべる"], undefined]);
+  assert.equal(parts[2].detail[5], "食べる");
 });
 
 test("Japanese sentences return clickable words and particles in order with the original inflected form", async () => {

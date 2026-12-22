@@ -5,7 +5,7 @@ The home page shows what is due, the last seven days and the newest cards. The h
 ## Sub-features
 
 - `home-count` shows cards left and reviews done today.
-- `home-recent` lists the newest cards and opens one in place.
+- `home-recent` lists the newest cards and opens one in place. Words in the open card show the word pop-up.
 - `nav` moves between 今日, 採集 and 単語帳. 採集 appears only in the Mac app.
 - `nav-search` searches words and the dictionary from the header.
 
@@ -19,7 +19,7 @@ The home page shows what is due, the last seven days and the newest cards. The h
 Preconditions: a new session. Five cards are due and three were added recently.
 
 - **Count.** `wait "復習を始める"`. `snapshot` shows 5 left and 0 / 5 済み.
-- **Recent card.** `click "昨日、新しい本を買いました。"`. `snapshot` shows its picture, audio player, 買う and the definition. Click it again to close it.
+- **Recent card.** `click "昨日、新しい本を買いました。"`. `snapshot` shows its picture, audio player, 買う and the definition. `click "本" --role button` shows its pop-up. `press Escape`, then click the row again to close it.
 - **Search.** `click "検索" --role searchbox`, then `type "朝"`. The page moves to `/words` and lists 朝 with its meaning.
 - **Navigate.** `click "単語帳" --role link`, then `click "今日" --role link`.
 - **Proof.** `shot home` with a recent card open.

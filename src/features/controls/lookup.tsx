@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
-import { skillName, type Insight } from "../../contracts.ts";
+import { skillName, type Insight, type WordDetail } from "../../contracts.ts";
 import { Button, smoothly, WordPopover } from "../../ui.tsx";
+import { Japanese, useWordMeaning, WordCard } from "../../words.tsx";
 
 interface Actions {
   dictionary: (term: string) => void;
@@ -62,53 +63,42 @@ export function Lookup({
   actions,
   container,
   anchor,
+  range,
   dismiss,
 }: {
-  detail: readonly string[];
+  detail: WordDetail;
   actions: Actions;
   container: HTMLElement;
   anchor: HTMLElement;
+  range: Range | undefined;
   dismiss: () => void;
 }) {
-  const [word, reading = "", accent = "", , clip = "", base, pos, form, surfaceReading] = detail;
+  const [word = "", known = "", accent = "", , clip = "", base, pos, form, surfaceReading] = detail;
   const [message, report] = useState("");
   const [loading, setLoading] = useState(false);
   const [info, setInfo] = useState<Insight | "loading" | "error">();
-  const term = (base?.trim() || word?.trim() || reading).trim();
+  const term = (base?.trim() || word.trim() || known).trim();
+  const entry = useWordMeaning(term, known);
+  const reading = known || entry.data?.reading || "";
   return (
-    <WordPopover anchor={anchor} container={container} close={dismiss}>
-      <div className="grid min-w-0 gap-2">
-        <div className="flex items-center gap-4">
-          <div
-            ref={() => {
-              const observer = new IntersectionObserver((entries) => {
-                if (!entries[0]?.isIntersecting) dismiss();
-              });
-              observer.observe(anchor);
-              return () => observer.disconnect();
-            }}
-            className="grid min-w-0 gap-2.5 wrap-anywhere"
-            lang="ja"
-          >
-            <div className="text-2xl">
-              {word}
-              {base && <span className="ml-3 text-lg text-subtle">{base}</span>}
-            </div>
-            {reading && (accent || reading !== word) && <Pitch reading={reading} accent={accent} />}
-            {pos && (
-              <p className="text-xs text-subtle">
-                {pos}
-                {form && " · " + form}
-                {surfaceReading && surfaceReading !== reading && " · " + surfaceReading}
-              </p>
-            )}
-            {message && (
-              <span role="status" className={loading ? "sr-only" : "ui-enter text-sm text-subtle"}>
-                {message}
-              </span>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+    <WordPopover anchor={range ?? anchor} container={container} close={dismiss}>
+      <div
+        ref={() => {
+          const observer = new IntersectionObserver((entries) => {
+            if (!entries[0]?.isIntersecting) dismiss();
+          });
+          observer.observe(anchor);
+          return () => observer.disconnect();
+        }}
+      >
+        <WordCard
+          word={word}
+          base={base}
+          reading={reading && (accent || reading !== word) && <Pitch reading={reading} accent={accent} />}
+          note={pos && pos + (form ? " · " + form : "") + (surfaceReading && surfaceReading !== reading ? " · " + surfaceReading : "")}
+          meaning={entry.isPending ? undefined : entry.data?.meaning ?? null}
+          failed={entry.isError}
+          actions={<>
             {clip && (
               <Button
                 aria-label="発音を再生"
@@ -129,9 +119,13 @@ export function Lookup({
             {term && <Button size="icon" aria-label={term + "を辞書で調べる"} onClick={() => actions.dictionary(term)}>
               <BookOpenIcon size={21} />
             </Button>}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
+          </>}
+        >
+          {message && (
+            <span role="status" className={loading ? "sr-only" : "ui-enter text-sm text-subtle"}>
+              {message}
+            </span>
+          )}
           <Button
             className="min-h-9 w-fit px-3 text-sm text-oak"
             aria-expanded={!!info}
@@ -139,39 +133,39 @@ export function Lookup({
             onClick={() => {
               if (info) return smoothly(() => setInfo(undefined));
               smoothly(() => setInfo("loading"));
-              actions.track("examples", detail);
+              actions.track("examples", [word, reading, ...detail.slice(2)]);
               void actions.examples(term, reading).then((result) => smoothly(() => setInfo(result)), () => smoothly(() => setInfo("error")));
             }}
           >
             {info ? "閉じる" : "用例・履歴"}
           </Button>
-        </div>
-        {info && (
-          <div className="grid gap-2 text-sm" role="status">
-            {info === "loading" ? (
-              "読み込み中…"
-            ) : info === "error" ? (
-              "取得できませんでした"
-            ) : (
-              <>
-                {info.history.map((h) => (
-                  <p key={h.skill} className="text-subtle">
-                    {skillName(h.skill)}　正解 {h.passed} / {h.total}
-                  </p>
-                ))}
-                {!info.examples.length && !info.history.length && "記録なし"}
-                {info.examples.map((e) => (
-                  <p
-                    key={e.sentence}
-                    className="border-t border-ink/10 pt-2 text-lg wrap-anywhere"
-                  >
-                    {e.sentence}
-                  </p>
-                ))}
-              </>
-            )}
-          </div>
-        )}
+          {info && (
+            <div className="grid gap-2 text-sm" role="status">
+              {info === "loading" ? (
+                "読み込み中…"
+              ) : info === "error" ? (
+                "取得できませんでした"
+              ) : (
+                <>
+                  {info.history.map((h) => (
+                    <p key={h.skill} className="text-subtle">
+                      {skillName(h.skill)}　正解 {h.passed} / {h.total}
+                    </p>
+                  ))}
+                  {!info.examples.length && !info.history.length && "記録なし"}
+                  {info.examples.map((e) => (
+                    <p
+                      key={e.sentence}
+                      className="border-t border-ink/10 pt-2 text-lg wrap-anywhere"
+                    >
+                      <Japanese text={e.sentence} />
+                    </p>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+        </WordCard>
       </div>
     </WordPopover>
   );

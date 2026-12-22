@@ -26,7 +26,7 @@ Preconditions: any session. The library knows 朝 and 雨.
 - **Search.** On `/words`, focus the header search and `type "umbrella"`. `wait "単語帳にはありません"`, then `click "辞書も検索"` lists 傘. Typed from `/`, the dictionary is included from the start.
 - **Kanji candidates.** Choosing 怠ける for a typed なまける can empty the field and fill it again at once. From `/`, focus the header search, `type "なまける"` and `wait "怠ける"`. Then use `eval` to set the field to an empty string and to 怠ける through the native `value` setter, with a bubbling `input` event after each and no pause between. `snapshot` still shows the 怠ける dictionary entry, not the whole 単語帳. Repeat on `/words?tab=dictionary`.
 - **Pages.** The sample has two words, so no page controls show. Add over 50 with `eval` posting to `/api/words/choice`, reload, then `click "次のページ"`.
-- **Dictionary.** `go "/words?tab=dictionary"`, click the search field shown by `snapshot`, then `type "taberu"` and `wait "食べる"`.
+- **Dictionary.** `go "/words?tab=dictionary"`, click the search field shown by `snapshot`, then `type "taberu"` and `wait "食べる"`. Open the entry and click a word in 例文: the word pop-up opens. Its 辞書 button opens that word.
 - **Expressions.** On `/words`, `click "言えなかった表現" --role radio`. The counts stay in place, the chosen one turns brown and the form shows, because the list is empty. Fill in the English and `click "保存のみ"` to open the saved note, then `click "リストに戻る"`. The count is now 1. `click "練習候補"` shows the practice terms and a second click returns to the notes. `click "語彙" --role radio` returns to the words, with no expressions above them. Switching to 言えなかった表現 clears a header search.
 - **Proof.** `shot words` and `shot dictionary`.
 

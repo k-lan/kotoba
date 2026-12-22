@@ -41,6 +41,10 @@ export const splitLines = lazily(async () => {
   return createSplitter(stems);
 });
 
+const lexicon = () => import("./lexicon.ts");
+export const readSentence = async (text: string) => (await lexicon()).readSentence(text);
+export const findWord = async (text: string, reading?: string) => (await lexicon()).findWord(text, reading);
+
 const askSenses = (questions: WordQuestion[]) => post<(number | null)[]>(api.wordSenses, questions);
 
 export const refineLines = lazily(async () => (await import("./doubts.ts")).createRefiner(splitLines, askSenses));

@@ -21,6 +21,7 @@ import {
   smoothly,
   Toggle,
 } from "../../ui.tsx";
+import { Japanese } from "../../words.tsx";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
@@ -285,7 +286,7 @@ export function Words({
             {translation.data ? (
               <>
                 <p lang={translation.data.target} className="ui-enter min-w-0 flex-1 font-card text-lg leading-relaxed wrap-anywhere whitespace-pre-wrap">
-                  {translation.data.output}
+                  <Japanese text={translation.data.output} />
                 </p>
                 <Button
                   size="sm"
