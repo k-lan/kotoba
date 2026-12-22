@@ -5,38 +5,27 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
-import { api, type CardPage, type SavedCard } from "../../contracts.ts";
-import { Button } from "../../ui.tsx";
+import { api, clock, type CardPage, type SavedCard } from "../../contracts.ts";
+import { Button, Crossfade, fileSource, smoothly } from "../../ui.tsx";
 import { mediaQuery, post } from "./queries.ts";
 
 function stamp(card: SavedCard) {
   if (card.startMs === null)
     return new Date(card.created).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" });
-  const seconds = Math.floor(card.startMs / 1000);
-  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-}
-
-function preview(file: File | null | undefined) {
-  if (!file) return;
-  return (node: HTMLMediaElement | HTMLImageElement | null) => {
-    if (!node) return;
-    const url = URL.createObjectURL(file);
-    node.src = url;
-    return () => URL.revokeObjectURL(url);
-  };
+  return clock(card.startMs / 1000);
 }
 
 function Detail({ card }: { card: SavedCard }) {
   const image = useQuery(mediaQuery(card.image ?? ""));
   const audio = useQuery(mediaQuery(card.audio ?? ""));
-  const frame = useMemo(() => preview(image.data), [image.data]);
-  const clip = useMemo(() => preview(audio.data), [audio.data]);
+  const frame = useMemo(() => image.data ? fileSource(image.data) : undefined, [image.data]);
+  const clip = useMemo(() => audio.data ? fileSource(audio.data) : undefined, [audio.data]);
   return (
     <div className="flex flex-col gap-3 px-2 pt-1 pb-5 text-sm sm:pl-10">
       {card.target && <strong className="font-card text-xl font-medium text-oak">{card.target}</strong>}
       {card.definition && <p className="whitespace-pre-line wrap-anywhere">{card.definition}</p>}
       {image.isLoading && <span className="skeleton aspect-video h-48 max-w-full rounded-panel" />}
-      {frame && <img className="max-h-48 max-w-full self-start rounded-panel" ref={frame} alt="カードの画像" />}
+      {frame && <img className="ui-enter max-h-48 max-w-full self-start rounded-panel" ref={frame} alt="カードの画像" />}
       {(clip || audio.isLoading) && <audio controls className="max-w-full" ref={clip} />}
       {(image.error || audio.error) && <p role="alert">メディアを読み込めませんでした。</p>}
       <time className="text-subtle">{new Date(card.created).toLocaleString("ja-JP")}</time>
@@ -54,10 +43,8 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
       (await post(api.cards, undefined, "auto", pageParam ? "?before=" + pageParam : "")).json(),
     getNextPageParam: (page) => page.next,
   });
-  if (cards.isPending) return loading;
   const items = cards.data?.pages.flatMap((page) => page.items) ?? [];
-  if (!items.length && !cards.isError) return null;
-  return (
+  const list = (items.length > 0 || cards.isError) && (
     <section aria-labelledby="recentHeading" className="mt-12 pb-6 sm:mt-16">
       <div className="mb-2 flex min-h-11 items-center justify-between">
         <h2 id="recentHeading" className="text-sm text-subtle">
@@ -68,7 +55,7 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
             variant="ghost"
             className="-mr-2 px-2 text-sm text-subtle"
             aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
+            onClick={() => smoothly(() => expand(!expanded))}
           >
             {expanded ? "閉じる" : "すべて見る"}
             <CaretRightIcon className={"transition-transform " + (expanded ? "rotate-90" : "")} />
@@ -76,16 +63,16 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
         )}
       </div>
       <ul className="divide-y divide-ink/10">
-        {(expanded ? items : items.slice(0, 3)).map((card) => {
+        {(expanded ? items : items.slice(0, 3)).map((card, i) => {
           const youtube = card.source.startsWith("youtube:");
           const Icon = youtube ? YoutubeLogoIcon : card.source === "mkv" ? FilmStripIcon : PencilSimpleIcon;
           const open = selected === card.id;
           return (
-            <li key={card.id}>
+            <li key={card.id} style={{ viewTransitionName: "recent-" + i }}>
               <Button
                 variant="ghost"
                 aria-expanded={open}
-                onClick={() => select(open ? undefined : card.id)}
+                onClick={() => smoothly(() => select(open ? undefined : card.id))}
                 className="min-h-14 w-full justify-start gap-3 rounded-panel px-1 text-subtle motion-safe:enabled:active:scale-100 sm:gap-4"
               >
                 <Icon size={20} className="shrink-0" />
@@ -119,4 +106,5 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
       )}
     </section>
   );
+  return <Crossfade pending={cards.isPending} loading={loading}>{list}</Crossfade>;
 }

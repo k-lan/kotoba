@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
-import { api, maxCardBytes, type StudyPath, type CardFields } from "../../contracts.ts";
+import { api, maxCardBytes, type StudyPath, type CardFields, type GeneratedAction } from "../../contracts.ts";
 
 interface Note extends CardFields {
   detail?: string | null;
@@ -41,7 +41,9 @@ export async function post(path: StudyPath, body?: string | FormData, priority: 
   return response;
 }
 
-type Day = { day: string; total: number; again: number; elapsed: number; timed: number };
+export const generate = (action: GeneratedAction) => post(api.generated, JSON.stringify(action));
+
+export type Day = { day: string; total: number; again: number; elapsed: number; timed: number };
 
 export const statsQuery = queryOptions({
   queryKey: ["stats"],

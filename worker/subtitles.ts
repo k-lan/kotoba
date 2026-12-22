@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { VoiceConfig } from "./speak.ts";
+import { empty, oversized } from "./reply.ts";
 
 export const instructions = `You turn a transcript of live spoken Japanese into subtitles. The viewer is learning Japanese and saves single subtitles as flashcards, each with its own short audio clip, so a good subtitle is something worth hearing and understanding by itself, and short enough to replay. Many are around 10 to 35 characters. Use your judgment about where each one starts and ends.
 
@@ -19,25 +21,20 @@ export const readLines = (text: string) =>
   /<lines>([^]*)<\/lines>/.exec(text)?.[1]?.split("\n").map(line => line.trim()).filter(Boolean);
 
 export async function subtitleLines(ask: Ask | undefined, request: Request) {
-  if (Number(request.headers.get("content-length")) > 65536) return new Response(null, { status: 413 });
+  if (oversized(request, 65536)) return empty(413);
   const input = section.safeParse(await request.json().catch(() => null));
-  if (!input.success) return new Response(null, { status: 400 });
-  if (!ask) return new Response(null, { status: 503 });
+  if (!input.success) return empty(400);
+  if (!ask) return empty(503);
   let result;
   try {
     result = await ask(instructions, prompt(input.data), request.signal);
   } catch {
-    return new Response(null, { status: 503 });
+    return empty(503);
   }
   const lines = result.finishReason === "stop" && readLines(result.text);
-  if (!lines) return new Response(null, { status: 502 });
+  if (!lines) return empty(502);
   return Response.json(lines, { headers: { "Cache-Control": "no-store" } });
 }
-export interface SpeechConfig {
-  AZURE_SPEECH_REGION?: string;
-  AZURE_SPEECH_KEY?: string;
-}
-
 const definition = JSON.stringify({
   locales: ["ja"], diarization: { enabled: true },
   enhancedMode: {
@@ -46,15 +43,15 @@ const definition = JSON.stringify({
   },
 });
 
-export async function transcribe(env: SpeechConfig, request: Request, send = fetch) {
+export async function transcribe(env: VoiceConfig, request: Request, send = fetch) {
   const region = env.AZURE_SPEECH_REGION;
   const key = env.AZURE_SPEECH_KEY;
-  if (!key || !region || !/^[a-z0-9]{2,40}$/.test(region)) return new Response(null, { status: 503 });
-  if (new URL(request.url).searchParams.has("ready")) return new Response(null, { status: 204 });
-  if (!request.body) return new Response(null, { status: 400 });
-  if (request.headers.get("Content-Type") !== "audio/ogg") return new Response(null, { status: 415 });
+  if (!key || !region || !/^[a-z0-9]{2,40}$/.test(region)) return empty(503);
+  if (new URL(request.url).searchParams.has("ready")) return empty(204);
+  if (!request.body) return empty(400);
+  if (request.headers.get("Content-Type") !== "audio/ogg") return empty(415);
   const size = Number(request.headers.get("Content-Length"));
-  if (!Number.isSafeInteger(size) || size <= 0 || size > 64000000) return new Response(null, { status: 413 });
+  if (!Number.isSafeInteger(size) || size <= 0 || size > 64000000) return empty(413);
   const boundary = "kotoba-" + crypto.randomUUID();
   const encoder = new TextEncoder();
   const prefix = encoder.encode("--" + boundary + '\r\nContent-Disposition: form-data; name="definition"\r\n\r\n' +
@@ -80,9 +77,9 @@ export async function transcribe(env: SpeechConfig, request: Request, send = fet
         "Ocp-Apim-Subscription-Key": key,
       },
     }), upload()]);
-    if (!response.ok) return new Response(null, { status: response.status === 429 ? 429 : 502 });
+    if (!response.ok) return empty(response.status === 429 ? 429 : 502);
     return new Response(response.body, { headers: { "Content-Type": "application/json" } });
   } catch {
-    return new Response(null, { status: 502 });
+    return empty(502);
   }
 }

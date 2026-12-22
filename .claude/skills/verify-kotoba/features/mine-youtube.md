@@ -1,0 +1,34 @@
+# Mine YouTube
+
+The Mac app opens YouTube with its own subtitles and saves lines as cards.
+
+## Sub-features
+
+- `yt-captions` shows Japanese captions over the video.
+- `yt-save` records the line and saves a card.
+- `yt-undo` removes the saved card.
+- `yt-menu` opens the subtitle menu and transcript.
+
+## How to get to it (user POV)
+
+- Press ⌘2, or choose YouTube in 採集.
+- Paste a link in the top bar.
+
+## Driving it with control
+
+Preconditions: `open app`. Without `--live`, every YouTube address shows the sample video.
+
+- **Open.** `go https://www.youtube.com/watch?v=sample_A-12`. Add `--view youtube` to every later command except `cards`. `wait "字幕とカード" --view youtube` succeeds when the overlay is ready.
+- **Pick a line.** `seek 5.5 --view youtube`. `wait "駅の前で友達を待っています" --view youtube` confirms the line.
+- **Save.** `press q --view youtube`, then `wait "カードを保存しました" --view youtube`. Saving replays the line, so it takes about four seconds.
+- **Check.** `cards` lists it first with source `youtube:sample_A-12`.
+- **Undo.** `press Mod+z --view youtube`. About a second later, `cards` no longer lists it.
+- **Transcript.** `press g --view youtube` shows all four lines.
+- **Proof.** `shot youtube-saved --view youtube`.
+
+## Gotchas
+
+- With no caption on screen, `q` opens the editor on the last five seconds instead of saving.
+- The stand-in page has no YouTube controls, ads or navigation. Use `--live` for those, and say so in the report.
+- Captions come from a fake yt-dlp unless `--live` is set.
+- AI字幕 needs a paid provider and can't be tested here.

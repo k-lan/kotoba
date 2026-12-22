@@ -1,9 +1,7 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
+import { download, execute } from "./youtube.mjs";
 
-const execute = promisify(execFile);
 const maxDuration = 7140;
 
 function align(phrase) {
@@ -79,20 +77,13 @@ export async function prepareAudio(path, dir, duration, signal) {
 }
 
 export async function youtubeAudio(id, root, duration, signal) {
-  if (!/^[\w-]{11}$/.test(id) || !(duration > 0 && duration <= maxDuration)) throw new Error("Invalid source");
+  if (!(duration > 0 && duration <= maxDuration)) throw new Error("Invalid source");
   const dir = await mkdtemp(join(root, "speech-"));
   try {
-    await execute("yt-dlp", [
-      "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist", "--no-progress",
-      "--js-runtimes", "node:" + process.execPath, "--abort-on-unavailable-fragments",
-      "--match-filter", "duration <= 7140 & live_status!=is_live & live_status!=is_upcoming & live_status!=post_live",
-      "--max-filesize", "256M", "--format", "ba[language^=ja]/ba[language=?ja]/ba[language=und]/ba",
-      "--output", "source.%(ext)s", "--print", "after_move:filepath", "--no-simulate",
-      "--", "https://www.youtube.com/watch?v=" + id,
-    ], {
-      cwd: dir, signal, timeout: 600000,
-      env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env,
-    });
+    await download(id, dir, maxDuration, [
+      "--abort-on-unavailable-fragments", "--max-filesize", "256M", "--format", "ba[language^=ja]/ba[language=?ja]/ba[language=und]/ba",
+      "--output", "source.%(ext)s", "--print", "after_move:filepath",
+    ], { signal, timeout: 600000 });
     const source = (await readdir(dir)).find(name => /^source\.\w+$/.test(name));
     if (!source || (await stat(join(dir, source))).size > 256 * 1024 ** 2) throw new Error("Missing audio");
     return await prepareAudio(join(dir, source), dir, duration, signal);

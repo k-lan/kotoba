@@ -1,17 +1,17 @@
 import type { MarkWord, SplitLines } from "../../contracts.ts";
 import { useWindowKey } from "../../ui.tsx";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { label, preferred, type LocalVideo } from "./local.ts";
-import { groupCue, groupLimit, locate, markLine, recentClip, type Annotate, type Group, type Selection } from "./model.ts";
+import { locate, recentClip, type Annotate, type Selection } from "./model.ts";
 import { lookupWord } from "./dictionary.ts";
 import { useMeaning } from "./lookup.tsx";
 import { useWords } from "./split.ts";
 import { readSubtitles, synchronize } from "./subtitles.ts";
-import { shortcut } from "./keys.ts";
+import { shortcut, typing } from "./keys.ts";
 import {
-  focusedLine, Icon, PanelSwitch, PanelValue, SubtitleLine, SubtitlePanel, Transcript, useSubtitleSettings,
-  type SubtitleOption,
+  focusedLine, IconButton, mineLabel, PanelSwitch, PanelValue, SubtitleLine, SubtitlePanel, Transcript, useGroup,
+  useSubtitleSettings, type SubtitleOption,
 } from "./captions.tsx";
 
 type Props = {
@@ -28,10 +28,14 @@ type Props = {
   mine: (selection: Selection, preview?: boolean) => void;
 };
 
+function Control(props: ComponentProps<typeof IconButton>) {
+  return <IconButton className="stage-button" {...props} />;
+}
+
 export function Player({ markWord, file, external, annotate, split, refine, busy, choose, close, report, mine }: Props) {
   const { info } = file;
   const meaning = useMeaning<number>(lookupWord, markWord);
-  const settings = useSubtitleSettings();
+  const settings = useSubtitleSettings(meaning.clear);
   const [audio, selectAudio] = useState(() => preferred(info.audio, true));
   const [attachment, attach] = useState(external);
   const [subtitle, selectTrack] = useState(() => external ? "external" : preferred(info.subtitles, false));
@@ -41,7 +45,7 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
   const [playing, setPlaying] = useState(false);
   const [rail, setRail] = useState(false);
   const [panel, setPanel] = useState(false);
-  const [group, setGroup] = useState<Group>();
+  const { group, ungroup, mark, take } = useGroup(report, () => setRail(true));
   const [cursor, highlight] = useState(() => locate([], 0));
   const [stopped, pin] = useState(-1);
   const position = useRef(0);
@@ -52,7 +56,7 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
     meaning.clear();
     selectTrack(value);
     shift("0");
-    setGroup(undefined);
+    ungroup();
     pin(-1);
   }
   if (external !== attachment) {
@@ -162,23 +166,12 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
     node.pause();
     const time = node.currentTime;
     const at = locate(lines, time);
-    const grouped = group && (selected === undefined || (selected >= group.from && selected <= group.to))
-      ? groupCue(lines, group) : undefined;
-    if (grouped && group) {
-      setGroup(undefined);
-      mine({ source: file.source(audio), cue: grouped, following: lines.slice(group.to + 1), time, target }, preview);
-      return;
-    }
+    const grouped = take(lines, selected);
+    if (grouped) return mine({ source: file.source(audio), ...grouped, time, target }, preview);
     const index = selected ?? (!node.seeking && stopped >= 0 && lines[stopped] ? stopped : at.current);
     const cue = lines[index] ?? recentClip(time, info.duration);
     const following = lines.slice(index < 0 ? at.next : index + 1);
     mine({ source: file.source(audio), cue, following, time, target }, preview);
-  }
-  function mark(index: number) {
-    const result = markLine(group, index);
-    if (result.capped) return report("まとめられるのは" + groupLimit + "行までです。");
-    setGroup(result.group);
-    if (result.group && !group) setRail(true);
   }
   function fullscreen(container: Element | null | undefined) {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -189,7 +182,7 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
     const container = workspace.current;
     if (!container) return;
     if (document.querySelector("dialog[open]") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-      (event.target instanceof Element && event.target.matches("input,select,textarea"))) return;
+      typing(event.target)) return;
     if (meaning.shortcut(event, container)) return;
     const key = event.key.toLowerCase();
     const action = key === "m" ? "save" : shortcut({
@@ -198,7 +191,7 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
     const picked = meaning.picked;
     if (key === "escape") {
       if (panel) setPanel(false);
-      else if (group) setGroup(undefined);
+      else if (group) ungroup();
       else return;
     }
     else if (key === " ") toggle();
@@ -210,7 +203,7 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
     else if (action === "previous") jump(previous);
     else if (action === "next") jump(next);
     else if (action === "replay") jump(current >= 0 ? current : previous);
-    else if (action === "hide") { meaning.clear(); settings.show(!settings.visible); }
+    else if (action === "hide") settings.show(!settings.visible);
     else if (action === "browser") setRail(!rail);
     else if (action === "fullscreen") fullscreen(container);
     else if (action === "group") mark(focusedLine(container) ?? current);
@@ -240,17 +233,13 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
       </video> : <div id="movie" role="status">
         {playback.error?.message ?? (compatible ? "変換中… 数分かかることがあります。" : "再生の準備中…")}
       </div>}
-      <button type="button" id="exitMining" className="stage-button" aria-label="動画を閉じる" disabled={busy} onClick={close}>
-        <Icon name="close" />
-      </button>
+      <Control id="exitMining" icon="close" label="動画を閉じる" disabled={busy} onClick={close} />
       {failed && <p id="playFailure" role="alert">再生できません。互換モードをお試しください。</p>}
       {!lines.length && status && <p id="lineHint" role="status">{status}</p>}
       {line && settings.visible && <SubtitleLine parts={line.parts} colour={!!annotate && settings.colour}
         inspect={anchor => meaning.inspect(current, anchor, video.current)} />}
       <div id="transport">
-        <button type="button" className="stage-button" aria-label={playing ? "一時停止" : "再生"} disabled={!playback.data} onClick={toggle}>
-          <Icon name={playing ? "pause" : "play"} />
-        </button>
+        <Control icon={playing ? "pause" : "play"} label={playing ? "一時停止" : "再生"} disabled={!playback.data} onClick={toggle} />
         <input id="seek" ref={seek} type="range" aria-label="再生位置" min={0} max={info.duration} step={0.1}
           defaultValue={0} disabled={!playback.data} onInput={event => {
             const node = video.current;
@@ -259,23 +248,19 @@ export function Player({ markWord, file, external, annotate, split, refine, busy
             node.currentTime = event.currentTarget.valueAsNumber;
             event.currentTarget.style.setProperty("--played", (100 * node.currentTime) / Math.max(1, info.duration) + "%");
           }} />
-        <button type="button" className="stage-button" aria-label="前の行" disabled={previous < 0} onClick={() => jump(previous)}><Icon name="previous" /></button>
-        <button type="button" className="stage-button" aria-label="リプレイ" disabled={current < 0} onClick={() => jump(current, true)}><Icon name="replay" /></button>
-        <button type="button" className="stage-button" aria-label="次の行" disabled={next >= lines.length} onClick={() => jump(next)}><Icon name="next" /></button>
-        <button type="button" id="mineLine" className="stage-button" disabled={!playback.data || busy}
-          aria-label={group ? "選択した行のカードを作成" : current >= 0 ? "カードを作成" : "直前の5秒からカードを作成"}
-          onClick={event => card(undefined, "", event.shiftKey)}>
-          <Icon name="add" />
-        </button>
-        <button type="button" className="stage-button" aria-label="編集して作成" disabled={!playback.data || busy} onClick={() => card(undefined, "", true)}><Icon name="edit" /></button>
-        <button type="button" className="stage-button" aria-label="字幕一覧" aria-pressed={rail} onClick={() => setRail(!rail)}><Icon name="list" /></button>
-        <button type="button" className="stage-button" aria-label="字幕" aria-expanded={panel} data-panel-trigger="" onClick={() => setPanel(!panel)}><Icon name="captions" /></button>
-        <button type="button" className="stage-button" aria-label="全画面" onClick={event => fullscreen(event.currentTarget.closest("#workspace"))}><Icon name="fullscreen" /></button>
+        <Control icon="previous" label="前の行" disabled={previous < 0} onClick={() => jump(previous)} />
+        <Control icon="replay" label="リプレイ" disabled={current < 0} onClick={() => jump(current, true)} />
+        <Control icon="next" label="次の行" disabled={next >= lines.length} onClick={() => jump(next)} />
+        <Control id="mineLine" icon="add" label={mineLabel(group, current >= 0)} disabled={!playback.data || busy}
+          onClick={event => card(undefined, "", event.shiftKey)} />
+        <Control icon="edit" label="編集して作成" disabled={!playback.data || busy} onClick={() => card(undefined, "", true)} />
+        <Control icon="list" label="字幕一覧" aria-pressed={rail} onClick={() => setRail(!rail)} />
+        <Control icon="captions" label="字幕" aria-expanded={panel} data-panel-trigger="" onClick={() => setPanel(!panel)} />
+        <Control icon="fullscreen" label="全画面" onClick={event => fullscreen(event.currentTarget.closest("#workspace"))} />
       </div>
       {panel && <SubtitlePanel options={options} value={subtitle} close={() => setPanel(false)}
         choose={id => id === "add" ? choose() : changeSubtitles(id)}
-        visible={settings.visible} show={next => { meaning.clear(); settings.show(next); }}
-        colour={settings.colour} paint={settings.paint} paintable={!!annotate}>
+        settings={settings} paintable={!!annotate}>
         <PanelValue label="音声">
           <select id="soundTrack" value={audio} onChange={event => { fail(false); selectAudio(event.target.value); }}>
             {info.audio.map(track => <option key={track.index} value={track.index}>{label(track)}</option>)}

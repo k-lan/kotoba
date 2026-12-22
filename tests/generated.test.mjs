@@ -1,17 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { createEmptyCard, generatorParameters } from "ts-fsrs";
+import { createEmptyCard } from "ts-fsrs";
 import { api } from "../src/contracts.ts";
+import { madeMessage } from "../src/features/study/card.ts";
 import { memoryD1 } from "../tools/dev/d1.mjs";
+import { addModel } from "./database.mjs";
 import { dayStart } from "../worker/daily.ts";
 import { generated, make, refill } from "../worker/generated.ts";
-import { check, normalize } from "../worker/sentence.ts";
+import { kana } from "../src/contracts.ts";
+import { check } from "../worker/sentence.ts";
 import { create } from "../worker/create.ts";
 import { insight } from "../worker/intelligence.ts";
-import { home, rate, today, undo } from "../worker/study.ts";
+import { rate, today, undo } from "../worker/study.ts";
 
-const set = (...words) => new Set(words.map(normalize));
+const set = (...words) => new Set(words.map(kana));
 const known = set("毎日", "公園", "友達", "行く", "見る", "食べる", "今", "とても", "楽しい", "人", "多い");
 const unknown = set("開催", "推進", "今朝", "向上");
 const parts = text => text.split(" ").map(part => { const [surface, base] = part.split("/"); return { text: surface, base: base ?? surface }; });
@@ -44,7 +47,7 @@ function setup(t, list = words) {
   t.after(() => DB.sql.close());
   for (const file of readdirSync("migrations").filter(name => name.endsWith(".sql")).sort())
     DB.sql.exec(readFileSync("migrations/" + file, "utf8"));
-  DB.sql.prepare("INSERT INTO fsrs_models VALUES('sample','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
+  addModel(DB);
   for (const word of ["公園", "見る"]) DB.sql.prepare("INSERT INTO vocabulary VALUES(?,?,'','KNOWN')").run(word, word);
   const packs = new Map();
   const env = {
@@ -100,7 +103,7 @@ test("nothing is made or shown until the switch is on, and off hides everything 
   const saved = DB.sql.prepare("SELECT * FROM schedules ORDER BY card_id").all();
   await act({ action: "switch", on: false });
   assert.equal((await queue()).due, 0);
-  assert.equal((await (await home(DB)).json()).due, 0);
+  assert.equal((await (await today(DB)).json()).due, 0);
   assert.equal((await rate(DB, { json: () => ({ id: first.upcoming[0].id, revision: 0, rating: 3 }) })).status, 409);
   assert.deepEqual(DB.sql.prepare("SELECT * FROM schedules ORDER BY card_id").all(), saved);
   await act({ action: "switch", on: true });
@@ -247,6 +250,25 @@ test("a provider outage stops the run and leaves nothing half made", async t => 
   assert.equal(await act({ action: "make" }), 503);
 });
 
+test("making cards says when they failed, not that there are none", async t => {
+  const { act, behavior } = setup(t, words.slice(0, 15));
+  const press = async () => madeMessage(await act({ action: "make" }));
+  const failure = "カードを作成できませんでした。もう一度お試しください。";
+  behavior.azure = 500;
+  assert.equal(await press(), failure);
+  behavior.azure = 200;
+  const { sentence } = behavior;
+  behavior.sentence = () => { throw new Error("Claude is down"); };
+  assert.equal(await press(), failure);
+  behavior.sentence = () => written("公園を見た。", "公園 を 見た/見る");
+  assert.equal(await press(), failure);
+  behavior.sentence = (word, input) => word === words[5][0] ? written("公園を見た。", "公園 を 見た/見る") : sentence(word, input);
+  assert.equal(await press(), "4枚作成しました。1枚は作成できませんでした。");
+  behavior.sentence = sentence;
+  assert.equal(await press(), "5枚作成しました。");
+  assert.equal(await press(), "新しいカードはありません。");
+});
+
 test("the celebration waits for the last new card and shows once", async t => {
   const { DB, env, act, queue } = setup(t, words.slice(0, 1));
   await act({ action: "switch", on: true });
@@ -272,7 +294,7 @@ test("a generated card problem never blocks ordinary reviews", async t => {
   DB.sql.exec("CREATE TRIGGER broken BEFORE UPDATE ON schedules BEGIN SELECT raise(ABORT,'broken'); END");
   DB.sql.exec("DROP TABLE vocabulary_choices");
   assert.equal((await queue()).id, "mine-1");
-  assert.equal((await (await home(DB)).json()).due, 6);
+  assert.equal((await (await today(DB)).json()).due, 6);
   assert.equal(log.mock.callCount(), 2);
 });
 

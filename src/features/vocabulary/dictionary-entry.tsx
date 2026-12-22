@@ -1,13 +1,13 @@
-import { Button, LoadingRows } from "../../ui.tsx";
-import { api } from "../../contracts.ts";
+import { BackButton, Button, LoadingRows, Retry, rowHighlight } from "../../ui.tsx";
+import { skillName } from "../../contracts.ts";
 import { connected, watchConnection } from "./offline.ts";
 import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { definition, exampleCredit, forms, referenceOf, related, type Hit } from "./lexicon.ts";
 import { measureTime, useViews, type RecordActivity, type Totals } from "./activity.ts";
-import { post, seconds, skill } from "./learning.ts";
+import { stored } from "./data.ts";
+import { lookupHistory, seconds } from "./learning.ts";
 
 const heading = "mt-6 mb-2 text-sm font-medium text-subtle";
 const tags = new Map([
@@ -32,11 +32,7 @@ const tag = (s: string) => (s.startsWith("v5") ? "Godan verb" : (tags.get(s) ?? 
 
 function Common() {
   return (
-    <span
-      className="rounded-full bg-oak/10 px-2 py-0.5 text-xs font-medium text-oak"
-    >
-      Common
-    </span>
+    <span className="rounded-full bg-oak/10 px-2 py-0.5 text-xs font-medium text-oak">Common</span>
   );
 }
 
@@ -66,7 +62,7 @@ export function Results({
       {hits.map((hit, i) => {
         const { word, path } = hit;
         return (
-          <li key={word.id + "/" + word.reading} data-rank={i + 1} className="flex items-center">
+          <li key={word.id + "/" + word.reading} data-rank={i + 1} className={"flex items-center " + rowHighlight}>
             <Button
               variant="row"
               size="none"
@@ -100,11 +96,6 @@ export function Results({
   );
 }
 
-type Insight = {
-  examples: { sentence: string }[];
-  history: { skill: string; passed: number; total: number }[];
-};
-
 export function DictionaryEntry({
   hit,
   query,
@@ -126,20 +117,18 @@ export function DictionaryEntry({
   const details = useQuery({
     queryKey: ["jmdict", id],
     queryFn: () => definition(id ?? 0),
-    staleTime: Infinity,
-    networkMode: "always",
+    ...stored,
   });
   const compounds = useQuery({
     queryKey: ["compounds", written, id],
     queryFn: () => related(word),
-    staleTime: Infinity,
-    networkMode: "always",
+    ...stored,
   });
   const online = useSyncExternalStore(watchConnection, connected);
   const personal = useQuery({
     enabled: online,
     queryKey: ["learning", "examples", written, reading],
-    queryFn: () => post<Insight>(api.word, { term: written, reading }),
+    queryFn: () => lookupHistory({ term: written, reading }),
   });
   const timing = useCallback(
     () =>
@@ -171,14 +160,7 @@ export function DictionaryEntry({
   return (
     <section className="wrap-anywhere" ref={timing}>
       <div className="sticky top-0 z-10 flex items-center gap-3 bg-canvas py-2 [#dictionary_&]:bg-raised">
-        <Button
-          aria-label="戻る"
-          size="icon"
-          className="size-10"
-          onClick={back}
-        >
-          <CaretLeftIcon size={19} />
-        </Button>
+        <BackButton aria-label="戻る" iconSize={19} className="size-10" onClick={back} />
         <h2 className="flex flex-wrap items-center gap-x-3">
           <strong className="font-card text-4xl text-oak">{written}</strong>
           {written !== reading && <span className="text-subtle">{reading}</span>}
@@ -207,11 +189,7 @@ export function DictionaryEntry({
       )}
       {!entry && <p className="mt-4">{word.meaning}</p>}
       {details.isPending && <LoadingRows rows={3} />}
-      {details.error && (
-        <Button variant="link" size="sm" className="px-0 text-danger" onClick={() => void details.refetch()}>
-          語義・例文を再取得
-        </Button>
-      )}
+      <Retry query={details}>語義・例文を再取得</Retry>
       <ol className="mt-4 space-y-4">
         {senses?.map((s) => (
           <li key={s.number} className="flex items-start gap-3">
@@ -224,16 +202,11 @@ export function DictionaryEntry({
                   {note}
                 </p>
               ))}
-              {s.seeAlso.length > 0 && (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                  関連 {s.seeAlso.map(crossReference)}
+              {([["関連", s.seeAlso], ["対義語", s.antonyms]] satisfies [string, readonly string[]][]).map(([name, words]) => words.length > 0 && (
+                <div key={name} className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                  {name} {words.map(crossReference)}
                 </div>
-              )}
-              {s.antonyms.length > 0 && (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                  対義語 {s.antonyms.map(crossReference)}
-                </div>
-              )}
+              ))}
             </div>
           </li>
         ))}
@@ -297,7 +270,7 @@ export function DictionaryEntry({
           <h3 className={heading}>自分の用例・復習</h3>
           {personal.data?.history.map((h) => (
             <p key={h.skill} className="text-sm text-subtle">
-              {skill(h.skill)}　正解 {h.passed} / {h.total}
+              {skillName(h.skill)}　正解 {h.passed} / {h.total}
             </p>
           ))}
           {personal.data?.examples.map((e) => (
@@ -307,22 +280,14 @@ export function DictionaryEntry({
           ))}
         </>
       )}
-      {online && personal.error && (
-        <Button variant="link" size="sm" className="px-0 text-danger" onClick={() => void personal.refetch()}>
-          自分の用例を再取得
-        </Button>
-      )}
+      {online && <Retry query={personal}>自分の用例を再取得</Retry>}
       {!!compounds.data?.length && (
         <>
           <h3 className={heading}>同じ漢字を使う言葉</h3>
           <Results hits={compounds.data} query={query} choose={choose} record={record} source="compound" />
         </>
       )}
-      {compounds.error && (
-        <Button variant="link" size="sm" className="px-0 text-danger" onClick={() => void compounds.refetch()}>
-          関連語を再取得
-        </Button>
-      )}
+      <Retry query={compounds}>関連語を再取得</Retry>
     </section>
   );
 }

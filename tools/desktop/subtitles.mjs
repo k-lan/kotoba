@@ -1,7 +1,8 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { groupWords, writeLines } from "../mining/group.mjs";
 import { azureWords, youtubeAudio } from "../mining/speech.mjs";
+import { saveJson } from "./senses.mjs";
 
 async function cached(path, duration) {
   try {
@@ -14,11 +15,6 @@ async function cached(path, duration) {
 
 function localCues(data, duration) {
   return { cues: groupWords(data.words, duration, undefined, data.pauses), localGrouping: true };
-}
-
-async function save(path, data) {
-  await writeFile(path + ".tmp", JSON.stringify(data), { mode: 0o600 });
-  await rename(path + ".tmp", path);
 }
 
 export function subtitleService({ temp, cache, available, confirm, suggest, extract = youtubeAudio, recognize, parse = azureWords, log = () => {} }) {
@@ -43,7 +39,7 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
     let data = action === "refresh" ? undefined : await cached(path, duration);
     if (!data && action === "load") {
       data = await recover(received, id, duration);
-      if (data) await save(path, data);
+      if (data) await saveJson(path, data);
     } else if (data?.lines || data && action === "load") {
       if (data.lines) return { cues: groupWords(data.words, duration, data.lines, data.pauses) };
       return localCues(data, duration);
@@ -60,10 +56,9 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       state.stage = "文字起こし中";
       const reply = await recognize(audio, AbortSignal.any([signal, AbortSignal.timeout(600000)]));
       state.stage = "文字起こしを保存中";
-      await mkdir(cache, { recursive: true, mode: 0o700 });
-      await save(received, { duration, pauses, reply });
+      await saveJson(received, { duration, pauses, reply });
       data = timed({ reply, pauses }, duration);
-      await save(path, data);
+      await saveJson(path, data);
     }
     await rm(received, { force: true });
     state.stage = "文を整理中";
@@ -83,7 +78,7 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       log(id, "文を整理中", lines.length + " lines from " + requests + " requests in " + (Date.now() - began) + " ms, slowest " + slowest + " ms");
       const cues = groupWords(data.words, duration, lines, data.pauses);
       const { ends, ...rest } = data;
-      await save(path, { ...rest, lines });
+      await saveJson(path, { ...rest, lines });
       return { cues };
     } catch (error) {
       signal.throwIfAborted();

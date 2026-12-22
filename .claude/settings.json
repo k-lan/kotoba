@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "[ -z \"$CLAUDE_ENV_FILE\" ] || \"$CLAUDE_PROJECT_DIR/run\" env >> \"$CLAUDE_ENV_FILE\"" }
+        ]
+      }
+    ]
+  }
+}

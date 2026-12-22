@@ -1,6 +1,5 @@
-import { app, BrowserWindow, dialog, Menu, WebContentsView, net, protocol, session, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, WebContentsView, protocol, session, ipcMain, shell } from "electron";
 import { join, delimiter } from "node:path";
-import { pathToFileURL } from "node:url";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { desktopMedia } from "./media.mjs";
@@ -33,8 +32,7 @@ function restrict(contents, allowed) {
 async function start() {
   mkdirSync(app.getPath("userData"), { recursive: true });
   const temp = mkdtempSync(join(app.getPath("temp"), "kotoba-"));
-  const media = desktopMedia(temp, (path, request) =>
-    net.fetch(pathToFileURL(path).href, { headers: request.headers, signal: request.signal }));
+  const media = desktopMedia(temp);
   const settings = { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true };
   const win = new BrowserWindow({
     title: "復習", width: 1230, height: 810, minWidth: 780, minHeight: 560,

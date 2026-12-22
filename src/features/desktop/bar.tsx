@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Button } from "../../ui.tsx";
+import { Button, pauseMedia } from "../../ui.tsx";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -22,16 +22,11 @@ declare global {
   }
 }
 
-
 export function DesktopBar() {
   const [page, update] = useState<State>();
   const [input, type] = useState<string>();
   const listen = useCallback(() => window.kotoba?.listen(state => {
-    if (state.visible) {
-      for (const media of document.querySelectorAll("video, audio")) {
-        if (media instanceof HTMLMediaElement) media.pause();
-      }
-    }
+    if (state.visible) pauseMedia();
     if (!state.visible || state.account) type(undefined);
     update(state);
   }), []);

@@ -1,5 +1,5 @@
 import { api } from "../../contracts.ts";
-import { hidden, noise, normalize, type Word } from "./data.ts";
+import { hidden, key, noise, request, type Word } from "./data.ts";
 
 export interface Term {
   word:string;
@@ -20,10 +20,6 @@ export interface Entry {
   notes:string;
   created:number;
   suggestions:Suggestions | null;
-}
-
-export function key(word:Pick<Word,"word"|"reading">) {
-  return normalize(word.word)+"\n"+normalize(word.reading || word.word);
 }
 
 export function directory(base:ReadonlyMap<string,Word>, entries:Entry[]) {
@@ -55,22 +51,16 @@ export function directory(base:ReadonlyMap<string,Word>, entries:Entry[]) {
   return {terms,candidates};
 }
 
-export async function post(action:string, fields:object = {}) {
-  const response = await fetch(api.expressions, {method:"POST",body:JSON.stringify({action,...fields})});
-  if (response.status === 401) location.replace("/");
-  if (response.status === 409) throw new Error("別の画面で更新されました。リストを開き直してください。");
-  if (response.status === 503) throw new Error("保存済みです。Claude の API キーが未設定です。");
-  if (!response.ok) throw new Error(action === "generate"
+export function post(action:string, fields:object = {}) {
+  return request(api.expressions, {action,...fields}, action === "generate"
     ? "保存済みです。表現を取得できませんでした。もう一度お試しください。"
-    : "更新できませんでした。内容を確認してもう一度お試しください。");
-  return response;
-}
-
-async function list():Promise<Entry[]> {
-  return (await post("list")).json();
+    : "更新できませんでした。内容を確認してもう一度お試しください。", {
+    409:"別の画面で更新されました。リストを開き直してください。",
+    503:"保存済みです。Claude の API キーが未設定です。",
+  });
 }
 
 export const expressionsQuery = {
   queryKey: ["expressions"],
-  queryFn: list,
+  queryFn: async ():Promise<Entry[]> => (await post("list")).json(),
 };

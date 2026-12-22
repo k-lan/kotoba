@@ -1,10 +1,10 @@
-import { api, type SplitLines, type WordQuestion } from "../../contracts.ts";
+import { api, loadAsset, type SplitLines, type WordQuestion } from "../../contracts.ts";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { annotator } from "./annotate.ts";
 import { captionWords, variantKeys } from "./coverage.ts";
 import { variantsQuery, wordsQuery } from "./data.ts";
-import { progressQuery } from "./learning.ts";
+import { post, progressQuery } from "./learning.ts";
 
 export function useVocabulary() {
   const { data, error } = useQuery(wordsQuery);
@@ -25,36 +25,22 @@ export function useCaptionAnnotator() {
   );
 }
 
-let splitter: Promise<SplitLines> | undefined;
-
-async function verbStems() {
-  const response = await fetch("/assets/dict/verbs.json");
-  if (!response.ok) throw new Error("辞書を読み込めませんでした");
-  const verbs: { stems: Record<string, string> } = await response.json();
-  return verbs.stems;
-}
-
-export const splitLines: SplitLines = async (texts, names) => {
-  splitter ??= Promise.all([import("./split.ts"), verbStems()]).then(([{ createSplitter }, stems]) =>
-    createSplitter(stems)).catch(error => {
-      splitter = undefined;
+function lazily(load: () => Promise<SplitLines>): SplitLines {
+  let ready: Promise<SplitLines> | undefined;
+  return async (texts, names) => {
+    ready ??= load().catch((error) => {
+      ready = undefined;
       throw error;
     });
-  return (await splitter)(texts, names);
-};
-
-let refiner: Promise<SplitLines> | undefined;
-
-async function askSenses(questions: WordQuestion[]): Promise<(number | null)[]> {
-  const response = await fetch(api.wordSenses, { method: "POST", body: JSON.stringify(questions) });
-  if (!response.ok) throw new Error("単語を確認できませんでした");
-  return response.json();
+    return (await ready)(texts, names);
+  };
 }
 
-export const refineLines: SplitLines = async (texts, names) => {
-  refiner ??= import("./doubts.ts").then(({ createRefiner }) => createRefiner(splitLines, askSenses)).catch(error => {
-    refiner = undefined;
-    throw error;
-  });
-  return (await refiner)(texts, names);
-};
+export const splitLines = lazily(async () => {
+  const [{ createSplitter }, { stems }] = await Promise.all([import("./split.ts"), loadAsset<{ stems: Record<string, string> }>("dict/verbs")]);
+  return createSplitter(stems);
+});
+
+const askSenses = (questions: WordQuestion[]) => post<(number | null)[]>(api.wordSenses, questions);
+
+export const refineLines = lazily(async () => (await import("./doubts.ts")).createRefiner(splitLines, askSenses));

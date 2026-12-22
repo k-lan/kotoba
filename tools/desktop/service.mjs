@@ -12,18 +12,17 @@ import { subtitleService } from "./subtitles.mjs";
 import { attachments } from "../../src/youtube/bridge.ts";
 import { cardForm } from "../../src/features/study/index.ts";
 import { interfaceFile } from "./interface.mjs";
+import { textType } from "../../worker/reply.ts";
 import { libraryOrigin, trusted, youtubePage } from "./policy.mjs";
 
 async function asset(root, path, ui) {
   const file = pagePaths.includes(path) ? "/index.html" : path;
-  if (file !== "/assets/dict/verbs.json" && file !== "/index.html" && file !== "/assets/heads/credits.txt" && file !== "/assets/heads/initials.json" && file !== "/assets/heads/variants.json" &&
-    !/^\/assets\/(dict|heads)\/\d{1,3}\.json$/.test(file) &&
+  if (file !== "/index.html" && !/^\/assets\/(dict\/(verbs|\d{1,3})\.json|heads\/(credits\.txt|(initials|variants|\d{1,3})\.json))$/.test(file) &&
     !/^\/assets\/[\w-]+\.data-[\w-]+\.js$/.test(file) &&
     !(file.startsWith("/assets/") && interfaceFile(file.slice(8))))
     return new Response(null, { status: 404 });
-  const type = file.endsWith(".txt") ? "text/plain" : file.endsWith(".json") ? "application/json" : file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html";
   return new Response(ui?.get(file) ?? await readFile(join(root, "ui", file)), { headers: {
-    "Content-Type": type + "; charset=utf-8",
+    "Content-Type": textType(file),
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
     "Cache-Control": "no-store",
   } });
@@ -32,31 +31,26 @@ async function asset(root, path, ui) {
 export function desktopService({ root, ui, api: forward, temp, media, notify, speech, senses }) {
   let variants;
   let splitter;
+  const dictionary = async name => JSON.parse(await readFile(join(root, "ui/assets", name + ".json"), "utf8"));
+  const request = (path, body, options) => new Request(libraryOrigin + path, { method: "POST", body, ...options });
+  const post = (path, data, options) => handle(request(path, JSON.stringify(data), options));
   const chosen = senses && senseCache({
     path: senses,
-    send: questions => forward(new Request(libraryOrigin + api.wordSenses, {
-      method: "POST", body: JSON.stringify(questions), signal: AbortSignal.timeout(30000),
-    })),
+    send: questions => forward(request(api.wordSenses, JSON.stringify(questions), { signal: AbortSignal.timeout(30000) })),
   });
   const subtitles = speech && subtitleService({
     temp, ...speech,
     async available(signal) {
-      const result = await handle(new Request(libraryOrigin + api.speech + "?ready", {
-        method: "POST", signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
-      }));
+      const result = await post(api.speech + "?ready", undefined, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) });
       return result.status === 204;
     },
     async recognize(audio, signal) {
-      const result = await handle(new Request(libraryOrigin + api.speech, {
-        method: "POST", body: audio, signal, headers: { "Content-Type": "audio/ogg" },
-      }));
+      const result = await handle(request(api.speech, audio, { signal, headers: { "Content-Type": "audio/ogg" } }));
       if (!result.ok) throw new Error("Speech HTTP " + result.status);
       return result.json();
     },
     async suggest(section, signal) {
-      const result = await handle(new Request(libraryOrigin + api.subtitleLines, {
-        method: "POST", body: JSON.stringify(section), signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
-      }));
+      const result = await post(api.subtitleLines, section, { signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]) });
       if (result.status === 502) return null;
       if (!result.ok) throw new Error("Subtitle grouping HTTP " + result.status);
       return result.json();
@@ -72,7 +66,7 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
   }
 
   async function ask(questions) {
-    const response = await handle(new Request(libraryOrigin + api.wordSenses, { method: "POST", body: JSON.stringify(questions) }));
+    const response = await post(api.wordSenses, questions);
     if (!response.ok) throw new Error("Word senses HTTP " + response.status);
     return response.json();
   }
@@ -83,20 +77,16 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
     if (subtitles && id && message?.kind === "subtitles" && message.id === id && new URL(url).pathname === "/watch")
       return subtitles.request(message);
     if (message?.kind === "lookup" && typeof message.text === "string") {
-      const entry = await findEntry(message.text, async n => JSON.parse(await readFile(join(root, "ui/assets/dict", n + ".json"), "utf8")));
-      if (message.text.length <= 100) {
-        const body = JSON.stringify([miningLookup(message.text, entry, "youtube:" + id)]);
-        void handle(new Request(libraryOrigin + api.events, { method: "POST", body })).catch(() => undefined);
-      }
+      const entry = await findEntry(message.text, n => dictionary("dict/" + n));
+      if (message.text.length <= 100)
+        void post(api.events, [miningLookup(message.text, entry, "youtube:" + id)]).catch(() => undefined);
       return { entry };
     }
     if (id && message?.kind === "mark" && message.id === id && wordStates.includes(message.mark?.status)) {
       const { word, reading, status } = message.mark;
       if (typeof word !== "string" || typeof reading !== "string" || word.length > 100 || reading.length > 100)
         return { error: "単語を確認してください。" };
-      const result = await handle(new Request(libraryOrigin + api.wordChoice, {
-        method: "POST", body: JSON.stringify({ word, reading, status }),
-      }));
+      const result = await post(api.wordChoice, { word, reading, status });
       if (!result.ok) return { error: result.status === 409 ? "読みを確認してください。" : "保存できませんでした。" };
       notify("marked");
       return { marked: true };
@@ -106,18 +96,17 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
       if (!Array.isArray(texts) || texts.length > 50 || texts.some(text => typeof text !== "string" || text.length > 2000) ||
         !Array.isArray(names) || names.length > 200 || names.some(name => typeof name !== "string" || name.length > 6))
         return { error: "字幕を確認してください。" };
-      splitter ??= readFile(join(root, "ui/assets/dict/verbs.json"), "utf8").then(json => {
-        const split = createSplitter(JSON.parse(json).stems);
+      splitter ??= dictionary("dict/verbs").then(({ stems }) => {
+        const split = createSplitter(stems);
         return { split, refine: createRefiner(split, ask) };
       });
       return { lines: await (await splitter)[message.kind](texts, names) };
     }
     if (message?.kind === "words") {
-      const [response, progress] = await Promise.all([api.words, api.progress].map(path =>
-        handle(new Request(libraryOrigin + path, { method: "POST" }))));
+      const [response, progress] = await Promise.all([post(api.words), post(api.progress)]);
       if (!response.ok || !progress.ok) return { error: "単語帳を取得できませんでした。" };
       const entries = await response.json();
-      if (root && !variants) variants = JSON.parse(await readFile(join(root, "ui/assets/heads/variants.json"), "utf8")).groups;
+      if (root && !variants) ({ groups: variants } = await dictionary("heads/variants"));
       const words = captionWords(entries, summarize(await progress.json()), variants && variantKeys(entries, variants));
       return { words: words.map(({ word, reading, status, choice }) => ({ word, reading, status, ...(choice && { choice }) })) };
     }
@@ -126,8 +115,7 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
       return { cues };
     }
     if (id && message?.kind === "undoCreation" && message.source === "youtube:" + id) {
-      const body = JSON.stringify({ receipt: message.receipt, source: message.source });
-      const response = await handle(new Request(libraryOrigin + api.undoCreation, { method: "POST", body }));
+      const response = await post(api.undoCreation, { receipt: message.receipt, source: message.source });
       if (response.ok) notify();
       if (!response.ok && response.status !== 409) return { error: "保存を取り消せませんでした。" };
       return { removed: response.ok };
@@ -135,8 +123,7 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
     if (id && message?.kind === "save" && message.card?.origin?.source === "youtube:" + id &&
       message.audio?.type === "audio/webm" && message.image?.type === "image/jpeg" &&
       message.audio.data?.length + message.image.data?.length < 4 * (Math.ceil(maxCardBytes / 3) + 1)) {
-      const body = cardForm(attachments(message));
-      const response = await handle(new Request(libraryOrigin + api.create, { method: "POST", body }));
+      const response = await handle(request(api.create, cardForm(attachments(message))));
       if (!response.ok) return { error: "カードを保存できませんでした。" };
       const result = await response.json();
       if (result.added) notify();

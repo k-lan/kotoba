@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { clock, type Annotate, type Cue, type Group } from "./model.ts";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { clock } from "../../contracts.ts";
+import { groupCue, groupLimit, markLine, type Annotate, type Cue, type Group } from "./model.ts";
 
 type Parts = ReturnType<Annotate>;
 type Line = Cue & { parts: Parts };
@@ -20,19 +21,41 @@ function store(key: string, on: boolean) {
   }
 }
 
-export function useSubtitleSettings() {
+export function useSubtitleSettings(clear: () => void) {
   const [visible, setVisible] = useState(() => stored("kotoba-subtitles") !== "off");
   const [colour, setColour] = useState(() => stored("kotoba-unknown") !== "off");
   return {
     visible,
     colour,
     show(next: boolean) {
+      clear();
       store("kotoba-subtitles", next);
       setVisible(next);
     },
     paint(next: boolean) {
       store("kotoba-unknown", next);
       setColour(next);
+    },
+  };
+}
+
+export function useGroup(report: (text: string) => void, start: () => void) {
+  const [group, setGroup] = useState<Group>();
+  return {
+    group,
+    ungroup: () => setGroup(undefined),
+    mark(index: number) {
+      const result = markLine(group, index);
+      if (result.capped) return report("まとめられるのは" + groupLimit + "行までです。");
+      setGroup(result.group);
+      if (result.group && !group) start();
+    },
+    take(lines: Cue[], index?: number) {
+      if (!group || (index !== undefined && (index < group.from || index > group.to))) return;
+      const cue = groupCue(lines, group);
+      if (!cue) return;
+      setGroup(undefined);
+      return { cue, following: lines.slice(group.to + 1) };
     },
   };
 }
@@ -69,14 +92,11 @@ export function SubtitleLine({ parts, colour, inspect }: {
 
 export type SubtitleOption = { id: string; label: string; note?: string; disabled?: boolean };
 
-export function SubtitlePanel({ options, value, choose, visible, show, colour, paint, paintable, close, children }: {
+export function SubtitlePanel({ options, value, choose, settings, paintable, close, children }: {
   options: SubtitleOption[];
   value: string;
   choose: (id: string) => void;
-  visible: boolean;
-  show: (next: boolean) => void;
-  colour: boolean;
-  paint: (next: boolean) => void;
+  settings: ReturnType<typeof useSubtitleSettings>;
   paintable: boolean;
   close: () => void;
   children?: ReactNode;
@@ -111,8 +131,8 @@ export function SubtitlePanel({ options, value, choose, visible, show, colour, p
         ))}
       </div>
       <div>
-        <PanelSwitch label="表示" on={visible} change={show} />
-        <PanelSwitch label="未習得に色" on={paintable && colour} change={paint} disabled={!paintable} />
+        <PanelSwitch label="表示" on={settings.visible} change={settings.show} />
+        <PanelSwitch label="未習得に色" on={paintable && settings.colour} change={settings.paint} disabled={!paintable} />
       </div>
       {children && <div>{children}</div>}
     </div>
@@ -191,10 +211,8 @@ export function Transcript({ lines, current, group, colour, busy, empty, jump, i
               <time>{clock(line.start)}</time>
               <span data-caption-text="">{words(line.parts, colour)}</span>
             </button>
-            <button type="button" aria-label={clock(line.start) + " のカードを作成"} disabled={busy}
-              onClick={event => add(i, event.shiftKey)}>
-              <Icon name="add" />
-            </button>
+            <IconButton icon="add" label={clock(line.start) + " のカードを作成"} disabled={busy}
+              onClick={event => add(i, event.shiftKey)} />
           </div>
         ))}
       </div>
@@ -219,7 +237,7 @@ const paths = {
   fullscreen: "M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4",
 };
 
-export function Icon({ name }: { name: keyof typeof paths }) {
+function Icon({ name }: { name: keyof typeof paths }) {
   return (
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill={name === "play" ? "currentColor" : "none"}
       stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -227,3 +245,10 @@ export function Icon({ name }: { name: keyof typeof paths }) {
     </svg>
   );
 }
+
+export function IconButton({ icon, label, ...props }: ComponentProps<"button"> & { icon: keyof typeof paths; label: string }) {
+  return <button type="button" aria-label={label} {...props}><Icon name={icon} /></button>;
+}
+
+export const mineLabel = (group: Group | undefined, line: boolean) =>
+  group ? "選択した行のカードを作成" : line ? "カードを作成" : "直前の5秒からカードを作成";
