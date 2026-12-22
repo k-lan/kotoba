@@ -21,7 +21,7 @@ pnpm check
 
 Use `useEffect` only to synchronize with external systems such as playback, browser events and timers. Register each named effect in `externalEffects` in `tools/checker.mjs`. Derive values during render, handle user actions in event handlers and use React Query for data fetching.
 
-Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required.
+Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required. To work with the shared preview database instead, see [Previews](#previews).
 
 The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, Node tests and the production bundle. GitHub Actions also runs the Python sentence analysis tests in parallel.
 
@@ -216,13 +216,37 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 
 ### Previews
 
-`cloudflare.config.ts` returns separate bindings when `isPreview` is true. A Preview gets the three provider keys, `AZURE_SPEECH_REGION` and the web assets. It has no `DB`, `MEDIA` or `AI` binding, so it can't read or change cards, sessions or recordings. `pnpm check` builds the Preview configuration and fails if a binding is added or a preview URL is enabled.
+A Preview runs a branch of the app on its own `workers.dev` address. All Previews, and `pnpm dev:shared` on your computer, use one shared preview database (`kotoba-preview`) and bucket (`kotoba-preview-media`). The live library is never bound to either. The IDs live in `previews.ts`. None of them is secret.
 
-- Preview URLs stay off through `previewUrls: false` and `workersDev: false`. A Preview upload follows the setting already on the Worker.
-- A Preview can't be used as a working copy of the app yet. The Worker answers only `https://fluffest.com` and needs `DB` to check a session. Testing in a Preview needs its own database, sign-in origin and protected URL.
-- Code in a Preview can use the real keys and spends the same free allowances. Upload only branches you trust.
+- **Sign-in:** Cloudflare Access protects every Preview address, so Previews need no passkey or invitation. The Worker also checks the signed Access token against `accessTeam` and `accessAudience` and answers 403 without a valid one. An empty value keeps every Preview closed. **ログアウト** has no effect there because Access holds the sign-in.
+- **Bindings:** `cloudflare.config.ts` returns separate bindings when `isPreview` is true. A Preview gets the three provider keys, `AZURE_SPEECH_REGION`, `AI` and the web assets, plus the preview database and bucket. It has no hourly timer. `pnpm check` builds the Preview configuration and fails if a binding is added or the live database or bucket is used.
+- **Addresses:** `previewUrls: true` also gives each production version its own address. The production Worker answers only `https://fluffest.com`, so those return 404.
+- **Shared data:** every branch and computer sees the same cards. Use synthetic data only. A migration applied for one branch affects all of them.
+- Code in a Preview can use the real keys and spends the same allowances. Upload only branches you trust.
 - A service binding always calls the deployed Worker, so `pnpm samples` reaches production and never a Preview.
 - Don't add keys to **Previews Base** in the dashboard. The bindings come from the configuration file.
+
+#### Local development with the preview database
+
+`pnpm dev` keeps its in-memory sample deck. `pnpm dev:shared` serves the same interface with live reload, but reads and writes the preview database and bucket. Run `./node_modules/.bin/cf auth login` once first. It accepts requests only from this computer and has no provider keys, so translation, speech and suggestions stay unavailable.
+
+`pnpm preview:database` applies pending migrations to the preview database and adds the sample deck if it has no cards. It stops unless the database is named `kotoba-preview`. Run it after adding a migration. Never run `cf d1 migrations apply` on the live database: its migrations were applied by hand, so the command would run them all again.
+
+#### First-time setup
+
+1. Create the storage, then put the database ID in `previews.ts`:
+
+   ```sh
+   ./node_modules/.bin/cf auth login
+   ./node_modules/.bin/cf d1 create --name kotoba-preview
+   ./node_modules/.bin/cf r2 buckets create --name kotoba-preview-media
+   pnpm preview:database
+   ```
+
+2. In **Workers & Pages → kotoba → Access**, choose **Protect this Worker behind Access**, then **Previews only**, with a policy that allows only your email. This needs Zero Trust on the account.
+3. In **Zero Trust → Access controls → Applications**, open that application and copy its **Application Audience (AUD) Tag** to `accessAudience`. Set `accessTeam` to the part of your team domain before `.cloudflareaccess.com`.
+4. Deploy `main` once. This turns on Preview addresses.
+5. In **kotoba → Settings → Builds**, set up Worker Previews and enable preview builds. Keep the build command and set the preview command to `./node_modules/.bin/cf previews deploy --mode release`. Cloudflare says this switch can't be reversed. To upload one by hand instead, run `node tools/check.mjs --web` and then the preview command.
 
 ### Prerequisites
 

@@ -5,6 +5,8 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "vite",
+    "dev:shared": "vite --mode shared",
+    "preview:database": "node tools/dev/shared/database.mjs",
     "samples": "vite --config tools/samples/vite.config.mjs",
     "clean": "node tools/clean.mjs",
     "desktop:bundle": "vite build && node tools/desktop/build.mjs",
@@ -46,6 +48,7 @@
     "@tanstack/react-router": "^1.171.0",
     "ai": "7.1.15",
     "clsx": "^2.1.1",
+    "jose": "6.3.1",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

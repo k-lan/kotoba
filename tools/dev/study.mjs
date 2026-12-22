@@ -1,4 +1,4 @@
-import { loadEnv } from "vite";
+import { createServer, loadEnv } from "vite";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
@@ -61,6 +61,7 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
     throw error;
   }
   return {
+    DB,
     close() {
       packs.clear();
       DB.sql.close();
@@ -72,15 +73,32 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
   };
 }
 
-export function devStudy(server) {
-  const modelConfig = loadEnv(server.config.mode, process.cwd(), "ANTHROPIC_");
-  const fixture = studyFixture({ sample: true, modelConfig });
+async function sharedStudy() {
+  const server = await createServer({ configFile: "tools/dev/shared/vite.config.mjs", mode: "development" });
+  await server.listen();
+  const local = server.resolvedUrls.local[0].slice(0, -1);
+  return {
+    close: () => server.close(),
+    async handle(request) {
+      const { pathname, search } = new URL(request.url);
+      const headers = { origin: local };
+      const type = request.headers.get("Content-Type");
+      if (type) headers["Content-Type"] = type;
+      return fetch(local + pathname + search, { method: "POST", headers, body: await request.arrayBuffer() });
+    },
+  };
+}
+
+export async function devStudy(server) {
+  const shared = server.config.mode === "shared";
+  const modelConfig = shared ? {} : loadEnv(server.config.mode, process.cwd(), "ANTHROPIC_");
+  const fixture = shared ? await sharedStudy() : studyFixture({ sample: true, modelConfig });
   server.httpServer?.once("close", fixture.close);
   server.middlewares.use(async (req, res, next) => {
     if (req.method !== "POST") return next();
     if (req.url === "/logout") return res.writeHead(204).end();
     if (!req.url.startsWith("/api/")) return next();
-    if (req.url.startsWith("/api/expressions") && modelConfig.ANTHROPIC_API_KEY &&
+    if ((shared || req.url.startsWith("/api/expressions") && modelConfig.ANTHROPIC_API_KEY) &&
         (req.headers.origin !== "http://" + req.headers.host ||
           !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
       return res.writeHead(403).end();

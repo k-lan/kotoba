@@ -19,7 +19,7 @@ export default async ({mode, command}) => {
     build: { reportCompressedSize:false, outDir:"../.build/web",emptyOutDir:true },
     plugins: [tailwindcss(), dictionary(), dictionaryPieces(), {name:"dev-study",apply:"serve",async configureServer(server) {
       const { devStudy } = await import("./tools/dev/study.mjs");
-      devStudy(server);
+      await devStudy(server);
     }}],
     server: {
       fs: {
