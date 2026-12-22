@@ -27,6 +27,7 @@ export function azureWords(result) {
   const words = [];
   for (const phrase of result.phrases) {
     if (!phrase.text?.trim() && !phrase.words?.length) continue;
+    if (phrase.text && /^[\p{P}\s]+$/u.test(phrase.text)) continue;
     const texts = align(phrase);
     const initial = words.length;
     let prefix = "";

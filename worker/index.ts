@@ -3,8 +3,8 @@ import { guardPreview, previewData } from "./preview.ts";
 import { readKey } from "./keys.ts";
 import { active } from "./daily.ts";
 import { generated, type Env as Bindings } from "./generated.ts";
-import { quickTranslation, translationModel } from "./translate.ts";
-import { subtitleBreaks, transcribe } from "./subtitles.ts";
+import { quickTranslation, translationModel, subtitleModel } from "./translate.ts";
+import { subtitleLines, transcribe } from "./subtitles.ts";
 import { chooseWords } from "./words.ts";
 import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
@@ -56,7 +56,8 @@ async function route(request: Request, env: Env, guard?: Guard) {
     if (path === api.logout) return logout(request, DB);
     if (path === api.translate) return quickTranslation(env.AI, request);
     if (path === api.speech) return transcribe({ ...env, AZURE_SPEECH_KEY: await readKey(env, "AZURE_KEY") }, request);
-    if (path === api.subtitleBreaks) return subtitleBreaks(env.AI, request);
+    if (path === api.subtitleLines)
+      return subtitleLines(subtitleModel({ ANTHROPIC_API_KEY: await readKey(env, "ANTHROPIC_KEY") }), request);
     if (path === api.wordSenses) return chooseWords({ GEMINI_API_KEY: await readKey(env, "GEMINI_KEY") }, request);
     if (path === api.expressions)
       return expressions(DB, request, translationModel({ ...env, ANTHROPIC_API_KEY: await readKey(env, "ANTHROPIC_KEY") }));

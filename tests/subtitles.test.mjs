@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { mkdtemp, rm } from "node:fs/promises";
-import { groupWords, suggestBreaks } from "../tools/mining/group.mjs";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { groupWords, writeLines } from "../tools/mining/group.mjs";
 import { transcribe } from "../worker/subtitles.ts";
 import { azureWords } from "../tools/mining/speech.mjs";
 import { subtitleService } from "../tools/desktop/subtitles.mjs";
@@ -18,8 +18,8 @@ const words = [
   ["次は予約しようって", 9.9, 11.4], ["言ってたんだけど、", 11.4, 12.54], ["もう売り切れてたの。", 12.72, 13.98],
 ].map(([text, start, end]) => ({ text, start, end }));
 
-test("short answers, dependent clauses and natural pauses survive inaccurate model suggestions", () => {
-  const cues = groupWords(words, 14.15, new Set([6, 12]));
+test("local grouping keeps short answers, dependent clauses and natural pauses", () => {
+  const cues = groupWords(words, 14.15);
   assert.deepEqual(cues.map(c => c.text), [
     "昨日さ、友達と映画見に行ったんだよね。", "そしたら、めちゃくちゃ混んでて、結局入れなかったんだよ。",
     "え、本当に？", "うん、", "次は予約しようって言ってたんだけど、もう売り切れてたの。",
@@ -41,7 +41,7 @@ test("punctuation prefixed to a timed number ends the preceding sentence even on
   assert.deepEqual(cues.map(c => c.text), ["明日は休みです。", "3日後に会おう。"]);
   assert.ok(cues[0].end < 1.9 && cues[1].start <= 1.9);
   assert.equal(timed[1].text, "。3");
-  assert.deepEqual(groupWords(timed, 4, new Set([1])), cues);
+  assert.deepEqual(groupWords(timed, 4, [[0], [1, 2]]), cues);
 });
 
 test("hesitations do not strand a verb or a particle, and long sentences split at a comma", () => {
@@ -66,26 +66,21 @@ test("speaker changes, overlapping speech, pauses, quotations and malformed time
     { text: "そうだよ", start: 3.1, end: 4, speaker: 2 },
     { text: "あのさ", start: 6, end: 7, speaker: 2 },
   ];
-  const cues = groupWords(line, 7, new Set([1]));
+  const cues = groupWords(line, 7);
   assert.deepEqual(cues.map(c => c.text), ["「本当？」って聞いた", "そうだよ", "あのさ"]);
-  assert.equal(cues[0].end, cues[1].start);
+  assert.ok(cues[0].end >= 3.2 && cues[1].start <= 3.1);
   for (const start of [NaN, -1, 1.5, 10])
     assert.throws(() => groupWords([...line, { start, end: 9, text: "失敗" }], 10));
 });
 
-test("long unpunctuated monologues preserve every fragment, without making batch edges mandatory", async () => {
+test("local grouping keeps every word of a long unpunctuated monologue", () => {
   const many = Array.from({ length: 666 }, (_, i) => ({
     text: ["何度も", "考えた", "んだけど、", "まだ", "わからない"][i % 5],
     start: i * 0.4, end: i * 0.4 + 0.35,
   }));
-  const signal = new AbortController().signal;
-  const hints = await suggestBreaks(many, async parts => [parts.length], signal, () => {});
-  assert.equal(hints.size, 0);
-  const cues = groupWords(many, 270, hints);
+  const cues = groupWords(many, 270);
   assert.equal(cues.map(c => c.text).join(""), many.map(w => w.text).join(""));
   assert.ok(cues.every(c => c.end - c.start < 10.3 && c.text.length <= 60));
-  for (const ends of [[3, 1, 13], [0, 13], [1, 1, 13], [1.1, 13], [], ["13"]])
-    await assert.rejects(suggestBreaks(words, async () => ends, signal, () => {}));
 });
 
 test("Azure requests verbatim Japanese with speakers and word timings and restores matching punctuation", async t => {
@@ -123,6 +118,11 @@ test("Azure requests verbatim Japanese with speakers and word timings and restor
   assert.throws(() => azureWords({ phrases: [{ text: "だめ" }] }));
 });
 
+const replies = [
+  "A: 昨日さ、友達と映画見に行ったんだよね。", "A: そしたら、めちゃくちゃ混んでて、結局入れなかったんだよ。",
+  "A: え、本当に？", "A: うん、", "A: 次は予約しようって言ってたんだけど、もう売り切れてたの。",
+];
+
 async function fixture(t, overrides = {}) {
   const cache = await mkdtemp(join(tmpdir(), "synthetic-cues-"));
   t.after(() => rm(cache, { recursive: true, force: true }));
@@ -130,10 +130,11 @@ async function fixture(t, overrides = {}) {
   const service = subtitleService({
     available: async () => true, cache, confirm: async () => true, extract: async () => { calls.push("audio"); return { audio: Buffer.alloc(1) }; },
     recognize: async () => { calls.push("speech"); return words; },
-    suggest: async () => { calls.push("group"); return [4, 7, 9, 13]; },
+    parse: reply => reply,
+    suggest: async () => { calls.push("group"); return replies; },
     ...overrides,
   });
-  return { ...service, calls };
+  return { ...service, calls, cache };
 }
 
 test("cache avoids duplicate uploads and explicit refresh requires a new confirmation", async t => {
@@ -151,7 +152,7 @@ test("cache avoids duplicate uploads and explicit refresh requires a new confirm
 
 test("incomplete subtitles reopen locally until an explicit grouping retry succeeds", async t => {
   let attempt = 0;
-  const app = await fixture(t, { suggest: async () => ++attempt < 3 ? [] : [13] });
+  const app = await fixture(t, { suggest: async () => { if (++attempt < 3) throw new Error("HTTP 503"); return replies; } });
   const fallback = await app.request(request);
   assert.equal(fallback.localGrouping, true);
   assert.deepEqual(await app.request(request), fallback);
@@ -182,8 +183,8 @@ test("grouping retry never starts a transcription when the cache is missing or m
 test("cancelling grouping leaves the saved words available without another request", async t => {
   const ready = Promise.withResolvers();
   let attempts = 0;
-  const app = await fixture(t, { suggest: async (parts, signal) => {
-    if (++attempts > 1) return [parts.length];
+  const app = await fixture(t, { suggest: async (section, signal) => {
+    if (++attempts > 1) return replies;
     ready.resolve();
     await new Promise(resolve => signal.addEventListener("abort", resolve));
     signal.throwIfAborted();
@@ -219,7 +220,7 @@ test("cancellation and leaving the page stop work, with no new requests from unt
     assert.ok((await app.fromYoutube(url, { ...request, kind: "subtitles" })).error);
 });
 
-test("two Macs send audio and fragments to the same authenticated service without a provider credential", async t => {
+test("two Macs send audio and the transcript to the same authenticated service without a provider credential", async t => {
   let uploads = 0;
   const root = await mkdtemp(join(tmpdir(), "synthetic-macs-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -245,9 +246,9 @@ test("two Macs send audio and fragments to the same authenticated service withou
             { text: "行くよ", offsetMilliseconds: 620, durationMilliseconds: 390 },
           ] }] });
         }
-        assert.equal(req.url, "kotoba://library/api/subtitle-breaks");
-        assert.deepEqual(await req.json(), ["今", "行くよ。"]);
-        return Response.json([2]);
+        assert.equal(req.url, "kotoba://library/api/subtitle-lines");
+        assert.deepEqual(await req.json(), { before: "", transcript: "A: 今行くよ。", after: "" });
+        return Response.json(["A: 今行くよ。"]);
       },
     });
     for (let i = 0; i < 2; i++) {
@@ -293,12 +294,12 @@ test("a brief reply stands alone and shared cuts move into real silence, even if
     { text: "じゃあ後で聞こう。", start: 0.9, end: 2.8 },
     { text: "今は忙しいし。", start: 2.8, end: 4 },
   ];
-  const cues = groupWords(reply, 5, new Set(), [[0.49, 0.89], [2.5, 2.76]]);
+  const cues = groupWords(reply, 5, undefined, [[0.49, 0.89], [2.5, 2.76]]);
   assert.equal(cues.length, 3);
   assert.equal(cues[0].text, "へえ、");
   assert.ok(cues[1].end > 2.5 && cues[1].end <= cues[2].start && cues[2].start < 2.76);
   const distant = [[0, 0.1], [1.5, 1.9], [3.21, 3.44]];
-  assert.deepEqual(groupWords(reply, 5, new Set(), distant), groupWords(reply, 5));
+  assert.deepEqual(groupWords(reply, 5, undefined, distant), groupWords(reply, 5));
 });
 
 test("an emphatic ending and a new question can separate, while a quoted continuation stays together", () => {
@@ -306,28 +307,10 @@ test("an emphatic ending and a new question can separate, while a quoted continu
     { text: "もう言ったって、", start: 0.1, end: 1.35 },
     { text: "それどういう意味？", start: 1.35, end: 2.7 },
   ];
-  assert.equal(groupWords(line, 3, new Set(), [[1.29, 1.41]]).length, 2);
+  assert.equal(groupWords(line, 3, undefined, [[1.29, 1.41]]).length, 2);
   assert.equal(groupWords(line, 3).length, 1);
   line[1].text = "聞いたんだけど。";
-  assert.equal(groupWords(line, 3, new Set(), [[1.29, 1.41]]).length, 1);
-});
-
-test("clear, short lines skip inference and compact Qwen indices map back to original character times", async () => {
-  const signal = new AbortController().signal;
-  const easy = [{ start: 0, end: 0.8, text: "またね。" }];
-  assert.equal((await suggestBreaks(easy, assert.fail, signal, () => {})).size, 0);
-  const text = "昨日の夜はよく眠れたかな今日は早く出よう";
-  const timed = [...text].map((c, i) => {
-    const start = 0.18 * i + (i >= 12 ? 0.45 : 0);
-    return { text: c, start, end: start + 0.17 };
-  });
-  const hints = await suggestBreaks(timed, async parts => {
-    assert.ok(parts.length < timed.length);
-    assert.equal(parts.join("").replace("~", ""), text);
-    return [parts.findIndex(t => t.startsWith("~")), parts.length];
-  }, signal, () => {});
-  assert.deepEqual([...hints], [12]);
-  assert.deepEqual(groupWords(timed, 6, hints).map(c => c.text), [text.slice(0, 12), text.slice(12)]);
+  assert.equal(groupWords(line, 3, undefined, [[1.29, 1.41]]).length, 1);
 });
 
 test("word questions reach Gemini with a none option and weak or invalid answers are dropped", async () => {
@@ -374,4 +357,115 @@ test("word answers are cached across restarts and rate limits are retried", asyn
   assert.deepEqual(sent, [[{ target: "行った" }, { target: "雨" }], [{ target: "通った" }]]);
   const failed = senseCache({ path: join(dir, "other.json"), send: async () => new Response(null, { status: 503 }), pause: 1 });
   assert.equal((await failed([{ target: "行った" }])).status, 503);
+});
+
+test("a paid transcript that cannot be read is kept, logged and reused without another upload", async t => {
+  const logged = [];
+  let broken = true;
+  const app = await fixture(t, {
+    log: (video, stage, error) => logged.push([video, stage, error.message]),
+    parse: reply => {
+      if (broken) throw new Error("Missing speech times");
+      return reply;
+    },
+  });
+  const failed = await app.request(request);
+  assert.match(failed.error, /保存しました/);
+  assert.deepEqual(logged, [[id, "文字起こしを保存中", "Missing speech times"]]);
+  assert.deepEqual(app.calls, ["audio", "speech"]);
+  assert.deepEqual(await readdir(app.cache), [id + ".received.json"]);
+  broken = false;
+  assert.equal((await app.request(request)).cues.length, 5);
+  assert.deepEqual(app.calls, ["audio", "speech", "group"]);
+  assert.deepEqual(await readdir(app.cache), [id + ".ja.mai25.json"]);
+});
+
+test("an unreadable saved transcript asks before paying again", async t => {
+  let asked = 0;
+  const app = await fixture(t, { confirm: async () => ++asked === 1, parse: () => { throw new Error("Invalid timed transcript"); } });
+  await app.request(request);
+  assert.ok((await app.request(request)).error);
+  assert.equal(asked, 2);
+  assert.deepEqual(app.calls, ["audio", "speech"]);
+});
+
+test("a phrase of stray punctuation without a duration does not reject the transcript", () => {
+  const word = (text, offsetMilliseconds, durationMilliseconds) => ({ text, offsetMilliseconds, durationMilliseconds });
+  const spoken = (offset, text) => ({ speaker: 0, text, words: [word(text, offset, 400)] });
+  const stray = { speaker: 1, text: "。", words: [word("。", 700, 0)] };
+  assert.deepEqual(azureWords({ phrases: [spoken(100, "雨だ"), stray, spoken(900, "そうだね")] }).map(w => w.text), ["雨だ", "そうだね"]);
+  assert.throws(() => azureWords({ phrases: [{ speaker: 0, text: "雨", words: [word("雨", 100, 0)] }] }), /Missing speech times/);
+});
+
+test("overlapping speakers each keep a whole subtitle, with silences and speakers shown to the model", async () => {
+  const talk = [
+    ["駅まで行くけ", 0.5, 2, 0], ["う", 2.02, 2.1, 1], ["ど、", 2.12, 2.2, 0], ["んうん。", 2.22, 2.6, 1],
+    ["雨", 3.6, 4, 0], ["だね。", 4, 4.5, 0],
+  ].map(([text, start, end, speaker]) => ({ text, start, end, speaker }));
+  const signal = new AbortController().signal;
+  const lines = await writeLines(talk, async ({ transcript }) => {
+    assert.equal(transcript, "A: 駅まで行くけ\nB: う\nA: ど、\nB: んうん。\nA: (1.0)雨だね。");
+    return ["A: 駅まで行くけど、", "B: うんうん。", "A: 雨だね。"];
+  }, signal, () => {});
+  assert.deepEqual(lines, [[0, 2], [1, 3], [4, 5]]);
+  const cues = groupWords(talk, 6, lines);
+  assert.deepEqual(cues.map(c => c.text), ["駅まで行くけど、", "うんうん。", "雨だね。"]);
+  assert.ok(cues[0].end >= 2.2 && cues[1].start <= 2.02 && cues[1].end <= cues[2].start);
+  const pause = [{ text: "あの、", start: 0, end: 0.5 }, { text: "ね。", start: 1.1, end: 1.4 }];
+  await writeLines(pause, async ({ transcript }) => (assert.equal(transcript, "A: あの、(0.6)ね。"), ["A: あの、ね。"]), signal, () => {});
+});
+
+test("a wrong speaker label can be corrected, and a line nobody said is dropped", async () => {
+  const talk = [
+    ["明日は", 0, 0.5, 0], ["休み", 0.6, 1, 1], ["だよ。", 1, 1.4, 0], ["はい、", 2, 2.3, 2], ["お-", 2.6, 2.8, 1], ["おめでとう。", 2.9, 3.6, 1],
+  ].map(([text, start, end, speaker]) => ({ text, start, end, speaker }));
+  const reply = ["A: 明日は休みだよ。", "B: はい、", "B: はい、", "B: おーおめでとう。"];
+  const lines = await writeLines(talk, async () => reply, new AbortController().signal, () => {});
+  assert.deepEqual(groupWords(talk, 4, lines).map(c => c.text), ["明日は休みだよ。", "はい、", "お-おめでとう。"]);
+});
+
+test("a reply that adds, drops, corrects or reorders speech is never used", async () => {
+  const signal = new AbortController().signal;
+  const spoken = words.map(w => w.text).join("");
+  const local = groupWords(words, 14.15);
+  for (const lines of [
+    null, [], replies.slice(1), [...replies, "A: おまけ。"], replies.toReversed(), replies.map(l => l.replace("めちゃくちゃ", "とても")),
+    replies.map(l => l.slice(3)), replies.map(l => l.replace("A:", "B:")), ["A: 昨日", "A: " + spoken.slice(2)],
+  ]) {
+    const result = await writeLines(words, async () => lines, signal, () => {});
+    assert.deepEqual(groupWords(words, 14.15, result), local);
+  }
+  const own = await writeLines(words, async () => ["A: 昨日さ", "A: " + spoken.slice(4).replaceAll("、", "")], signal, () => {});
+  assert.equal(groupWords(words, 14.15, own).map(c => c.text).join(""), spoken);
+});
+
+test("sections are asked together, a changed one is asked again in halves, and a failure stops the rest", async () => {
+  const many = Array.from({ length: 1500 }, (_, i) => ({ text: i % 5 === 4 ? "た。" : "考え", start: i * 0.5, end: i * 0.5 + 0.4 }));
+  const signal = new AbortController().signal;
+  const shown = [];
+  let waiting = 0;
+  let together = 0;
+  let asked = 0;
+  const answer = ({ transcript }) => transcript.replace(/^A: /, "").replace(/\(\d\.\d\)/g, "").split(/(?<=。)/).map(l => "A: " + l);
+  const lines = await writeLines(many, async section => {
+    const first = ++asked === 1;
+    together = Math.max(together, ++waiting);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    waiting--;
+    return first ? ["A: 違う。"] : answer(section);
+  }, signal, n => shown.push(n));
+  assert.ok(together > 1 && together <= 20);
+  assert.equal(asked, together + 2);
+  assert.deepEqual(lines.flat(), many.map((_, i) => i));
+  assert.equal(lines.length, 300);
+  assert.deepEqual(shown, shown.toSorted((a, b) => a - b));
+  assert.equal(shown.at(-1), 100);
+  let stopped;
+  await assert.rejects(writeLines(many, async (section, active) => {
+    if (!section.after) throw new Error("HTTP 503");
+    await new Promise(resolve => active.addEventListener("abort", resolve));
+    stopped = true;
+    active.throwIfAborted();
+  }, signal, () => {}), /503/);
+  assert.ok(stopped);
 });
