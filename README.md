@@ -11,13 +11,29 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 
 ## Development
 
-Use Node 24 and pnpm 11.25.0.
+```sh
+./run dev
+./run check
+./run control --help
+```
+
+`./run` runs any pnpm command with Node 24 and the pinned pnpm, and downloads either one if it's missing. [AGENTS.md](AGENTS.md) lists the commands. Claude Code sessions also get both on their PATH from `.claude/settings.json`.
+
+### Testing the apps
+
+`./run control` opens the app or website with sample data and drives it one command at a time: read the screen, click, press keys, load a video, take a screenshot. Agents follow [the verification skill](.claude/skills/verify-kotoba/SKILL.md), which maps each feature to the commands that prove it.
+
+`tools/dev/electron.cjs` starts the real main process and redirects fluffest.com to an in-memory Worker and YouTube to a stand-in page, so it needs no sign-in or network and can't reach the real library. Passkey sign-in, real YouTube and the installed app aren't covered. FFmpeg and ffprobe are required.
+
+`./run mine` lets the browser version open MKVs by running the desktop media code in the dev server. It is never part of a build.
+
+On Linux, including cloud sessions, install these first. `./run` then starts a virtual display by itself:
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm dev
-pnpm check
+apt-get install -y xvfb xauth ffmpeg fonts-noto-cjk libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6
 ```
+
+On Ubuntu 24.04 and later, use `libgtk-3-0t64` and `libasound2t64`.
 
 Use `useEffect` only to synchronize with external systems such as playback, browser events and timers. Register each named effect in `externalEffects` in `tools/checker.mjs`. Derive values during render, handle user actions in event handlers and use React Query for data fetching.
 
@@ -47,11 +63,11 @@ Open an entry for its own page with the suggestions and terms. Tap a word in a J
 
 Open **~/Applications/復習.app**. A packaged launch requests a compatible interface from the authenticated fluffest.com deployment. About 復習 shows the interface build and whether it came from fluffest.com or the bundled fallback. The session keeps that interface until relaunch. The fallback also handles initial passkey sign-in, network failure, and dictionary version mismatches. The hosted library still requires a connection.
 
-Run `pnpm desktop` for local interface development. For changes to Electron, its bridge, the YouTube overlay or packaged dictionary, quit the app and run `pnpm desktop:build` on macOS. It packages and ad-hoc signs the native shell for the current CPU, verifies it, installs it in ~/Applications and sends the previous copy to Trash. This personal build has no Developer ID or notarization.
+Run `./run app` for local development with sample data, or `./run desktop` to use the live library. For changes to Electron, its bridge, the YouTube overlay or packaged dictionary, quit the app and run `pnpm desktop:build` on macOS. It packages and ad-hoc signs the native shell for the current CPU, verifies it, installs it in ~/Applications and sends the previous copy to Trash. This personal build has no Developer ID or notarization.
 
 Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker outputs, the local dictionary cache under `.build/`, and generated Cloudflare output and types. This leaves dependencies, local extensions, private data and the installed app in place. Run `pnpm check` again before a prebuilt deployment.
 
-Both the development and packaged desktop apps use the live library at `https://fluffest.com`. Use `pnpm dev` in a browser for the synthetic deck. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.
+`./run desktop` and the packaged app use the live library at `https://fluffest.com`. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.
 
 Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 

@@ -5,6 +5,9 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "vite",
+    "mine": "vite --mode mine",
+    "app": "pnpm desktop:bundle && node tools/dev/app.mjs",
+    "control": "node tools/dev/control.mjs",
     "samples": "vite --config tools/samples/vite.config.mjs",
     "clean": "node tools/clean.mjs",
     "desktop:bundle": "vite build && node tools/desktop/build.mjs",

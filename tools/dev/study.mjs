@@ -4,7 +4,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
 import { origin } from "../../worker/auth.ts";
 import worker from "../../worker/index.ts";
+import { api } from "../../src/contracts.ts";
 import { memoryD1 } from "./d1.mjs";
+import { answer } from "./http.mjs";
+import { lines, picture, speech } from "./media.mjs";
 
 const stored = { ANTHROPIC_API_KEY: "ANTHROPIC_KEY", AZURE_SPEECH_KEY: "AZURE_KEY" };
 
@@ -72,25 +75,47 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
   };
 }
 
-export function devStudy(server) {
-  const modelConfig = loadEnv(server.config.mode, process.cwd(), "ANTHROPIC_");
+async function listening(fixture) {
+  for (const [i, { text, target, definition }] of lines.slice(0, 3).entries()) {
+    const form = new FormData();
+    for (const [name, value] of Object.entries({ ja: text, target, definition })) form.set(name, value);
+    form.set("audio", new File([speech(i)], "sentence.mp3", { type: "audio/mpeg" }));
+    form.set("image", new File([picture(i)], "sentence.png", { type: "image/png" }));
+    const body = await new Response(form).blob();
+    const response = await fixture.handle(new Request(origin + api.create, {
+      method: "POST", body, headers: { Origin: origin, "Content-Type": body.type, "Content-Length": String(body.size) },
+    }));
+    if (!response.ok) throw new Error("Sample card " + i + " failed: " + response.status);
+  }
+}
+
+export async function sampleLibrary(modelConfig = {}) {
   const fixture = studyFixture({ sample: true, modelConfig });
-  server.httpServer?.once("close", fixture.close);
-  server.middlewares.use(async (req, res, next) => {
-    if (req.method !== "POST") return next();
-    if (req.url === "/logout") return res.writeHead(204).end();
-    if (!req.url.startsWith("/api/")) return next();
-    if (req.url.startsWith("/api/expressions") && modelConfig.ANTHROPIC_API_KEY &&
-        (req.headers.origin !== "http://" + req.headers.host ||
-          !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
-      return res.writeHead(403).end();
-    }
-    try {
-      const response = await fixture.handle(new Request(origin + req.url, {
-        method: "POST", headers: { ...req.headers, origin }, body: req, duplex: "half",
-      }));
-      res.writeHead(response.status, Object.fromEntries(response.headers));
-      res.end(Buffer.from(await response.arrayBuffer()));
-    } catch (error) { next(error); }
-  });
+  await listening(fixture);
+  return {
+    close: fixture.close,
+    async serve(req, res) {
+      if (req.method !== "POST") return false;
+      if (req.url === api.logout) {
+        res.writeHead(204).end();
+        return true;
+      }
+      if (!req.url.startsWith("/api/")) return false;
+      if (req.url.startsWith(api.expressions) && modelConfig.ANTHROPIC_API_KEY &&
+          (req.headers.origin !== "http://" + req.headers.host ||
+            !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
+        res.writeHead(403).end();
+        return true;
+      }
+      await answer(req, res, origin, fixture.handle, { origin });
+      return true;
+    },
+  };
+}
+
+export async function devStudy(server) {
+  const library = await sampleLibrary(loadEnv(server.config.mode, process.cwd(), "ANTHROPIC_"));
+  server.httpServer?.once("close", library.close);
+  server.middlewares.use((req, res, next) =>
+    library.serve(req, res).then(served => served || next(), next));
 }

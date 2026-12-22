@@ -1,27 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    {
-      "name": "kotoba",
-      "runtimeExecutable": "/Users/kaelan/.nvm/versions/node/v24.23.0/bin/node",
-      "runtimeArgs": [
-        "node_modules/vite/bin/vite.js",
-        "--port",
-        "5173",
-        "--strictPort"
-      ],
-      "port": 5173
-    },
-    {
-      "name": "kotoba-b",
-      "runtimeExecutable": "/Users/kaelan/.nvm/versions/node/v24.23.0/bin/node",
-      "runtimeArgs": [
-        "node_modules/vite/bin/vite.js",
-        "--port",
-        "5174",
-        "--strictPort"
-      ],
-      "port": 5174
-    }
+    { "name": "kotoba", "runtimeExecutable": "./run", "runtimeArgs": ["dev"], "port": 5173, "autoPort": true },
+    { "name": "kotoba-mine", "runtimeExecutable": "./run", "runtimeArgs": ["mine"], "port": 5183, "autoPort": true }
   ]
 }
