@@ -12,7 +12,7 @@ const bundle = join(folder, productName + ".app");
 const applications = process.env.KOTOBA_APPLICATIONS ?? join(homedir(), "Applications");
 const installed = join(applications, productName + ".app");
 const previous = join(folder, "previous.bundle");
-const running = () => spawnSync("pgrep", ["-f", join(installed, "Contents/MacOS") + "/"]).status !== 1;
+const running = () => spawnSync("pgrep", ["-a", "-f", join(installed, "Contents/MacOS") + "/"]).status !== 1;
 
 async function install() {
   execFileSync("codesign", ["--verify", "--deep", "--strict", bundle]);
