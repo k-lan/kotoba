@@ -10,7 +10,7 @@ import { DictionaryEntry, Results } from "./dictionary-entry.tsx";
 import { useActivity, type Totals } from "./activity.ts";
 import { stored } from "./data.ts";
 import { dictionaryTabs } from "./loading.tsx";
-import { Button, Choices, Crossfade, ListRow, LoadingRows, Placeholder, Retry, Select, smoothly, Toggle } from "../../ui.tsx";
+import { Button, Choices, Crossfade, ListRow, LoadingRows, Placeholder, Retry, Select, smoothly, Toggle, useSearchQuery } from "../../ui.tsx";
 
 type Props = {
   card?: string | undefined;
@@ -79,7 +79,7 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
     return prepareDictionary(progress);
   }, [online, retryDownload]);
   const [text, type] = useState(initial);
-  const [query, ask] = useState(initial.trim());
+  const [query, ask] = useSearchQuery(initial.trim());
   const [tab, select] = useState("検索履歴");
   const [section, browse] = useState("頻出語");
   const [limit, extend] = useState(40);
@@ -134,8 +134,7 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
     request.current++;
     const term = value.trim();
     type(typing ? value : term);
-    if (!term === !query) ask(term);
-    else smoothly(() => ask(term));
+    ask(term);
     filter(false);
     extend(40);
     fail(false);
