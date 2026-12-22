@@ -15,7 +15,8 @@ export function shown(column: string) {
 
 const wanted = `NOT EXISTS (SELECT 1 FROM vocabulary v LEFT JOIN word_marks m ON m.word_id=v.id LEFT JOIN vocabulary_choices x ON x.word_id=v.id
     WHERE v.term=c.target AND (upper(coalesce(m.status,v.source_status)) IN ('KNOWN','IGNORED') OR x.choice='exclude'))
-  AND NOT EXISTS (SELECT 1 FROM cards o JOIN schedules q ON q.card_id=o.id WHERE o.target=c.target AND o.id<>c.id AND q.suspended=0)`;
+  AND NOT EXISTS (SELECT 1 FROM cards o JOIN schedules q ON q.card_id=o.id WHERE o.target=c.target AND o.id<>c.id AND q.suspended=0)
+  AND NOT EXISTS (SELECT 1 FROM observations d WHERE d.kind='cardDeleted' AND d.payload->>'$.word'=c.target)`;
 export const usable = "s.card_id GLOB 'gen-*' AND s.suspended=1 AND s.revision=0 AND " + wanted;
 
 export const practiced = (event: string, attempt: string) =>
@@ -46,7 +47,7 @@ export async function balance(db: D1Database, now = Date.now()) {
   const start = dayStart(now);
   const row = await db.prepare(`SELECT
     (SELECT count(DISTINCT card_id) FROM reviews WHERE reviewed_ms>=?1 AND event_json->>'$.undone' IS NULL AND event_json->>'$.before.state'=0) started,
-    (SELECT count(*) FROM observations WHERE kind IN ('generatedKnown','generatedReject') AND at_ms>=?1 AND payload->>'$.suspended'=0) passed,
+    (SELECT count(*) FROM observations WHERE at_ms>=?1 AND (kind='cardDeleted' OR (kind IN ('generatedKnown','generatedReject') AND payload->>'$.suspended'=0))) passed,
     (SELECT count(*) FROM schedules WHERE suspended=0 AND due_ms<=?2 AND state_json->>'$.state'=0) waiting,
     (SELECT count(*) FROM schedules WHERE suspended=0 AND due_ms<=?2 AND state_json->>'$.state'<>0) due,
     (SELECT max(CASE kind WHEN 'generatedFinished' THEN 1 ELSE 2 END) FROM observations WHERE kind IN ('generatedFinished','generatedCelebrated')) finished`)

@@ -2,6 +2,7 @@ import { api, pagePaths } from "../src/contracts.ts";
 import { guardPreview, previewData } from "./preview.ts";
 import { readKey } from "./keys.ts";
 import { active } from "./daily.ts";
+import { deleted } from "./deleted.ts";
 import { generated, type Env as Bindings } from "./generated.ts";
 import { quickTranslation, translationModel, subtitleModel } from "./translate.ts";
 import { subtitleLines, transcribe } from "./subtitles.ts";
@@ -68,6 +69,7 @@ async function route(request: Request, env: Env, guard?: Guard) {
     if (path === api.progress) return progress(DB);
     if (path === api.profile) return profile(DB,request);
     if (path === api.generated) return generated(env, request);
+    if (path === api.deleted) return deleted(DB, request);
     if (path === api.stats) return stats(DB);
     if (path === api.today && url.searchParams.has("images")) {
       const { results } = await DB.prepare(`SELECT c.image_key name FROM schedules s JOIN cards c ON c.id=s.card_id

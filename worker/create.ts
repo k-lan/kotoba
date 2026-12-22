@@ -24,6 +24,7 @@ export async function savedCards(db: D1Database, url: URL) {
       c.audio_key audio,c.image_key image,c.created_ms created,x.source,x.raw->>'$.startMs' startMs
     FROM cards c JOIN contexts x ON x.id=c.id AND x.card_id=c.id
     WHERE c.rowid<? AND c.id GLOB 'mine-*'
+      AND NOT EXISTS (SELECT 1 FROM observations WHERE kind='cardDeleted' AND payload->>'$.card'=c.id)
     ORDER BY c.rowid DESC LIMIT 21`).bind(cursor).all<SavedCard & { position: number }>();
   const items = results.slice(0, 20).map(({ position, ...card }) => card);
   const next = results.length > items.length ? results[19]?.position ?? null : null;

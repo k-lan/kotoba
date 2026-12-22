@@ -2,11 +2,12 @@ import { api, type CardFields, type CardDraft, type SaveResult } from "../../con
 import { cardForm } from "./card.ts";
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { generate, post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
+import { changeDeleted, generate, post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
 
 export { mediaQuery, statsQuery, type Today };
 export const loadRecentCards = () => import("./recent.tsx");
 export const loadGenerated = () => import("./generated.tsx");
+export const loadDeleted = () => import("./deleted.tsx");
 export const loadStats = () => import("./stats.tsx");
 
 export function interval(ms: number) {
@@ -15,7 +16,7 @@ export function interval(ms: number) {
   return Math.round(ms / 86400000) + "日";
 }
 
-type Undo = { rating?: number; before: Today; eventId?: string; at: number };
+type Undo = { rating?: number; deleted?: boolean; before: Today; eventId?: string; at: number };
 
 export function preview(before: Today): Today {
   const [note, ...upcoming] = before.upcoming ?? [];
@@ -130,12 +131,12 @@ export function useStudy(reviewing: boolean) {
     client.setQueryData(queue.queryKey, next);
     writing.mutate({ before, generation: generation.current, run });
   }
-  function act(rating: number | undefined, send: (card: Today) => Promise<Response>, done: (card: Today) => void) {
+  function act(kind: { rating?: number; deleted?: boolean }, send: (card: Today) => Promise<Response>, done: (card: Today) => void) {
     const current = client.getQueryData(queue.queryKey);
     if (!card?.note || editing.isPending || card.id !== current?.id || card.revision !== current.revision) return;
-    const receipt: Undo = { ...(rating !== undefined && { rating }), before: current, at: performance.now() };
+    const receipt: Undo = { ...kind, before: current, at: performance.now() };
     setLast(receipt);
-    change({ ...preview(current), ...(rating === undefined && { reviewed: current.reviewed }) }, async () => {
+    change({ ...preview(current), ...(kind.rating === undefined && { reviewed: current.reviewed }) }, async () => {
       const result: { eventId: string; next?: Today } = await (await send(card)).json();
       receipt.eventId = result.eventId;
       done(card);
@@ -143,16 +144,19 @@ export function useStudy(reviewing: boolean) {
     });
   }
   function grade(index: number, elapsedMs: number, evidence: object) {
-    act(index, ({ id, revision }) =>
+    act({ rating: index }, ({ id, revision }) =>
       post(api.rate, JSON.stringify({ id, revision, rating: index + 1, elapsedMs, evidence })), ({ id, note }) => {
       if (id.startsWith("mine-") && note?.target)
         void client.invalidateQueries({ queryKey: ["words"], refetchType: "none" });
     });
   }
   function remove(action: "known" | "reject") {
-    act(undefined, ({ id }) => generate({ action, id }), () => {
+    act({}, ({ id }) => generate({ action, id }), () => {
       if (action === "known") expire("words");
     });
+  }
+  function discard() {
+    act({ deleted: true }, ({ id }) => changeDeleted({ action: "delete", id }), () => expire("cards", "deleted"));
   }
   async function celebrated() {
     const current = client.getQueryData(queue.queryKey);
@@ -165,8 +169,8 @@ export function useStudy(reviewing: boolean) {
     if (last.rating === undefined) {
       change(last.before, async () => {
         if (!last.eventId) throw new Error("操作を取り消せませんでした。");
-        await generate({ action: "restore", eventId: last.eventId });
-        expire("words");
+        await (last.deleted ? changeDeleted : generate)({ action: "restore", eventId: last.eventId });
+        expire("words", "cards");
         return undefined;
       });
       return;
@@ -201,6 +205,7 @@ export function useStudy(reviewing: boolean) {
     card,
     grade,
     remove,
+    discard,
     celebrated,
     undo,
     edit,

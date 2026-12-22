@@ -31,7 +31,7 @@ async function vocabulary(db: D1Database, words: Entry[]) {
   const { results: cards } = await db.prepare(`SELECT DISTINCT c.target term FROM cards c JOIN schedules s ON s.card_id=c.id
     WHERE c.target<>'' AND (s.suspended=0 OR (c.id GLOB 'gen-*' AND s.revision=0))`).all<{ term: string }>();
   const { results: events } = await db.prepare(`SELECT kind,payload->>'$.word' word,payload->>'$.ja' ja,at_ms at FROM observations
-    WHERE kind IN ('generatedReject','generatedFailed')`).all<{ kind: string; word: string; ja: string | null; at: number }>();
+    WHERE kind IN ('generatedReject','generatedFailed','cardDeleted')`).all<{ kind: string; word: string; ja: string | null; at: number }>();
   const { steady, struggling } = await learned(db);
   const known = new Set<string>();
   const taken = new Set(cards.map(row => kana(row.term)));
@@ -44,7 +44,8 @@ async function vocabulary(db: D1Database, words: Entry[]) {
   const rejected = new Map<string, string[]>();
   const failed = new Map<string, number>();
   for (const { kind, word, ja, at } of events) {
-    if (kind === "generatedReject") rejected.set(word, [...rejected.get(word) ?? [], ja ?? ""]);
+    if (kind === "cardDeleted") taken.add(kana(word));
+    else if (kind === "generatedReject") rejected.set(word, [...rejected.get(word) ?? [], ja ?? ""]);
     else {
       failed.set(word, (failed.get(word) ?? 0) + 1);
       if (at > Date.now() - day) waiting.add(word);

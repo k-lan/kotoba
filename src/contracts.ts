@@ -10,6 +10,7 @@ export const api = Object.freeze({
   wordChoice: "/api/words/choice",
   word: "/api/word",
   generated: "/api/generated",
+  deleted: "/api/deleted",
   examples: "/api/examples",
   expressions: "/api/expressions",
   translate: "/api/translate",
@@ -45,6 +46,12 @@ export type GeneratedAction =
   | { action: "restore"; eventId: string };
 export type GeneratedCard = { id: string; ja: string; target: string; definition: string; audio: string };
 export type GeneratedState = { on: boolean; ready: GeneratedCard[] };
+
+export type DeletedAction =
+  | { action: "list" }
+  | { action: "delete"; id: string }
+  | { action: "restore"; eventId: string };
+export type DeletedCard = CardFields & { eventId: string; at: number };
 
 export type StudyPath = (typeof api)[keyof typeof api];
 export const maxCardBytes = 8 * 1024 ** 2;
