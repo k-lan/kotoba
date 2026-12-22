@@ -1,9 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Input } from "../../ui.tsx";
-import { label, normalize, wordsQuery } from "./data.ts";
+import { BackButton, Button, Crossfade, Input, ListRow, smoothly, wordButton } from "../../ui.tsx";
+import { key, label, normalize, wordsQuery } from "./data.ts";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
-import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { FileArrowUpIcon } from "@phosphor-icons/react/FileArrowUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -11,8 +10,9 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { XIcon } from "@phosphor-icons/react/X";
-import { directory, expressionsQuery, key, post, type Entry, type Term } from "./directory.ts";
-import { ExpressionsLoading } from "./loading.tsx";
+import { directory, expressionsQuery, post, type Entry } from "./directory.ts";
+import { shortDate } from "./learning.ts";
+import { ExpressionsLoading, TermText } from "./loading.tsx";
 import { readSentence } from "./lexicon.ts";
 
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
@@ -21,9 +21,7 @@ const styleLabels = { casual: "タメ口", polite: "丁寧語", alternative: "�
 const field = "w-full rounded-panel bg-canvas p-3 text-base outline-oak placeholder:text-subtle";
 const tab =
   "min-h-9 rounded-full px-3.5 text-sm text-subtle hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink";
-const word = "rounded-inner hover:bg-ink/10 focus-visible:bg-ink/10 active:bg-oak/20";
 const heading = "mb-1 text-xs font-medium text-oak";
-const date = new Intl.DateTimeFormat("ja-JP", { month: "short", day: "numeric" });
 
 function matches(entry: Entry, query: string) {
   return (
@@ -78,8 +76,7 @@ function Composer({ busy, save }: { busy: boolean; save: (form: HTMLFormElement,
             保存のみ
           </Button>
           <Button type="submit" variant="default" className="text-sm">
-            <SparkleIcon size={17} />
-            提案を見る
+            {suggest}
           </Button>
         </div>
       </fieldset>
@@ -87,23 +84,13 @@ function Composer({ busy, save }: { busy: boolean; save: (form: HTMLFormElement,
   );
 }
 
-function TermText({ term }: { term: Pick<Term, "word" | "reading" | "meaning"> }) {
-  return (
-    <span className="block min-w-0 flex-1 text-left">
-      <span className="font-card text-lg">{term.word}</span>
-      {term.reading !== term.word && <span className="ml-2 text-sm text-subtle">{term.reading}</span>}
-      <span className="block text-sm text-subtle" lang="en">
-        {term.meaning}
-      </span>
-    </span>
-  );
-}
+const suggest = <><SparkleIcon size={17} />提案を見る</>;
 
 function Sentence({ text, lookup }: { text: string; lookup: Lookup }) {
   const parts = useQuery({ queryKey: ["sentence", text], queryFn: () => readSentence(text), staleTime: Infinity });
   return (parts.data ?? [{ text, detail: undefined }]).map(({ text, detail }, i) =>
     detail ? (
-      <button key={i} className={"inline " + word} onClick={(event) => lookup(detail, event.currentTarget)}>
+      <button key={i} className={"inline " + wordButton} onClick={(event) => lookup(detail, event.currentTarget)}>
         {text}
       </button>
     ) : (
@@ -120,12 +107,13 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
   const draftId = useRef(crypto.randomUUID());
   const { mutate: run, isPending: busy } = useMutation({
     mutationFn: (action: () => Promise<void>) => action(),
-    onMutate: () => setMessage(""),
+    onMutate: () => note(""),
     onError: (error) =>
-      setMessage(error instanceof TypeError ? "通信できませんでした。もう一度お試しください。" : error.message),
+      note(error instanceof TypeError ? "通信できませんでした。もう一度お試しください。" : error.message),
     onSettled: () => client.invalidateQueries({ queryKey: expressionsQuery.queryKey }),
   });
   const [message, setMessage] = useState("");
+  const note = (text: string) => smoothly(() => setMessage(text));
   const [practice, setPractice] = useState(false);
   const [adding, setComposing] = useState(false);
   const composing = adding || !entries.length;
@@ -144,27 +132,29 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
   );
   const entry = entries.find((e) => e.id === opened);
 
-  function show(id: string) {
-    setPractice(false);
-    setQuery("");
-    setSelected("");
-    setComposing(false);
-    open(id);
-    panel.current?.scrollTo(0, 0);
+  function show(id: string, practicing = false, term = "") {
+    smoothly(() => {
+      setPractice(practicing);
+      setQuery("");
+      setSelected(term);
+      setComposing(false);
+      open(id);
+      panel.current?.scrollTo(0, 0);
+    });
   }
 
   async function generate(id: string) {
-    setMessage("Claude が表現を考えています…");
+    note("Claude が表現を考えています…");
     await post("generate", { id });
-    setMessage("");
+    note("");
   }
 
-  function save(form: HTMLFormElement, suggest: boolean) {
+  function save(form: HTMLFormElement, generating: boolean) {
     const data = new FormData(form);
     const value = (name: string) => String(data.get(name) ?? "").trim();
     const draft = { id: draftId.current, english: value("english"), context: value("context"), notes: value("notes") };
     if (!draft.english) {
-      setMessage("言いたかったことを英語で入力してください。");
+      note("言いたかったことを英語で入力してください。");
       return;
     }
     void run(async () => {
@@ -173,7 +163,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
       draftId.current = crypto.randomUUID();
       await client.invalidateQueries({ queryKey: expressionsQuery.queryKey });
       show(draft.id);
-      if (suggest) await generate(draft.id);
+      if (generating) await generate(draft.id);
     });
   }
 
@@ -187,7 +177,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
     }
     const { added }: { added: number } = await (await post("save", { entries: records })).json();
     show("");
-    setMessage(added + "件を追加しました。");
+    note(added + "件を追加しました。");
   }
 
   async function remove(id: string) {
@@ -195,7 +185,6 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
     show("");
   }
 
-  if (history.isPending) return <ExpressionsLoading />;
   if (history.isError && !history.data)
     return <Button onClick={() => void history.refetch()}>表現を再読み込み</Button>;
 
@@ -205,14 +194,13 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
     </p>
   );
 
+  const page = () => {
   if (entry) {
     const { suggestions } = entry;
     return (
       <section aria-label="言えなかった表現" className="flex h-full flex-col">
         <div className="flex items-center gap-3 pb-3">
-          <Button size="icon" aria-label="リストに戻る" onClick={() => show("")}>
-            <CaretLeftIcon size={18} />
-          </Button>
+          <BackButton aria-label="リストに戻る" onClick={() => show("")} />
           <nav aria-label="現在地" className="flex min-w-0 items-center gap-1.5 text-sm text-subtle">
             <button className="rounded-inner px-1 hover:text-ink" onClick={leave}>
               単語帳
@@ -240,7 +228,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
             {entry.english}
           </h1>
           <p className="mt-2 mb-8 text-sm text-subtle">
-            {date.format(entry.created)}
+            {shortDate.format(entry.created)}
             {entry.context && " · " + entry.context}
           </p>
           {status}
@@ -254,7 +242,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
           )}
           {suggestions ? (
             <>
-              <div className="grid gap-8">
+              <div className="ui-enter grid gap-8">
                 {suggestions.alternatives.map((a, i) => (
                   <div key={a.ja}>
                     <h2 className={heading}>{a.style ? styleLabels[a.style] : "0" + (i + 1)}</h2>
@@ -272,10 +260,10 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
                 {suggestions.terms.map((term, i) => (
                   <li key={i} className="flex items-center gap-3 py-2.5">
                     <button
-                      className={"min-w-0 flex-1 px-1 py-0.5 " + word}
+                      className={"min-w-0 flex-1 px-1 py-0.5 " + wordButton}
                       onClick={(event) => lookup([term.word, term.reading], event.currentTarget)}
                     >
-                      <TermText term={term} />
+                      <TermText {...term} />
                     </button>
                     <span className="text-xs text-leaf">{label(terms.get(key(term))?.status ?? "")}</span>
                     <Button
@@ -295,8 +283,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
             </>
           ) : (
             <Button variant="default" className="text-sm" disabled={busy} onClick={() => run(() => generate(entry.id))}>
-              <SparkleIcon size={17} />
-              提案を見る
+              {suggest}
             </Button>
           )}
         </div>
@@ -307,9 +294,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
   return (
     <section aria-label="言えなかった表現" className="flex h-full flex-col">
       <div className="flex items-center gap-3 pb-3">
-        <Button size="icon" aria-label="単語帳に戻る" onClick={leave}>
-          <CaretLeftIcon size={18} />
-        </Button>
+        <BackButton aria-label="単語帳に戻る" onClick={leave} />
         <h1 className="text-lg leading-5.5 font-semibold">言えなかった表現</h1>
         {!!entries.length && (
           <Button
@@ -317,11 +302,11 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
             size="sm"
             className="ml-auto gap-1 text-oak"
             aria-expanded={composing}
-            onClick={() => {
+            onClick={() => smoothly(() => {
               setPractice(false);
               setComposing(!composing);
               panel.current?.scrollTo(0, 0);
-            }}
+            })}
           >
             {composing ? <XIcon /> : <PlusIcon />}
             {composing ? "閉じる" : "追加"}
@@ -337,13 +322,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
               variant="row"
               size="none"
               className={tab}
-              onClick={() => {
-                setPractice(!!i);
-                setSelected("");
-                setQuery("");
-                setComposing(false);
-                panel.current?.scrollTo(0, 0);
-              }}
+              onClick={() => show("", !!i)}
             >
               {title}
               <span className="ml-1.5 text-subtle">{i ? candidates.length : entries.length}</span>
@@ -364,30 +343,24 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
             {!candidates.length && <p className="py-6 text-center text-sm text-subtle">練習候補はまだありません。</p>}
             <ul className="divide-y divide-ink/10">
               {candidates.map((term) => (
-                <li key={key(term)}>
-                  <Button
-                    variant="row"
-                    size="none"
-                    className="w-full gap-3 px-2 py-3 wrap-anywhere"
-                    onClick={() => {
-                      show("");
-                      setSelected(key(term));
-                    }}
-                  >
-                    <TermText term={term} />
-                    <span className="text-right text-xs leading-relaxed text-subtle">
-                      {label(term.status) && <span className="block text-leaf">{label(term.status)}</span>}
-                      {term.count}件
-                    </span>
-                  </Button>
-                </li>
+                <ListRow
+                  key={key(term)}
+                  className="gap-3 px-2 py-3 wrap-anywhere"
+                  onClick={() => show("", false, key(term))}
+                >
+                  <TermText {...term} />
+                  <span className="text-right text-xs leading-relaxed text-subtle">
+                    {label(term.status) && <span className="block text-leaf">{label(term.status)}</span>}
+                    {term.count}件
+                  </span>
+                </ListRow>
               ))}
             </ul>
           </>
         ) : (
           <>
             {selected ? (
-              <Button variant="secondary" size="sm" className="mb-2 rounded-full" onClick={() => setSelected("")}>
+              <Button variant="secondary" size="sm" className="mb-2 rounded-full" onClick={() => smoothly(() => setSelected(""))}>
                 {terms.get(selected)?.word}
                 <XIcon />
               </Button>
@@ -408,24 +381,17 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
             )}
             <ul className="divide-y divide-ink/10">
               {visible.map((item) => (
-                <li key={item.id}>
-                  <Button
-                    variant="row"
-                    size="none"
-                    className="w-full items-start gap-4 px-2 py-3.5 wrap-anywhere"
-                    onClick={() => show(item.id)}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span lang="en" className="block font-medium">
-                        {item.english}
-                      </span>
-                      <span lang="ja" className="mt-1 block truncate font-card text-subtle">
-                        {item.suggestions?.alternatives[0]?.ja ?? item.notes.split("\n")[0]}
-                      </span>
+                <ListRow key={item.id} className="items-start gap-4 px-2 py-3.5 wrap-anywhere" onClick={() => show(item.id)}>
+                  <span className="min-w-0 flex-1">
+                    <span lang="en" className="block font-medium">
+                      {item.english}
                     </span>
-                    <span className="shrink-0 pt-0.5 text-xs text-subtle">{date.format(item.created)}</span>
-                  </Button>
-                </li>
+                    <span lang="ja" className="mt-1 block truncate font-card text-subtle">
+                      {item.suggestions?.alternatives[0]?.ja ?? item.notes.split("\n")[0]}
+                    </span>
+                  </span>
+                  <span className="shrink-0 pt-0.5 text-xs text-subtle">{shortDate.format(item.created)}</span>
+                </ListRow>
               ))}
             </ul>
             {!visible.length && !!entries.length && (
@@ -457,4 +423,6 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
       </div>
     </section>
   );
+  };
+  return <Crossfade pending={history.isPending} loading={<ExpressionsLoading />} className="h-full">{!history.isPending && page()}</Crossfade>;
 }

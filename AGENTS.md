@@ -1,4 +1,24 @@
-Run `pnpm check` before committing.
+Run every command through `./run`. It finds Node 24 and pnpm, and installs dependencies when they are missing. A bare `pnpm` can crash on this machine's older default Node.
+
+| Command | Use |
+| --- | --- |
+| `./run check` | Required before committing. About 15 seconds |
+| `./run control` | Drives the real Mac app or website with sample data, one command at a time. `--help` lists the commands |
+| `./run dev` | Web version. Uses the shared preview data where it has access, otherwise a sample deck, and prints which. Add `--mode sample` to force the sample deck |
+| `./run mine` | Web version with MKV mining, for testing only |
+| `./run app` | Mac app with a sample library and a stand-in YouTube page. Add `--live` for real YouTube. Cards still go to the sample library |
+
+After changing the interface, mining or `tools/desktop`, follow `.claude/skills/verify-kotoba/SKILL.md` to prove the change in the running app. Don't write a separate browser or Electron script. Say what you didn't verify.
+
+`./run control` opens the app invisibly and without focus, so it may run while the user works. Ask before `./run app` or `./run desktop`: they open a real window.
+
+`./run desktop` and the installed app, `~/Applications/復習.app`, use the real library. Don't create or grade cards there.
+
+`tools/checker.mjs` rejects code comments, `any`, type assertions, unlisted dependencies, unregistered effects and imports that skip a feature's `index.ts`.
+
+No feature may exist only in local development. `./run mine` is a test tool, so keep it out of `src/`. Guard desktop features on `window.kotoba`, never on `localhost`.
+
+Pushing to `main` deploys the website. Apply new files in `migrations/` first. Fetch before starting a large change.
 
 Keep real decks, screenshots, recordings and templates in ignored `private/`. Use synthetic test data.
 

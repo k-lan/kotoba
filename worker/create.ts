@@ -1,15 +1,7 @@
-import { maxCardBytes, maxClipMs, undoWindowMs, type Creation, type SaveResult, type SavedCard, type CardPage } from "../src/contracts.ts";
+import { kana, maxCardBytes, maxClipMs, undoWindowMs, type Creation, type SaveResult, type SavedCard, type CardPage } from "../src/contracts.ts";
 import { createEmptyCard } from "ts-fsrs";
 import { active } from "./daily.ts";
-
-const types = new Map([
-  ["audio/mpeg", "mp3"], ["audio/webm", "webm"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
-]);
-
-async function digest(bytes: ArrayBuffer) {
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, "0")).join("");
-}
+import { digest, empty, mediaTypes, oversized } from "./reply.ts";
 
 async function cleanupMedia(db: D1Database, bucket: R2Bucket) {
   try {
@@ -27,7 +19,7 @@ const validSource = (source: string) => source === "mkv" || /^youtube:[\w-]{11}$
 
 export async function savedCards(db: D1Database, url: URL) {
   const cursor = Number(url.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER);
-  if (!Number.isSafeInteger(cursor) || cursor < 1) return new Response(null, { status: 400 });
+  if (!Number.isSafeInteger(cursor) || cursor < 1) return empty(400);
   const { results } = await db.prepare(`SELECT c.rowid position,c.id,c.sentence ja,c.target,c.definition,
       c.audio_key audio,c.image_key image,c.created_ms created,x.source,x.raw->>'$.startMs' startMs
     FROM cards c JOIN contexts x ON x.id=c.id AND x.card_id=c.id
@@ -39,7 +31,7 @@ export async function savedCards(db: D1Database, url: URL) {
 }
 
 export async function dictionaryTarget(target: string, assets: Fetcher, url: string) {
-  const key = target.normalize("NFKC").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+  const key = kana(target);
   type Headword = [number, string, string, string[]];
   async function load(page: number) {
     const response = await assets.fetch(new URL("/assets/heads/" + page + ".json", url));
@@ -69,9 +61,23 @@ async function existingTarget(db: D1Database, target: string, assets: Fetcher, u
       AND (o.reading='' OR o.reading=?) LIMIT 1`).bind(JSON.stringify([...spellings]),reading).first<string>("lemma");
 }
 
+type Card = { ja: string; target: string; definition: string; audio?: string; image?: string };
+
+export function cardRows(db: D1Database, id: string, card: Card, skill: string, source: string, metadata: object, suspended = 0) {
+  const now = new Date();
+  return [
+    db.prepare("INSERT INTO cards(id,sentence,target,definition,audio_key,image_key,created_ms) VALUES(?,?,?,?,?,?,?)")
+      .bind(id, card.ja, card.target, card.definition, card.audio ?? null, card.image ?? null, +now),
+    db.prepare("INSERT INTO schedules(card_id,skill,due_ms,state_json,suspended) VALUES(?,?,?,?,?)")
+      .bind(id, skill, +now, JSON.stringify(createEmptyCard(now)), suspended),
+    db.prepare("UPDATE contexts SET source=?,raw=json_patch(raw,?) WHERE id=? AND card_id=?")
+      .bind(source, JSON.stringify(metadata), id, id),
+  ];
+}
+
 export async function create(db: D1Database, bucket: R2Bucket, request: Request, assets?: Fetcher) {
   const length = Number(request.headers.get("Content-Length"));
-  if (!(length > 0 && length <= maxCardBytes)) return new Response(null, { status: 413 });
+  if (!(length > 0 && length <= maxCardBytes)) return empty(413);
   const form = await request.formData();
   const field = (name: string) => {
     const value = form.get(name);
@@ -81,7 +87,7 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
   const target = field("target");
   const definition = field("definition");
   if (!ja || [ja, target, definition].some(value => value.length > 32000))
-    return new Response(null, { status: 400 });
+    return empty(400);
 
   const source = field("source");
   const start = Number(form.get("startMs") ?? NaN);
@@ -89,19 +95,19 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
   const frame = Number(form.get("frameMs") ?? NaN);
   if (source && (!validSource(source) || ![start, end, frame].every(Number.isSafeInteger) ||
     !(0 <= start && start <= frame && frame < end && end - start <= maxClipMs)))
-    return new Response(null, { status: 400 });
+    return empty(400);
 
   const files: File[] = [];
   for (const key of ["audio", "image"]) {
     const file = form.get(key);
     if (file === null) continue;
-    if (typeof file === "string" || !file.size || !file.type.startsWith(key + "/") || !types.has(file.type))
-      return new Response(null, { status: 415 });
+    if (typeof file === "string" || !file.size || !file.type.startsWith(key + "/") || !mediaTypes.has(file.type))
+      return empty(415);
     files.push(file);
   }
   const pack = await new Blob(files).arrayBuffer();
   const identity = [ja, target, files.map(f => [f.type, f.size]), await digest(pack)];
-  const id = "mine-" + await digest(new TextEncoder().encode(JSON.stringify(identity)).buffer);
+  const id = "mine-" + await digest(JSON.stringify(identity));
   const existing = db.prepare("SELECT id FROM cards WHERE id=?").bind(id);
   await cleanupMedia(db, bucket);
   if (await existing.first()) return Response.json({ added: false });
@@ -111,13 +117,12 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
     if (existing) return Response.json({ added: false, existingTarget: existing } satisfies SaveResult);
   }
 
-  const now = new Date();
   const token = crypto.randomUUID();
   const packKey = "mining/" + token;
   const names: { audio?: string; image?: string } = {};
   let offset = 0;
   const media = files.map(file => {
-    const name = id + "." + types.get(file.type);
+    const name = id + "." + mediaTypes.get(file.type);
     names[file.type.startsWith("audio/") ? "audio" : "image"] = name;
     const row = db.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,?,?)")
       .bind(name, packKey, offset, file.size);
@@ -128,12 +133,7 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
   if (pack.byteLength) await bucket.put("v1/" + packKey, pack);
   try {
     await db.batch([
-      db.prepare("INSERT INTO cards(id,sentence,target,definition,audio_key,image_key,created_ms) VALUES(?,?,?,?,?,?,?)")
-        .bind(id, ja, target, definition, names.audio ?? null, names.image ?? null, +now),
-      db.prepare("INSERT INTO schedules(card_id,skill,due_ms,state_json) VALUES(?,?,?,?)")
-        .bind(id, files.length ? "listening" : "reading", +now, JSON.stringify(createEmptyCard(now))),
-      db.prepare("UPDATE contexts SET source=?,raw=json_patch(raw,?) WHERE id=? AND card_id=?")
-        .bind(source || "card", JSON.stringify(metadata), id, id),
+      ...cardRows(db, id, { ja, target, definition, ...names }, files.length ? "listening" : "reading", source || "card", metadata),
       ...media,
     ]);
     return Response.json({ added: true, receipt: id + "/" + token } satisfies SaveResult);
@@ -152,13 +152,13 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
 }
 
 export async function undoCreation(db: D1Database, bucket: R2Bucket, request: Request) {
-  if (Number(request.headers.get("Content-Length")) > 512) return new Response(null, { status: 413 });
+  if (oversized(request, 512)) return empty(413);
   const body = await request.json<Partial<Creation>>().catch(() => null);
   if (typeof body?.receipt !== "string" || !/^mine-[a-f0-9]{64}\/[a-f0-9-]{36}$/.test(body.receipt) ||
     (body.source !== undefined && (typeof body.source !== "string" || !validSource(body.source))))
-    return new Response(null, { status: 400 });
+    return empty(400);
   const [id, token] = body.receipt.split("/");
-  if (!id || !token) return new Response(null, { status: 400 });
+  if (!id || !token) return empty(400);
   const claim = db.prepare(`UPDATE contexts SET card_id=NULL
     WHERE id=? AND card_id=? AND raw->>'$.token'=? AND source=? AND recorded_ms>=?
       AND NOT EXISTS (SELECT 1 FROM contexts WHERE card_id=? AND id<>?)
@@ -180,5 +180,5 @@ export async function undoCreation(db: D1Database, bucket: R2Bucket, request: Re
     db.prepare("DELETE FROM contexts WHERE id=? AND card_id IS NULL AND raw->>'$.token'=?").bind(id, token),
   ]);
   await cleanupMedia(db, bucket);
-  return new Response(null, { status: result?.meta.changes ? 204 : 409 });
+  return empty(result?.meta.changes ? 204 : 409);
 }

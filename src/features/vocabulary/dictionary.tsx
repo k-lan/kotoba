@@ -8,13 +8,14 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { commonWords, initials, loadPage, pageFor, prefixes, search, unique, type Hit } from "./lexicon.ts";
 import { DictionaryEntry, Results } from "./dictionary-entry.tsx";
 import { useActivity, type Totals } from "./activity.ts";
+import { stored } from "./data.ts";
 import { dictionaryTabs } from "./loading.tsx";
-import { Button, LoadingRows, Select, Toggle, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
+import { Button, Choices, Crossfade, ListRow, LoadingRows, Placeholder, Retry, Select, smoothly, Toggle } from "../../ui.tsx";
 
 type Props = {
-  card: string | undefined;
-  initial: string;
-  initialHit: Hit | undefined;
+  card?: string | undefined;
+  initial?: string;
+  initialHit?: Hit | undefined;
   session: string;
   source: string;
   clean: (text: string) => string;
@@ -35,8 +36,7 @@ function useDictionaryResults(query: string, tab: string, section: string, commo
     queryKey: ["jmdictSearch", query],
     queryFn: () => search(query),
     enabled: !!query,
-    staleTime: Infinity,
-    networkMode: "always",
+    ...stored,
   });
   const browsing = !query && tab === "単語一覧";
   const byReading = browsing && section !== "頻出語";
@@ -44,22 +44,19 @@ function useDictionaryResults(query: string, tab: string, section: string, commo
     queryKey: ["jmdictInitials"],
     queryFn: initials,
     enabled: browsing,
-    staleTime: Infinity,
-    networkMode: "always",
+    ...stored,
   });
   const page = pageFor(byReading ? section : query);
   const heads = useQuery({
     queryKey: ["headwords", page],
     queryFn: () => loadPage(page),
-    staleTime: Infinity,
-    networkMode: "always",
+    ...stored,
     enabled: byReading || /^[ぁ-ヿ\p{Script=Han}]/u.test(query.normalize("NFKC")),
   });
   const common = useQuery({
     queryKey: ["jmdictCommon"],
     queryFn: commonWords,
-    staleTime: Infinity,
-    networkMode: "always",
+    ...stored,
     enabled: browsing && !byReading,
   });
   const hits = useMemo(() => {
@@ -74,7 +71,7 @@ function useDictionaryResults(query: string, tab: string, section: string, commo
   return { terms, browsing, byReading, directory, heads, common, hits, visible };
 }
 
-export default function Dictionary({ card, initial, initialHit, session, source, clean }: Props) {
+export default function Dictionary({ card, initial = "", initialHit, session, source, clean }: Props) {
   const online = useSyncExternalStore(watchConnection, connected);
   const [download, progress] = useState<Download>();
   const [retryDownload, retryInstall] = useState(0);
@@ -82,7 +79,7 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     return prepareDictionary(progress);
   }, [online, retryDownload]);
   const [text, type] = useState(initial);
-  const query = text.trim();
+  const [query, ask] = useState(initial.trim());
   const [tab, select] = useState("検索履歴");
   const [section, browse] = useState("頻出語");
   const [limit, extend] = useState(40);
@@ -137,6 +134,8 @@ export default function Dictionary({ card, initial, initialHit, session, source,
     request.current++;
     const term = value.trim();
     type(typing ? value : term);
+    if (!term === !query) ask(term);
+    else smoothly(() => ask(term));
     filter(false);
     extend(40);
     fail(false);
@@ -162,14 +161,14 @@ export default function Dictionary({ card, initial, initialHit, session, source,
       },
     ]);
     positions.current.push(scroll.current?.scrollTop ?? 0);
-    navigate((previous) => [...previous, hit]);
+    smoothly(() => navigate((previous) => [...previous, hit]));
     input.current?.blur();
   }
   function back() {
     request.current++;
     fail(false);
     restore.current = positions.current.pop() ?? 0;
-    navigate((s) => s.slice(0, -1));
+    smoothly(() => navigate((s) => s.slice(0, -1)));
   }
   async function follow(term: string, reading?: string) {
     const token = ++request.current;
@@ -250,16 +249,8 @@ export default function Dictionary({ card, initial, initialHit, session, source,
           </Button>
         )}
       </form>
-      {save.isError && (
-        <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => save.variables && save.mutate(save.variables)}>
-          履歴の保存を再試行
-        </Button>
-      )}
-      {history.error && online && !list && !current && (
-        <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void history.refetch()}>
-          履歴を再取得
-        </Button>
-      )}
+      <Retry className="my-1" query={{ error: save.error, refetch: () => save.variables && save.mutate(save.variables) }}>履歴の保存を再試行</Retry>
+      {online && !list && !current && <Retry className="my-1" query={history}>履歴を再取得</Retry>}
       {failed && (
         <p role="alert" className="text-danger">
           読み込めませんでした。もう一度選択してください。
@@ -311,27 +302,22 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                   </Toggle>
                 </>
               ) : (
-                <ToggleGroup
-                  type="single"
-                  aria-label="表示"
+                <Choices
+                  label="表示"
                   value={tab}
-                  className="justify-start gap-1.5"
-                  onValueChange={(t) => {
-                    if (!t) return;
+                  options={dictionaryTabs}
+                  itemClassName="text-xs"
+                  onChange={(t) => {
                     request.current++;
-                    select(t);
-                    extend(40);
+                    smoothly(() => {
+                      select(t);
+                      extend(40);
+                    });
                   }}
-                >
-                  {dictionaryTabs.map((t) => (
-                    <ToggleGroupItem key={t} value={t} className="text-xs">
-                      {t}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
+                />
               )}
-              <span className="ml-auto text-xs text-subtle" role="status">
-                {count.toLocaleString()}件
+              <span className="ml-auto min-w-16 text-right text-xs text-subtle" role="status">
+                <Placeholder text="0件" pending={!list && online && history.isPending}>{count.toLocaleString()}件</Placeholder>
               </span>
             </div>
             {browsing && (
@@ -342,14 +328,14 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                   options={["頻出語", ...(directory.data ?? [])]}
                   disabled={!directory.data}
                   onValueChange={(value) => {
-                    browse(value);
-                    extend(40);
+                    smoothly(() => {
+                      browse(value);
+                      extend(40);
+                    });
                   }}
                 />
                 {directory.error ? (
-                  <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void directory.refetch()}>
-                    五十音を再取得
-                  </Button>
+                  <Retry className="my-1" query={directory}>五十音を再取得</Retry>
                 ) : byReading ? (
                   "「" + section + "」で始まる読み"
                 ) : (
@@ -359,24 +345,10 @@ export default function Dictionary({ card, initial, initialHit, session, source,
             )}
             {list ? (
               <>
-                {query && terms.error && (
-                  <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void terms.refetch()}>
-                    検索を再試行
-                  </Button>
-                )}
-                {heads.error && (
-                  <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void heads.refetch()}>
-                    前方一致を再取得
-                  </Button>
-                )}
-                {browsing && common.error && (
-                  <Button variant="link" size="sm" className="my-1 self-start px-0 text-danger" onClick={() => void common.refetch()}>
-                    頻出語を再取得
-                  </Button>
-                )}
-                {(query && terms.isPending) || (browsing && (byReading ? heads.isPending : common.isPending)) ? (
-                  <LoadingRows tall />
-                ) : (
+                {query && <Retry className="my-1" query={terms}>検索を再試行</Retry>}
+                <Retry className="my-1" query={heads}>前方一致を再取得</Retry>
+                {browsing && <Retry className="my-1" query={common}>頻出語を再取得</Retry>}
+                <Crossfade pending={(!!query && terms.isPending) || (browsing && (byReading ? heads.isPending : common.isPending))} loading={<LoadingRows tall />}>
                   <Results
                     key={query}
                     hits={visible}
@@ -386,15 +358,17 @@ export default function Dictionary({ card, initial, initialHit, session, source,
                     trackViews={!recordPending}
                     choose={choose}
                   />
-                )}
+                </Crossfade>
                 {query && terms.data && !count && !heads.isFetching && (
                   <p className={muted}>該当する単語がありません</p>
                 )}
               </>
-            ) : !history.data ? (
+            ) : (
+              <Crossfade pending={online && history.isPending} loading={<LoadingRows />}>
+              {!history.data ? (
               !online ? (
                 <p className={muted}>オフラインでも検索できます。履歴は接続時に同期します。</p>
-              ) : history.isPending && <LoadingRows />
+              ) : null
             ) : !count ? (
               <div className="mt-12 text-center">
                 <ClockCounterClockwiseIcon className="mx-auto text-subtle" size={32} />
@@ -410,48 +384,36 @@ export default function Dictionary({ card, initial, initialHit, session, source,
               <ul className="divide-y divide-ink/8">
                 {recent
                   ? searches.slice(0, limit).map((s) => (
-                      <li key={s.query}>
-                        <Button
-                          variant="row"
-                          size="none"
-                          className="min-h-15 w-full gap-3 px-1"
-                          onClick={() => submit(s.query, "history")}
-                        >
-                          <ClockCounterClockwiseIcon size={18} className="shrink-0 text-subtle" />
-                          <span className="min-w-0 flex-1 wrap-anywhere">{s.query}</span>
-                          <span className="text-right text-xs text-subtle">
-                            {s.total}回<br />
-                            {date(s.last)}
-                          </span>
-                          <ArrowUpRightIcon />
-                        </Button>
-                      </li>
+                      <ListRow key={s.query} className="min-h-15 gap-3 px-1" onClick={() => submit(s.query, "history")}>
+                        <ClockCounterClockwiseIcon size={18} className="shrink-0 text-subtle" />
+                        <span className="min-w-0 flex-1 wrap-anywhere">{s.query}</span>
+                        <span className="text-right text-xs text-subtle">
+                          {s.total}回<br />
+                          {date(s.last)}
+                        </span>
+                        <ArrowUpRightIcon />
+                      </ListRow>
                     ))
                   : past.slice(0, limit).map((w) => (
-                      <li key={w.lemma + "/" + w.reading}>
-                        <Button
-                          variant="row"
-                          size="none"
-                          className="w-full px-1 py-3"
-                          onClick={() => void follow(w.lemma, w.reading)}
-                        >
-                          <span className="min-w-0 flex-1 wrap-anywhere">
-                            <span className="font-card text-lg">{w.lemma}</span>{" "}
-                            <span className="text-sm text-subtle">{w.reading !== w.lemma && w.reading}</span>
-                            <span className="block text-xs text-subtle">
-                              辞書 {w.opens}回 · 参照 {w.lookups}回
-                              {w.external > 0 && " · 外部 " + w.external + "回"}
-                            </span>
+                      <ListRow key={w.lemma + "/" + w.reading} className="px-1 py-3" onClick={() => void follow(w.lemma, w.reading)}>
+                        <span className="min-w-0 flex-1 wrap-anywhere">
+                          <span className="font-card text-lg">{w.lemma}</span>{" "}
+                          <span className="text-sm text-subtle">{w.reading !== w.lemma && w.reading}</span>
+                          <span className="block text-xs text-subtle">
+                            辞書 {w.opens}回 · 参照 {w.lookups}回
+                            {w.external > 0 && " · 外部 " + w.external + "回"}
                           </span>
-                          <span className="text-right text-xs text-subtle">
-                            <strong className="text-leaf">{clicks(w)}回</strong>
-                            <br />
-                            {date(w.last)}
-                          </span>
-                        </Button>
-                      </li>
+                        </span>
+                        <span className="text-right text-xs text-subtle">
+                          <strong className="text-leaf">{clicks(w)}回</strong>
+                          <br />
+                          {date(w.last)}
+                        </span>
+                      </ListRow>
                     ))}
               </ul>
+            )}
+              </Crossfade>
             )}
             {count > limit && (
               <Button size="sm" className="my-2 w-full" onClick={() => extend((n) => n + 40)}>

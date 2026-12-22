@@ -1,8 +1,8 @@
 import { api, pagePaths } from "../src/contracts.ts";
 import { guardPreview, previewData } from "./preview.ts";
-import { readKey, type StoredKeys } from "./keys.ts";
+import { readKey } from "./keys.ts";
 import { active } from "./daily.ts";
-import { generated } from "./generated.ts";
+import { generated, type Env as Bindings } from "./generated.ts";
 import { quickTranslation, translationModel } from "./translate.ts";
 import { subtitleBreaks, transcribe } from "./subtitles.ts";
 import { chooseWords } from "./words.ts";
@@ -11,23 +11,18 @@ import { chooseWord, examples, progress, profile } from "./explorer.ts";
 import { create, dictionaryTarget, savedCards, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
-import { edit, home, media, rate, stats, today, undo } from "./study.ts";
+import { edit, media, rate, stats, today, undo } from "./study.ts";
+import { empty, oversized, textType } from "./reply.ts";
 
-export interface Env extends StoredKeys {
+export interface Env extends Bindings {
   AI?: Ai;
-  ANTHROPIC_MODEL?: string;
-  AZURE_SPEECH_REGION?: string;
-  ASSETS: Fetcher;
-  DB: D1Database;
-  MEDIA: R2Bucket;
 }
 declare const FILES: Record<string,string>;
 
 function asset(path: string) {
   const content = FILES[path];
-  if (typeof content !== "string") return new Response(null,{status:404});
-  const type = path.endsWith(".json") ? "application/json" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html";
-  return new Response(content,{headers:{"Content-Type":type+"; charset=utf-8"}});
+  if (typeof content !== "string") return empty(404);
+  return new Response(content,{headers:{"Content-Type":textType(path)}});
 }
 
 type Guard = () => Response | undefined | Promise<Response | undefined>;
@@ -39,40 +34,32 @@ async function route(request: Request, env: Env, guard?: Guard) {
   if (guard) {
     const refusal = await guard();
     if (refusal) return refusal;
-  } else if (url.origin !== origin) return new Response(null,{status:404});
+  } else if (url.origin !== origin) return empty(404);
   if (request.method === "POST") {
     const keyed = guard && request.headers.has("Authorization") && !request.headers.has("Origin");
     if (keyed && env.PREVIEW_KEY && path === "/preview/data") return previewData(request, DB, MEDIA);
-    if (!keyed && request.headers.get("Origin") !== url.origin) return new Response(null,{status:403});
+    if (!keyed && request.headers.get("Origin") !== url.origin) return empty(403);
     if (path === "/auth" && !guard) {
-      if (Number(request.headers.get("content-length")) > 32768) return new Response(null,{status:413});
+      if (oversized(request, 32768)) return empty(413);
       return authenticate(request, DB);
     }
-  } else if (request.method !== "GET" && request.method !== "HEAD") return new Response(null,{status:405});
+  } else if (request.method !== "GET" && request.method !== "HEAD") return empty(405);
   if (!guard) {
     if (path === "/desktop" && request.method === "GET") return asset("/login.html");
     if (path === "/login.js") return asset(path);
   }
   const page = pagePaths.includes(path);
   if (!guard && !await session(request, DB)) {
-    return page ? asset("/login.html") : new Response(null,{status:401});
+    return page ? asset("/login.html") : empty(401);
   }
   if (request.method === "POST") {
     if (path === api.logout) return logout(request, DB);
     if (path === api.translate) return quickTranslation(env.AI, request);
-    if (path === api.speech) {
-      const key = await readKey(env, "AZURE_KEY");
-      return transcribe(key ? { ...env, AZURE_SPEECH_KEY: key } : {}, request);
-    }
+    if (path === api.speech) return transcribe({ ...env, AZURE_SPEECH_KEY: await readKey(env, "AZURE_KEY") }, request);
     if (path === api.subtitleBreaks) return subtitleBreaks(env.AI, request);
-    if (path === api.wordSenses) {
-      const key = await readKey(env, "GEMINI_KEY");
-      return chooseWords(key ? { GEMINI_API_KEY: key } : {}, request);
-    }
-    if (path === api.expressions) {
-      const key = await readKey(env, "ANTHROPIC_KEY");
-      return expressions(DB, request, translationModel(key ? { ...env, ANTHROPIC_API_KEY: key } : {}));
-    }
+    if (path === api.wordSenses) return chooseWords({ GEMINI_API_KEY: await readKey(env, "GEMINI_KEY") }, request);
+    if (path === api.expressions)
+      return expressions(DB, request, translationModel({ ...env, ANTHROPIC_API_KEY: await readKey(env, "ANTHROPIC_KEY") }));
     if (path === api.dictionary) return dictionaryHistory(DB);
     if (path === api.events) return ingest(DB,request);
     if (path === api.examples) return examples(DB, request);
@@ -80,7 +67,6 @@ async function route(request: Request, env: Env, guard?: Guard) {
     if (path === api.progress) return progress(DB);
     if (path === api.profile) return profile(DB,request);
     if (path === api.generated) return generated(env, request);
-    if (path === api.home) return home(DB);
     if (path === api.stats) return stats(DB);
     if (path === api.today && url.searchParams.has("images")) {
       const { results } = await DB.prepare(`SELECT c.image_key name FROM schedules s JOIN cards c ON c.id=s.card_id
@@ -113,7 +99,7 @@ async function route(request: Request, env: Env, guard?: Guard) {
 }
 
 export async function serve(request: Request, env: Env, guard?: Guard) {
-  const response = await route(request,env,guard).catch(() => new Response(null,{status:400}));
+  const response = await route(request,env,guard).catch(() => empty(400));
   response.headers.set("Cache-Control","private, no-store");
   response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   response.headers.set("Referrer-Policy","same-origin");

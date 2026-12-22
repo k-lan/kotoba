@@ -1,4 +1,5 @@
 import { api, pagePaths } from "../src/contracts.ts";
+import { empty, oversized } from "./reply.ts";
 
 const name = "__Host-preview";
 const lifetime = 7 * 86400;
@@ -28,15 +29,15 @@ function cookie(value: string, age: number) {
 }
 
 export async function guardPreview(request: Request, key: string | undefined, page: () => Response) {
-  if (!key || key.length < 32) return new Response(null, { status: 403 });
+  if (!key || key.length < 32) return empty(403);
   const { origin, host, pathname } = new URL(request.url);
   const bearer = request.headers.get("Authorization");
   if (bearer !== null) {
-    return await matches(key, bearer.replace(/^Bearer /, "")) ? undefined : new Response(null, { status: 401 });
+    return await matches(key, bearer.replace(/^Bearer /, "")) ? undefined : empty(401);
   }
   const own = request.method === "POST" && request.headers.get("Origin") === origin;
   if (own && pathname === "/auth") {
-    if (Number(request.headers.get("content-length")) > 4096) return new Response(null, { status: 413 });
+    if (oversized(request, 4096)) return empty(413);
     const candidate = (await request.formData()).get("key");
     if (typeof candidate !== "string" || !await matches(key, candidate.trim())) {
       const { body, headers } = page();
@@ -50,7 +51,7 @@ export async function guardPreview(request: Request, key: string | undefined, pa
   const [expires = "", signature = ""] = request.headers.get("cookie")?.split(/; */)
     .find(v => v.startsWith(name + "="))?.slice(name.length + 1).split(".") ?? [];
   if (Number(expires) > Date.now() && await verify(key, host + " " + expires, signature)) return;
-  return request.method === "GET" && (pathname === "/auth" || pagePaths.includes(pathname)) ? page() : new Response(null, { status: 401 });
+  return request.method === "GET" && (pathname === "/auth" || pagePaths.includes(pathname)) ? page() : empty(401);
 }
 
 export async function previewData(request: Request, db: D1Database, bucket: R2Bucket) {
@@ -68,5 +69,5 @@ export async function previewData(request: Request, db: D1Database, bucket: R2Bu
     const file = await bucket.get(key, { range });
     return new Response(file?.body ?? null, { status: file ? 200 : 404 });
   }
-  return new Response(null, { status: 204 });
+  return empty(204);
 }

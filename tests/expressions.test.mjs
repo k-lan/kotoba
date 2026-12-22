@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { database } from "./database.mjs";
 import { expressions } from "../worker/expressions.ts";
 import { translationModel } from "../worker/translate.ts";
-import { directory, key } from "../src/features/vocabulary/directory.ts";
+import { key } from "../src/features/vocabulary/data.ts";
+import { directory } from "../src/features/vocabulary/directory.ts";
 
 const entry = {id:"a",english:"It might rain.",context:"Texting a friend",notes:"雨かな。"};
 const rain = {word:"雨",reading:"あめ",meaning:"rain"};
@@ -16,11 +16,8 @@ const result = {
 };
 
 function setup(t) {
-  const db = database();
+  const db = database("0011_expressions", "0011_expressions");
   t.after(() => db.sql.close());
-  const migration = readFileSync("migrations/0011_expressions.sql","utf8");
-  db.sql.exec(migration);
-  db.sql.exec(migration);
   return async (action,fields={},model) => expressions(db,new Request("http://localhost/api/expressions",{
     method:"POST",body:JSON.stringify({action,...fields}),
   }),model);

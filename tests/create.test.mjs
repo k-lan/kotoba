@@ -1,17 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { generatorParameters } from "ts-fsrs";
 import { create, undoCreation } from "../worker/create.ts";
 import { media, today, rate } from "../worker/study.ts";
-import { database } from "./database.mjs";
+import { addModel, database } from "./database.mjs";
 
 function collection(t) {
-  const db = database();
+  const db = database("0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence", "0008_evidence", "0009_language", "0010_media_cleanup");
   t.after(() => db.sql.close());
-  for (const migration of ["0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence","0008_evidence","0009_language","0010_media_cleanup"])
-    db.sql.exec(readFileSync("migrations/" + migration + ".sql", "utf8"));
-  db.sql.prepare("INSERT INTO fsrs_models VALUES('a','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
+  addModel(db);
   return db;
 }
 

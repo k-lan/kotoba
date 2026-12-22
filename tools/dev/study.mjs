@@ -8,7 +8,10 @@ import { origin } from "../../worker/auth.ts";
 import worker, { serve } from "../../worker/index.ts";
 import { previews } from "../../previews.ts";
 import { previewStorage } from "./remote.mjs";
+import { api } from "../../src/contracts.ts";
 import { memoryD1 } from "./d1.mjs";
+import { answer } from "./http.mjs";
+import { lines, picture, speech } from "./media.mjs";
 
 const stored = { ANTHROPIC_API_KEY: "ANTHROPIC_KEY", AZURE_SPEECH_KEY: "AZURE_KEY" };
 
@@ -94,6 +97,47 @@ async function sharedStudy() {
   };
 }
 
+async function listening(fixture) {
+  for (const [i, { text, target, definition }] of lines.slice(0, 3).entries()) {
+    const form = new FormData();
+    for (const [name, value] of Object.entries({ ja: text, target, definition })) form.set(name, value);
+    form.set("audio", new File([speech(i)], "sentence.mp3", { type: "audio/mpeg" }));
+    form.set("image", new File([picture(i)], "sentence.png", { type: "image/png" }));
+    const body = await new Response(form).blob();
+    const response = await fixture.handle(new Request(origin + api.create, {
+      method: "POST", body, headers: { Origin: origin, "Content-Type": body.type, "Content-Length": String(body.size) },
+    }));
+    if (!response.ok) throw new Error("Sample card " + i + " failed: " + response.status);
+  }
+}
+
+function library(study, guarded) {
+  return {
+    close: study.close,
+    async serve(req, res) {
+      if (req.method !== "POST") return false;
+      if (req.url === api.logout) {
+        res.writeHead(204).end();
+        return true;
+      }
+      if (!req.url.startsWith("/api/")) return false;
+      if (guarded(req.url) && (req.headers.origin !== "http://" + req.headers.host ||
+          !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
+        res.writeHead(403).end();
+        return true;
+      }
+      await answer(req, res, origin, study.handle, { origin });
+      return true;
+    },
+  };
+}
+
+export async function sampleLibrary(modelConfig = {}) {
+  const fixture = studyFixture({ sample: true, modelConfig });
+  await listening(fixture);
+  return library(fixture, url => url.startsWith(api.expressions) && modelConfig.ANTHROPIC_API_KEY);
+}
+
 export async function hostedStudy(address, key) {
   const { origin: home, protocol, hostname } = new URL(address);
   if (protocol !== "https:" || !/^[a-z0-9-]+-kotoba\.[a-z0-9-]+\.workers\.dev$/.test(hostname))
@@ -112,12 +156,13 @@ function signedIn() {
   catch { return false; }
 }
 
-export async function chooseStudy({ mode, key, modelConfig, address = previews.address, cloudflare = signedIn, direct = sharedStudy }) {
-  const sample = reason => ({ study: studyFixture({ sample: true, modelConfig }), shared: false, label: "sample deck in memory (" + reason + ")" });
-  if (mode === "sample") return sample("requested");
+export async function chooseLibrary({ mode, key, modelConfig, address = previews.address, cloudflare = signedIn, direct = sharedStudy }) {
+  const sample = async reason => ({ data: await sampleLibrary(modelConfig), shared: false, label: "sample deck in memory (" + reason + ")" });
+  const preview = (study, label) => ({ data: library(study, () => true), shared: true, label });
+  if (mode !== "development") return sample("requested");
   try {
-    if (cloudflare()) return { study: await direct(), shared: true, label: "shared preview data, through your Cloudflare sign-in" };
-    if (address) return { study: await hostedStudy(address, key), shared: true, label: "shared preview data" };
+    if (cloudflare()) return preview(await direct(), "shared preview data, through your Cloudflare sign-in");
+    if (address) return preview(await hostedStudy(address, key), "shared preview data");
   } catch (error) { return sample("preview data is unavailable: " + error.message); }
   return sample("no preview access here");
 }
@@ -126,24 +171,9 @@ export async function devStudy(server) {
   const { mode } = server.config;
   const modelConfig = loadEnv(mode, process.cwd(), "ANTHROPIC_");
   const { KOTOBA_PREVIEW_KEY: key } = loadEnv(mode, process.cwd(), "KOTOBA_PREVIEW_");
-  const { study: fixture, shared, label } = await chooseStudy({ mode, key, modelConfig });
+  const { data, label } = await chooseLibrary({ mode, key, modelConfig });
   server.config.logger.info("\n  Kotoba data: " + label);
-  server.httpServer?.once("close", fixture.close);
-  server.middlewares.use(async (req, res, next) => {
-    if (req.method !== "POST") return next();
-    if (req.url === "/logout") return res.writeHead(204).end();
-    if (!req.url.startsWith("/api/")) return next();
-    if ((shared || req.url.startsWith("/api/expressions") && modelConfig.ANTHROPIC_API_KEY) &&
-        (req.headers.origin !== "http://" + req.headers.host ||
-          !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress))) {
-      return res.writeHead(403).end();
-    }
-    try {
-      const response = await fixture.handle(new Request(origin + req.url, {
-        method: "POST", headers: { ...req.headers, origin }, body: req, duplex: "half",
-      }));
-      res.writeHead(response.status, Object.fromEntries(response.headers));
-      res.end(Buffer.from(await response.arrayBuffer()));
-    } catch (error) { next(error); }
-  });
+  server.httpServer?.once("close", data.close);
+  server.middlewares.use((req, res, next) =>
+    data.serve(req, res).then(served => served || next(), next));
 }

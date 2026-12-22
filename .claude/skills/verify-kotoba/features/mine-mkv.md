@@ -1,0 +1,34 @@
+# Mine an MKV
+
+Open a video with subtitles, pick a line and save it as a card with its audio and a picture.
+
+## Sub-features
+
+- `mkv-open` loads the video and subtitles.
+- `mkv-save` saves the current line with one key.
+- `mkv-undo` removes the saved card.
+- `mkv-edit` previews the card before saving.
+
+## How to get to it (user POV)
+
+- Choose 採集, then the video button, or drop a file on the page.
+- Open `/mine`.
+
+## Driving it with control
+
+Preconditions: `open mine` or `open app`. FFmpeg and ffprobe are installed.
+
+- **Open.** `click "採集"`, then `load`. The sample has four spoken lines, starting at 1, 5, 9 and 13 seconds.
+- **Pick a line.** `seek 5.5`. `wait "駅の前で友達を待っています"` confirms the line. `snapshot` lists subtitles word by word.
+- **Save.** `press q`, then `wait "カードを保存しました"`.
+- **Check.** `cards` lists the sentence first, with `audio`, `image` and source `mkv`.
+- **Undo.** `press Mod+z`, then `wait "取り消しました"`. `cards` no longer lists it.
+- **Edit.** `press e` opens the editor with the sentence. `press Escape` closes it.
+- **Proof.** `shot mkv-saved` straight after saving.
+
+## Gotchas
+
+- `cards` starts with three sample cards. Compare before and after.
+- The sample's first three sentences are also sample cards, but with different audio, so both can be saved.
+- Word checking needs a provider key. Without one the local splitter is used, which is expected.
+- `mine` runs the same media code as the Mac app but not Electron. Use `app` for file dialogs, menus and anything in `tools/desktop/main.mjs`.

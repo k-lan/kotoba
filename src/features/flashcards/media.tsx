@@ -1,15 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { PlayIcon } from "@phosphor-icons/react/Play";
-import { Button } from "../../ui.tsx";
-
-function imageSource(file: File) {
-  return (element: HTMLImageElement) => {
-    const url = URL.createObjectURL(file);
-    element.src = url;
-    void element.decode().catch(() => undefined);
-    return () => URL.revokeObjectURL(url);
-  };
-}
+import { Button, fileSource } from "../../ui.tsx";
 
 interface Props {
   audio: File | null | undefined;
@@ -21,7 +12,7 @@ interface Props {
 }
 
 export function ReviewMedia({ audio, audioPending, image, imagePending, play, children }: Props) {
-  const scene = useMemo(() => (image ? imageSource(image) : undefined), [image]);
+  const scene = useMemo(() => (image ? fileSource(image) : undefined), [image]);
   const framed = !!scene || imagePending;
   return (
     <div

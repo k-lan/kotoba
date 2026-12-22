@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { previewStorage } from "../tools/dev/remote.mjs";
-import { chooseStudy, studyFixture } from "../tools/dev/study.mjs";
+import { chooseLibrary, hostedStudy, studyFixture } from "../tools/dev/study.mjs";
 import { sampleRows } from "../tools/dev/shared/database.mjs";
 import { memoryD1 } from "../tools/dev/d1.mjs";
 import { origin } from "../worker/auth.ts";
@@ -26,12 +26,12 @@ const form = value => ({ headers: { origin: address }, body: new URLSearchParams
 test("a cloud agent uses a preview with the key in a header", async t => {
   const visit = preview(t);
   const headers = { Authorization: "Bearer " + key };
-  assert.equal((await visit("/api/home", { headers })).status, 200);
+  assert.equal((await visit("/api/today", { headers })).status, 200);
   assert.equal(await (await visit("/", { method: "GET", headers })).text(), "app");
   assert.equal((await visit("/assets/app.js", { method: "GET", headers })).status, 200);
-  assert.equal((await visit("/api/home", { headers: { ...headers, origin: "https://example.org" } })).status, 403);
+  assert.equal((await visit("/api/today", { headers: { ...headers, origin: "https://example.org" } })).status, 403);
   for (const Authorization of ["", "Bearer ", "Bearer wrong", "Bearer " + key + "0", "Basic " + key])
-    assert.equal((await visit("/api/home", { headers: { Authorization } })).status, 401);
+    assert.equal((await visit("/api/today", { headers: { Authorization } })).status, 401);
 });
 
 test("a browser exchanges the key for a cookie that works on one preview until it expires", async t => {
@@ -46,17 +46,17 @@ test("a browser exchanges the key for a cookie that works on one preview until i
   assert.deepEqual(flags, ["Path=/", "Secure", "HttpOnly", "SameSite=Lax", "Max-Age=604800"]);
   assert.ok(!cookie.includes(key));
   const headers = { origin: address, cookie };
-  assert.equal((await visit("/api/home", { headers })).status, 200);
-  assert.equal((await visit("/api/home", { headers: { cookie } })).status, 403);
-  assert.equal((await visit("/api/home", { headers: { cookie, origin: "https://example.org" } })).status, 403);
+  assert.equal((await visit("/api/today", { headers })).status, 200);
+  assert.equal((await visit("/api/today", { headers: { cookie } })).status, 403);
+  assert.equal((await visit("/api/today", { headers: { cookie, origin: "https://example.org" } })).status, 403);
   const home = "https://other-kotoba.example.workers.dev";
-  assert.equal((await visit("/api/home", { home, headers: { origin: home, cookie } })).status, 401);
+  assert.equal((await visit("/api/today", { home, headers: { origin: home, cookie } })).status, 401);
   const extended = cookie.replace(/=\d+/, "=" + (Date.now() + 9e9));
-  assert.equal((await visit("/api/home", { headers: { origin: address, cookie: extended } })).status, 401);
-  assert.equal((await preview(t, key.replace("synthetic", "different"))("/api/home", { headers })).status, 401);
+  assert.equal((await visit("/api/today", { headers: { origin: address, cookie: extended } })).status, 401);
+  assert.equal((await preview(t, key.replace("synthetic", "different"))("/api/today", { headers })).status, 401);
   assert.match((await visit("/logout", { headers })).headers.get("Set-Cookie"), /^__Host-preview=; .*Max-Age=0$/);
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 8 * 86400000 });
-  assert.equal((await visit("/api/home", { headers })).status, 401);
+  assert.equal((await visit("/api/today", { headers })).status, 401);
 });
 
 test("a missing or short preview key keeps the preview closed", async t => {
@@ -64,18 +64,18 @@ test("a missing or short preview key keeps the preview closed", async t => {
     const visit = preview(t, value);
     assert.equal((await visit("/", { method: "GET" })).status, 403);
     assert.equal((await visit("/auth", form(value ?? ""))).status, 403);
-    assert.equal((await visit("/api/home", { headers: { Authorization: "Bearer " + value } })).status, 403);
+    assert.equal((await visit("/api/today", { headers: { Authorization: "Bearer " + value } })).status, 403);
   }
 });
 
 test("production never accepts the preview key", async t => {
   const visit = preview(t);
   const headers = { Authorization: "Bearer " + key, origin };
-  assert.equal((await visit("/api/home", { home: origin, headers })).status, 401);
+  assert.equal((await visit("/api/today", { home: origin, headers })).status, 401);
   assert.equal(await (await visit("/", { home: origin, method: "GET", headers })).text(), "passkey sign-in");
   const { DB, close } = studyFixture({ sample: true });
   t.after(close);
-  assert.equal((await worker.fetch(new Request(address + "/api/home", { method: "POST", headers }), { DB })).status, 404);
+  assert.equal((await worker.fetch(new Request(address + "/api/today", { method: "POST", headers }), { DB })).status, 404);
 });
 
 function hosted(t, value = key) {
@@ -95,9 +95,8 @@ const away = { mode: "development", modelConfig: {}, cloudflare: () => false, ad
 
 test("local server code reads and writes preview cards and media through the preview", async t => {
   const { store, sent } = hosted(t);
-  const { study, shared } = await chooseStudy(away);
-  assert.equal(shared, true);
-  assert.equal((await (await study.handle(post("/api/home"))).json()).due, 2);
+  const study = await hostedStudy(address, key);
+  assert.equal((await (await study.handle(post("/api/today"))).json()).due, 2);
   const form = new FormData();
   form.set("ja", "共有の例文。");
   const request = post("/api/create", form);
@@ -122,13 +121,13 @@ test("local development picks preview data when it has access and the sample dec
   const { sent } = hosted(t);
   const direct = async () => ({ close() {} });
   const pick = async options => {
-    const choice = await chooseStudy({ ...away, ...options });
-    choice.study.close();
+    const choice = await chooseLibrary({ ...away, ...options });
+    choice.data.close();
     return choice;
   };
   assert.equal((await pick({ cloudflare: () => true, direct })).shared, true);
   assert.equal(sent.length, 0);
-  assert.equal((await pick({ mode: "sample" })).shared, false);
+  for (const mode of ["sample", "mine"]) assert.equal((await pick({ mode })).shared, false);
   assert.equal((await pick({ address: "" })).shared, false);
   assert.equal(sent.length, 0);
   for (const wrong of ["https://fluffest.com", "http://dev-kotoba.example.workers.dev", "https://dev-kotoba.example.workers.dev.example.org", "https://dev-other.example.workers.dev"])

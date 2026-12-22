@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { database } from "./database.mjs";
+import { database, migrate } from "./database.mjs";
 import { annotated } from "../src/features/flashcards/language.ts";
 
 const analysis = {
@@ -28,17 +28,13 @@ test("corrections leave the imported clips and annotations intact", () => {
 });
 
 test("reindexing a verified reading preserves the source, schedule, event and previous link", () => {
-  const db = database();
-  const run = (name) => db.sql.exec(readFileSync("migrations/" + name + ".sql", "utf8"));
-  run("0001_study");
-  run("0003_fsrs");
-  run("0005_lookup");
+  const db = database("0001_study", "0003_fsrs", "0005_lookup");
   db.sql.exec(`INSERT INTO vocabulary VALUES('old','通う','とおる','KNOWN');
  INSERT INTO cards(id,sentence,target,created_ms) VALUES('s','通った','通う',1);
  INSERT INTO lookup_details VALUES('s','[[["通った","とおる","","","","通る"]],[["通う","とおる"]]]');
  INSERT INTO schedules VALUES('s','listening',3,10,'{}',0);
  INSERT INTO reviews VALUES(1,'r','s','listening',1,3,'{}');`);
-  for (const m of ["0007_intelligence", "0008_evidence", "0009_language"]) run(m);
+  migrate(db, "0007_intelligence", "0008_evidence", "0009_language");
   db.sql
     .prepare("INSERT INTO language_analysis(context_id,analysis) VALUES('s',?)")
     .run(JSON.stringify(analysis));

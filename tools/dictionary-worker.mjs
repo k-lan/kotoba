@@ -1,7 +1,8 @@
+import { textType } from "../worker/reply.ts";
+
 const prefix = "kotoba-dictionary-v1-";
 const packs = PACKS;
 const files = new Map(packs.flatMap(({ version, paths }) => paths.map(path => [path, prefix + version])));
-const types = { js: "text/javascript", css: "text/css", json: "application/json", txt: "text/plain" };
 
 async function notify(status) {
   for (const client of await self.clients.matchAll({ includeUncontrolled: true, type: "window" }))
@@ -18,9 +19,8 @@ async function download({ version, paths }) {
   for (let i = 0; i < paths.length; i += 8) {
     await Promise.all(paths.slice(i, i + 8).map(path => {
       if (typeof data[path] !== "string") throw new Error("Missing dictionary asset");
-      const type = types[path.split(".").pop()];
       return cache.put(path, new Response(data[path], {
-        headers: { "Content-Type": type + "; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+        headers: { "Content-Type": textType(path), "X-Content-Type-Options": "nosniff" },
       }));
     }));
   }

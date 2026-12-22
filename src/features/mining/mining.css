@@ -274,13 +274,13 @@
   margin: 5px 0 0;
   padding: 9px 12px;
   border-radius: 12px;
+  color: var(--ink);
   font-size: 16px;
   cursor: text;
   outline-color: var(--oak);
 }
 #editor textarea { resize: vertical; font-family: inherit; }
 #editor label { display: block; margin-top: 10px; color: var(--subtle); font-size: 13px; }
-#editor :is(input, textarea) { color: var(--ink); }
 #editor p { margin-top: 12px; color: var(--subtle); font-size: 14px; }
 #editor [role="alert"] { color: var(--danger); }
 #editor #cardText { font-size: 19px; }

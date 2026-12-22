@@ -4,6 +4,7 @@ import { dictionary, dictionaryPieces } from "./tools/dictionary.mjs";
 import tailwindcss from "@tailwindcss/vite";
 
 export default async ({mode, command}) => {
+  if (!process.version.startsWith("v24.")) throw new Error("Node 24 is required. Use ./run " + (command === "build" ? "build" : "dev"));
   if (mode === "release") {
     const { cloudflare } = await import("@cloudflare/vite-plugin");
     return {plugins:[cloudflare()],publicDir:".build/web"};
@@ -20,8 +21,10 @@ export default async ({mode, command}) => {
     plugins: [tailwindcss(), dictionary(), dictionaryPieces(), {name:"dev-study",apply:"serve",async configureServer(server) {
       const { devStudy } = await import("./tools/dev/study.mjs");
       await devStudy(server);
-    }}],
+    }}, mode === "mine" && (await import("./tools/dev/mining.mjs")).browserMining()],
     server: {
+      host: "127.0.0.1",
+      port: Number(process.env.PORT) || 5173,
       fs: {
         deny: [
           ".env",

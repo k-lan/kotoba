@@ -1,14 +1,13 @@
 import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import type { SplitLines, Token } from "../../contracts.ts";
+import { segmenter, type SplitLines, type Token } from "../../contracts.ts";
 import { findNames } from "./names.ts";
 import type { Annotate } from "./model.ts";
 
-const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 const batch = 40;
 const cached = { staleTime: Infinity, gcTime: 60_000, retry: false, networkMode: "always" } satisfies { networkMode: "always"; [key: string]: unknown };
 
-export function draftWords(text: string) {
+function draftWords(text: string) {
   return Array.from(segmenter.segment(text), part => ({ text: part.segment, unknown: false }));
 }
 

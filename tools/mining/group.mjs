@@ -1,3 +1,5 @@
+import { segmenter } from "../../src/contracts.ts";
+
 const terminal = /[。！？!?]$/u;
 const response = /^(?:うん|ううん|はい|そうだね|そうなんだ|そうそう|なるほど|へえ+|へー+|ええ|いや|もちろん)[、,。！？!?]?$/u;
 const joined = /^(?:って|と(?:言|思|聞)|たんだ|んです|んだ|ます|ました|ません|からです|けど|けれど|の[、。]|[をがはもにでねよぞなっゃゅょぁぃぅぇぉ、。！？!?」』])/u;
@@ -13,8 +15,7 @@ function turn(words, i) {
 }
 
 function tokenStarts(text) {
-  const segments = new Intl.Segmenter("ja", { granularity: "word" }).segment(text);
-  return new Set(Array.from(segments, part => part.index));
+  return new Set(Array.from(segmenter.segment(text), part => part.index));
 }
 
 function alignPunctuation(words) {

@@ -79,7 +79,7 @@ test("history distinguishes searches, visible rows, opens, lookups, time and hom
         }),
       )
     ).json();
-  const before = await post("home");
+  const before = await post("today");
   const original = await post("words");
   const word = { lemma: "人気", reading: "にんき" };
   const rows = [
@@ -110,5 +110,5 @@ test("history distinguishes searches, visible rows, opens, lookups, time and hom
   const { actions } = await post("profile", { id: "雨" });
   assert.ok(actions.some((a) => a.kind === "dictionaryOpen" && a.total === 1));
   assert.deepEqual(await post("words"), original);
-  assert.deepEqual(await post("home"), before);
+  assert.deepEqual(await post("today"), before);
 });
