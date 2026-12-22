@@ -35,6 +35,7 @@ export default defineConfig(({ isPreview }) => ({
     previewUrls: true,
     domains: ["fluffest.com"],
     assets: { runWorkerFirst: true, htmlHandling: "none" },
+    observability: { logs: { enabled: true, invocationLogs: false } },
     env: isPreview ? preview : production,
     triggers: isPreview ? [] : [triggers.scheduled({ schedule: "17 * * * *" })],
   },
