@@ -20,7 +20,6 @@ export function useAttempt(
     hintMs: -1,
     promptReplays: 0,
     answerReplays: 0,
-    lookups: 0,
   }));
   const [shown, reveal] = useState(false);
   const [status, report] = useState("");

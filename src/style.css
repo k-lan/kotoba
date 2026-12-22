@@ -1,11 +1,13 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "./scroll-fade.css";
+@import "./words.css";
 @import "./features/mining/mining.css";
 @source "./index.html";
 @source "./features";
 @source "./main.tsx";
 @source "./ui.tsx";
+@source "./words.tsx";
 
 @theme inline {
   --default-transition-duration: 180ms;

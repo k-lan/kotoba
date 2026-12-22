@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { wordStates, type MarkWord, type WordMark } from "../../contracts.ts";
 import { markable, markShortcut, statusNames } from "./marks.ts";
+import { WordCard } from "../../words.tsx";
 import type { Lookup } from "./dictionary.ts";
 
 type Picked<T> = { click: string; cue: T; text: string; anchor: HTMLElement };
@@ -50,8 +51,9 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, errorMessage
   return <div className="mining-meaning" data-reading={reading} popover="auto" ref={mount}
     onToggle={event => { if (event.newState === "closed") close(); }}>
     <div className="meaning-body scroll-fade">
-    <ruby>{spelling}{!/^[ぁ-ゖァ-ヺー・]+$/.test(spelling) && <rt>{data?.reading}</rt>}</ruby>
-    <div>{isPending ? "…" : error ? "辞書を読み込めませんでした" : data?.meaning ?? "該当なし"}</div>
+    <WordCard word={text} base={spelling === text ? "" : spelling}
+      reading={!/^[ぁ-ゖァ-ヺー・]+$/.test(spelling) && data?.reading}
+      meaning={isPending ? undefined : data?.meaning ?? null} failed={!!error}>
     {markable(text) && <div className="mining-marks" role="group" aria-label={text + "の状態"}>
       {wordStates.map((status, i) => <button key={status} type="button"
         aria-pressed={state === status} aria-keyshortcuts={String(i + 1)}
@@ -60,6 +62,7 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, errorMessage
       </button>)}
     </div>}
     {errorMessage && <small role="alert">{errorMessage}</small>}
+    </WordCard>
     </div>
   </div>;
 }

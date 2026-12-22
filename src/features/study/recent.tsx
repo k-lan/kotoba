@@ -7,6 +7,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
 import { api, clock, type CardPage, type SavedCard } from "../../contracts.ts";
 import { Button, Crossfade, fileSource, smoothly } from "../../ui.tsx";
+import { Japanese } from "../../words.tsx";
 import { mediaQuery, post } from "./queries.ts";
 
 function stamp(card: SavedCard) {
@@ -22,8 +23,8 @@ function Detail({ card }: { card: SavedCard }) {
   const clip = useMemo(() => audio.data ? fileSource(audio.data) : undefined, [audio.data]);
   return (
     <div className="flex flex-col gap-3 px-2 pt-1 pb-5 text-sm sm:pl-10">
-      {card.target && <strong className="font-card text-xl font-medium text-oak">{card.target}</strong>}
-      {card.definition && <p className="whitespace-pre-line wrap-anywhere">{card.definition}</p>}
+      {card.target && <strong className="font-card text-xl font-medium text-oak"><Japanese text={card.target} /></strong>}
+      {card.definition && <p className="whitespace-pre-line wrap-anywhere"><Japanese text={card.definition} /></p>}
       {image.isLoading && <span className="skeleton aspect-video h-48 max-w-full rounded-panel" />}
       {frame && <img className="ui-enter max-h-48 max-w-full self-start rounded-panel" ref={frame} alt="カードの画像" />}
       {(clip || audio.isLoading) && <audio controls className="max-w-full" ref={clip} />}
@@ -69,24 +70,25 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
           const open = selected === card.id;
           return (
             <li key={card.id} style={{ viewTransitionName: "recent-" + i }}>
-              <Button
-                variant="ghost"
-                aria-expanded={open}
-                onClick={() => smoothly(() => select(open ? undefined : card.id))}
-                className="min-h-14 w-full justify-start gap-3 rounded-panel px-1 text-subtle motion-safe:enabled:active:scale-100 sm:gap-4"
-              >
-                <Icon size={20} className="shrink-0" />
-                <span className="min-w-0 flex-1 text-left font-card text-lg text-ink">
-                  <span className={open ? "block py-2 whitespace-normal wrap-anywhere" : "block truncate"}>
-                    {card.ja}
-                  </span>
+              <div className="relative flex min-h-14 items-center gap-3 px-1 font-medium text-subtle sm:gap-4">
+                <Button
+                  variant="ghost"
+                  size="none"
+                  aria-label={card.ja}
+                  aria-expanded={open}
+                  onClick={() => smoothly(() => select(open ? undefined : card.id))}
+                  className="absolute inset-0 rounded-panel motion-safe:enabled:active:scale-100"
+                />
+                <Icon size={20} className="pointer-events-none relative shrink-0" />
+                <span className={"pointer-events-none relative min-w-0 flex-1 text-left font-card text-lg text-ink " + (open ? "py-2 wrap-anywhere [&>span]:pointer-events-auto" : "truncate")}>
+                  {open ? <Japanese text={card.ja} /> : card.ja}
                 </span>
-                <span className="hidden w-28 text-left text-sm sm:block">
+                <span className="pointer-events-none relative hidden w-28 text-left text-sm sm:block">
                   {youtube ? "YouTube" : card.source === "mkv" ? "動画ファイル" : "手入力"}
                 </span>
-                <span className="w-11 text-right text-sm tabular-nums">{stamp(card)}</span>
-                {open ? <CaretDownIcon /> : <CaretRightIcon />}
-              </Button>
+                <span className="pointer-events-none relative w-11 text-right text-sm tabular-nums">{stamp(card)}</span>
+                <span className="pointer-events-none relative">{open ? <CaretDownIcon /> : <CaretRightIcon />}</span>
+              </div>
               {open && <Detail card={card} />}
             </li>
           );

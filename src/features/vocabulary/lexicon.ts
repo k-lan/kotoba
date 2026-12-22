@@ -56,15 +56,28 @@ async function readPart(text: string): Promise<Hit[]> {
   return tokens.flatMap(({ word, text, path }) => (word ? [{ word, path, surface: text }] : []));
 }
 
-export async function readSentence(text: string) {
-  const { tokens } = await readText(text, options);
-  return tokens.map(({ text, word }) => ({
-    text,
-    detail:
-      word && !/^[ぁ-ゖ]$/.test(text)
-        ? [text, word.reading, "", "", "", word.written === text ? "" : word.written]
-        : undefined,
-  }));
+async function everyday(text: string) {
+  const page = await loadAsset<{ words: Record<string, [string, string]> }>("dict/" + (text.charCodeAt(0) % 128)).catch(() => undefined);
+  return page && Object.hasOwn(page.words, text) ? page.words[text] : undefined;
+}
+
+export async function findWord(text: string, reading = ""): Promise<Pick<Word, "written" | "reading" | "meaning"> | null> {
+  const query = text.normalize("NFKC").trim();
+  const hits = query ? await exact(query) : [];
+  const words = hits.map(({ word }) => word);
+  const [first] = words;
+  if (!first) return null;
+  const spoken = words.filter((word) => foldKana(word.reading) === foldKana(reading));
+  if (spoken.length === 1 || words.length === 1 || (!reading && first.kinds.includes("k"))) return spoken[0] ?? first;
+  const term = hits[0]?.path.length ? first.written : query;
+  const usual = await everyday(term);
+  if (!usual) return spoken[0] ?? first;
+  const [sound, meaning] = usual;
+  if (reading && foldKana(sound) !== foldKana(reading)) return spoken[0] ?? first;
+  const [gloss = ""] = meaning.split(";");
+  const match = words.find((word) => foldKana(word.reading) === foldKana(sound) && word.meaning.startsWith(gloss));
+  if (!match) return { written: term, reading: sound, meaning };
+  return first.common && !match.common ? first : match;
 }
 
 export async function search(text: string): Promise<Hit[]> {

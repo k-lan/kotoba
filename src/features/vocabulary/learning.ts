@@ -1,9 +1,9 @@
-import { api, type Insight, type StudyPath } from "../../contracts.ts";
+import { api, type Insight, type StudyPath, type WordDetail } from "../../contracts.ts";
 import { queryOptions } from "@tanstack/react-query";
 import type { Word } from "./data.ts";
 
 export type Access = {
-  lookup: (detail: readonly string[], anchor: HTMLElement, context?: string) => void;
+  lookup: (detail: WordDetail, anchor: HTMLElement) => void;
   play: (name: string, report: (text: string) => void) => void;
   stop: () => void;
   clean: (text: string) => string;
