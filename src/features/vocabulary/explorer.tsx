@@ -1,8 +1,7 @@
-import { api } from "../../contracts.ts";
+import { api, clock, skillName } from "../../contracts.ts";
 import { useState, type ReactNode } from "react";
-import { Button, ToggleGroup, ToggleGroupItem } from "../../ui.tsx";
+import { BackButton, Button, Choices, Crossfade, smoothly } from "../../ui.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import type { Word } from "./data.ts";
 import { EntryLoading } from "./loading.tsx";
@@ -11,7 +10,6 @@ import {
   post,
   record,
   seconds,
-  skill,
   type Access,
   type Profile,
   type Progress,
@@ -52,16 +50,14 @@ export function Entry({
   return (
     <section>
       <div className="flex items-center gap-3">
-        <Button
+        <BackButton
           aria-label="一覧に戻る"
-          size="icon"
+          iconSize={20}
           onClick={() => {
             access.stop();
             back();
           }}
-        >
-          <CaretLeftIcon size={20} />
-        </Button>
+        />
         <Button
           variant="row"
           size="none"
@@ -76,7 +72,7 @@ export function Entry({
             aria-label="再生"
             variant="default"
             size="icon"
-            className="shrink-0"
+            className="ui-enter shrink-0"
             onClick={() => {
               if (voice.audio) access.play(voice.audio, report);
             }}
@@ -86,7 +82,7 @@ export function Entry({
         )}
         <span className="ml-auto flex shrink-0 flex-col items-end gap-2">
           {level !== undefined && (
-            <span role="img" aria-label={"推定想起率 " + Math.round(recall ?? 0) + "%"} className="flex gap-1.5">
+            <span role="img" aria-label={"推定想起率 " + Math.round(recall ?? 0) + "%"} className="ui-enter flex gap-1.5">
               {[1, 2, 3, 4, 5].map((n) => (
                 <span key={n} className={"size-2 rounded-full " + (n <= level ? "bg-leaf" : "bg-track")} />
               ))}
@@ -96,15 +92,14 @@ export function Entry({
         </span>
       </div>
       <div className="mt-3">{children}</div>
-      {!data ? (
-        error ? <p className="my-5">取得できませんでした</p> : <EntryLoading />
-      ) : (
-        <>
+      {error && !data ? <p className="my-5">取得できませんでした</p> : (
+      <Crossfade pending={!data} loading={<EntryLoading />}>
+        {data && <>
           <div className="my-4 grid gap-2 rounded-panel bg-surface p-4 text-sm">
             {data.skills.map((s) => (
               <div key={s.skill}>
                 <div className="flex justify-between">
-                  <span>{skill(s.skill)}</span>
+                  <span>{skillName(s.skill)}</span>
                   <span>
                     正解 {s.passed} / {s.total}
                   </span>
@@ -116,7 +111,7 @@ export function Entry({
             ))}
             {data.forecast.map((f, i) => (
               <p className="text-xs text-leaf" key={i}>
-                {skill(f.skill)} · 推定想起率 {f.recall}%　次回 {date(f.due)}
+                {skillName(f.skill)} · 推定想起率 {f.recall}%　次回 {date(f.due)}
               </p>
             ))}
             {!data.skills.length && <span>復習記録なし</span>}
@@ -127,23 +122,16 @@ export function Entry({
               {data.contexts.reduce((n, c) => n + c.exposures, 0)}回
             </p>
           </div>
-          <ToggleGroup
-            type="single"
-            aria-label="表示"
+          <Choices
+            label="表示"
             value={tab}
-            className="mb-2 justify-start gap-1.5"
-            onValueChange={(t) => {
-              if (!t) return;
+            options={["用例", "履歴"]}
+            className="mb-2"
+            onChange={(t) => {
               access.stop();
-              show(t);
+              smoothly(() => show(t));
             }}
-          >
-            {["用例", "履歴"].map((t) => (
-              <ToggleGroupItem key={t} value={t}>
-                {t}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          />
           <p role="status" className="text-xs text-subtle">
             {message}
           </p>
@@ -159,12 +147,7 @@ export function Entry({
                       <p className="mb-1 truncate text-xs text-subtle">
                         {c.card ? (c.target ? "復習カード" : "関連カード") : c.source}
                         {c.speaker ? " · " + c.speaker : ""}
-                        {c.start != null
-                          ? " · " +
-                            Math.floor(c.start / 60000) +
-                            ":" +
-                            String(Math.floor(c.start / 1000) % 60).padStart(2, "0")
-                          : ""}
+                        {c.start != null ? " · " + clock(c.start / 1000) : ""}
                       </p>
                       <p className="font-card text-lg wrap-anywhere">{access.clean(c.sentence)}</p>
                     </div>
@@ -193,7 +176,7 @@ export function Entry({
                 <div key={i} className="py-3 text-sm">
                   <div className="flex justify-between">
                     <span>
-                      {date(r.atMs)}　{skill(r.skill)}
+                      {date(r.atMs)}　{skillName(r.skill)}
                     </span>
                     <span className={r.rating === 1 ? "text-danger" : "text-leaf"}>
                       {grades[r.rating]}
@@ -210,7 +193,8 @@ export function Entry({
               <p className="py-4">履歴なし</p>
             )}
           </div>
-        </>
+        </>}
+      </Crossfade>
       )}
     </section>
   );

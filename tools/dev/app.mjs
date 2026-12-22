@@ -85,7 +85,10 @@ function listen(data) {
 child.stdout.on("data", listen);
 child.stderr.on("data", listen);
 console.log("Sample video: " + mkv);
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.kill(-child.pid, "SIGTERM"));
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.removeAllListeners(signal);
+  process.on(signal, () => process.kill(-child.pid, "SIGTERM"));
+}
 await once(child, "exit");
 await close();
 await rm(join(state, "session.json"), { force: true });

@@ -14,7 +14,7 @@ function data(folder) {
 
 const endings = new Map(Array.from("うくぐすつぬぶむる", (ending, i) => [ending, "いきぎしちにびみり"[i]]));
 
-export function politeStem(word, tags) {
+function politeStem(word, tags) {
   if (tags.includes("vk")) return word.endsWith("くる") ? word.slice(0,-2) + "き" : word.slice(0,-1);
   if (tags.includes("v5aru") || word === "ござる") return word.slice(0,-1) + "い";
   if (tags.some(t => t.startsWith("v1")) && word.endsWith("る")) return word.slice(0,-1);

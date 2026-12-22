@@ -1,6 +1,6 @@
 export interface VoiceConfig {
-  AZURE_SPEECH_REGION?: string;
-  AZURE_SPEECH_KEY?: string;
+  AZURE_SPEECH_REGION?: string | undefined;
+  AZURE_SPEECH_KEY?: string | undefined;
 }
 
 const entities = new Map([["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ['"', "&quot;"], ["'", "&apos;"]]);

@@ -35,7 +35,7 @@ apt-get install -y xvfb xauth ffmpeg fonts-noto-cjk libgtk-3-0 libnss3 libasound
 
 On Ubuntu 24.04 and later, use `libgtk-3-0t64` and `libasound2t64`.
 
-Use `useEffect` only to synchronize with external systems such as playback, browser events and timers. Register each named effect in `externalEffects` in `tools/checker.mjs`. Derive values during render, handle user actions in event handlers and use React Query for data fetching.
+Use `useEffect` only to synchronize with external systems such as playback, browser events and timers. Register each named effect in `externalEffects` in `tools/checker.mjs`. Wrap view changes in `smoothly` from `src/ui.tsx` and loading states in `Crossfade`, so nothing jumps. Native view transitions swallow taps while they run, so flipping and grading use `fadeCopies` instead. Derive values during render, handle user actions in event handlers and use React Query for data fetching.
 
 Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required.
 

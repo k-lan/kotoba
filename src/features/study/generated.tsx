@@ -2,12 +2,12 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { PlayIcon } from "@phosphor-icons/react/Play";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
-import { api, type GeneratedAction, type GeneratedCard, type GeneratedState } from "../../contracts.ts";
-import { Button, Switch } from "../../ui.tsx";
-import { post } from "./queries.ts";
+import { type GeneratedAction, type GeneratedCard, type GeneratedState } from "../../contracts.ts";
+import { Button, Crossfade, smoothly, Switch } from "../../ui.tsx";
+import { generate } from "./queries.ts";
 
 async function send<T>(action: GeneratedAction): Promise<T> {
-  return (await post(api.generated, JSON.stringify(action))).json();
+  return (await generate(action)).json();
 }
 
 function Row({ card, play }: { card: GeneratedCard; play: (name: string, report: (text: string) => void) => void }) {
@@ -16,7 +16,7 @@ function Row({ card, play }: { card: GeneratedCard; play: (name: string, report:
   const change = useMutation({
     mutationFn: async () => {
       if (receipt) {
-        await post(api.generated, JSON.stringify({ action: "restore", eventId: receipt } satisfies GeneratedAction));
+        await generate({ action: "restore", eventId: receipt });
         return undefined;
       }
       return (await send<{ eventId: string }>({ action: "reject", id: card.id })).eventId;
@@ -25,12 +25,12 @@ function Row({ card, play }: { card: GeneratedCard; play: (name: string, report:
     onError: (error) => report(error.message),
   });
   return (
-    <li className="flex items-start gap-2 rounded-panel bg-surface p-3">
+    <li className="ui-enter flex items-start gap-2 rounded-panel bg-surface p-3">
       <Button size="icon" variant="ghost" aria-label={card.target + "の例文を再生"} disabled={!card.audio || !!receipt}
         onClick={() => play(card.audio, report)}>
         <PlayIcon size={18} weight="fill" />
       </Button>
-      <div className={"min-w-0 flex-1 pt-1.5 " + (receipt ? "opacity-40" : "")}>
+      <div className={"min-w-0 flex-1 pt-1.5 transition-opacity " + (receipt ? "opacity-40" : "")}>
         <p className="font-card text-lg leading-snug wrap-anywhere">{card.ja}</p>
         <p className="mt-1 font-card text-oak">{card.target}</p>
         <p className="text-sm whitespace-pre-line text-subtle wrap-anywhere">{card.definition}</p>
@@ -54,25 +54,26 @@ export default function GeneratedCards({ play, refresh, loading }: {
     queryFn: () => send<GeneratedState>({ action: "state" }),
     gcTime: 0,
   });
+  const shared = {
+    onMutate: () => smoothly(() => setMessage("")),
+    onError: (error: Error) => smoothly(() => setMessage(error.message)),
+    onSettled: () => state.refetch(),
+  };
   const change = useMutation({
     mutationFn: (on: boolean) => send<GeneratedState>({ action: "switch", on }),
-    onMutate: () => setMessage(""),
-    onError: (error) => setMessage(error.message),
+    ...shared,
     onSuccess: refresh,
-    onSettled: () => state.refetch(),
   });
   const making = useMutation({
     mutationFn: () => send<{ made: number; failed: number }>({ action: "make" }),
-    onMutate: () => setMessage(""),
-    onError: (error) => setMessage(error.message),
-    onSuccess: ({ made }) => setMessage(made ? made + "枚作成しました。" : "新しいカードはありません。"),
-    onSettled: () => state.refetch(),
+    ...shared,
+    onSuccess: ({ made }) => smoothly(() => setMessage(made ? made + "枚作成しました。" : "新しいカードはありません。")),
   });
-  if (state.isPending) return loading;
-  if (!state.data) return <Button variant="ghost" onClick={() => void state.refetch()}>再読み込み</Button>;
-  const { on, ready } = state.data;
+  if (state.isError && !state.data) return <Button variant="ghost" onClick={() => void state.refetch()}>再読み込み</Button>;
+  const { on = false, ready = [] } = state.data ?? {};
   const checked = change.isPending ? change.variables : on;
   return (
+    <Crossfade pending={!state.data} loading={loading}>
     <div className="grid gap-5">
       <label className="flex min-h-11 items-center justify-between gap-4">
         復習に加える
@@ -92,5 +93,6 @@ export default function GeneratedCards({ play, refresh, loading }: {
         </ul>
       </section>
     </div>
+    </Crossfade>
   );
 }

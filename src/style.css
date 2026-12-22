@@ -1,6 +1,5 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @import "./features/mining/mining.css";
 @source "./index.html";
 @source "./features";
@@ -22,7 +21,6 @@
   --color-track: var(--track);
   --color-leaf: var(--leaf);
   --color-danger: var(--danger);
-  --color-destructive: var(--danger);
   --radius-inner: 10px;
   --radius-panel: 12px;
   --container-page: 56.25rem;
@@ -117,20 +115,59 @@
 }
 
 @utility skeleton-text {
-  @apply relative text-transparent select-none motion-safe:animate-pulse;
+  @apply relative;
   &::after {
     content: "";
-    @apply absolute inset-x-0 top-1/2 h-[.8em] -translate-y-1/2 rounded-inner bg-ink/10;
+    @apply pointer-events-none absolute inset-x-0 top-1/2 h-[.8em] -translate-y-1/2 rounded-inner bg-ink/10 opacity-0 motion-safe:transition-opacity;
+  }
+  &:not([data-loaded]) {
+    @apply text-transparent select-none;
+    &::after { @apply opacity-100 motion-safe:animate-pulse; }
   }
 }
 
-@utility roll {
+@utility skeleton-exit {
+  @apply pointer-events-none absolute inset-0 overflow-hidden opacity-0;
   @media (prefers-reduced-motion: no-preference) {
-    animation: roll 700ms cubic-bezier(.2, .8, .2, 1) backwards;
-    transition: translate 500ms cubic-bezier(.2, .8, .2, 1);
+    animation: skeleton-exit var(--default-transition-duration) var(--default-transition-timing-function);
   }
 }
-@keyframes roll { from { translate: 0 0; } }
+@keyframes skeleton-exit { from { opacity: 1; } }
+
+@utility digit {
+  height: 1.5lh;
+  margin-block: -.25lh;
+  overflow-y: clip;
+  user-select: none;
+  mask-image: linear-gradient(transparent, #000 24%, #000 84%, transparent);
+  @media (prefers-reduced-motion: no-preference) { transition: opacity 300ms var(--default-transition-timing-function); }
+  > * { line-height: 1.5lh; }
+}
+
+@utility roll {
+  display: block;
+  @media (prefers-reduced-motion: no-preference) { transition: translate 700ms cubic-bezier(.2, .8, .2, 1); }
+}
+
+@utility bar {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: height 700ms cubic-bezier(.2, .8, .2, 1), background-color 400ms;
+  }
+}
+
+@utility grow-bar {
+  @media (prefers-reduced-motion: no-preference) { animation: grow 700ms cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes grow { from { width: 0; } }
+
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+}
+::view-transition-old(*), ::view-transition-new(*) { height: 100%; object-fit: none; object-position: top left; }
 
 .review-toolbar {
   margin-top: env(safe-area-inset-top);
@@ -151,7 +188,7 @@
   animation: grade-fade 600ms forwards;
   @media (prefers-reduced-motion: reduce) { animation-timing-function: step-end; }
 }
-@keyframes grade-fade { from, 28% { opacity: .65; } to { opacity: 0; } }
+@keyframes grade-fade { from { opacity: 0; } 12%, 32% { opacity: .65; } to { opacity: 0; } }
 
 .grade-feedback.correct { left: 88%; }
 

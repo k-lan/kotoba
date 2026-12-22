@@ -1,11 +1,12 @@
-import { createEmptyCard } from "ts-fsrs";
-import type { GeneratedAction, GeneratedCard, GeneratedState } from "../src/contracts.ts";
-import { balance, enabled, ready, usable } from "./daily.ts";
+import { kana, type GeneratedAction, type GeneratedCard, type GeneratedState } from "../src/contracts.ts";
+import { balance, day, enabled, ready, usable } from "./daily.ts";
+import { cardRows } from "./create.ts";
 import { learned } from "./explorer.ts";
 import { readKey, type StoredKeys } from "./keys.ts";
-import { check, grammatical, normalize, writeSentence } from "./sentence.ts";
+import { check, grammatical, writeSentence } from "./sentence.ts";
 import { speak } from "./speak.ts";
 import { translationModel } from "./translate.ts";
+import { digest, empty, oversized } from "./reply.ts";
 
 export interface Env extends StoredKeys {
   ANTHROPIC_MODEL?: string;
@@ -18,13 +19,8 @@ export interface Env extends StoredKeys {
 type Entry = [word: string, reading: string, meaning: string, spellings: string[]];
 const perRun = 15;
 
-async function digest(text: string) {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, "0")).join("");
-}
-
 function event(db: D1Database, id: string, kind: string, payload: object) {
-  return db.prepare("INSERT INTO observations(id,session,kind,at_ms,payload) VALUES(?,'generated',?,?,?)")
+  return db.prepare("INSERT OR IGNORE INTO observations(id,session,kind,at_ms,payload) VALUES(?,'generated',?,?,?)")
     .bind(id, kind, Date.now(), JSON.stringify(payload));
 }
 
@@ -38,12 +34,12 @@ async function vocabulary(db: D1Database, words: Entry[]) {
     WHERE kind IN ('generatedReject','generatedFailed')`).all<{ kind: string; word: string; ja: string | null; at: number }>();
   const { steady, struggling } = await learned(db);
   const known = new Set<string>();
-  const taken = new Set(cards.map(row => normalize(row.term)));
+  const taken = new Set(cards.map(row => kana(row.term)));
   const waiting = new Set<string>();
   for (const { id, term, reading, status, choice } of saved) {
     const mastered = steady.has(id) || (status === "KNOWN" && !struggling.has(id));
-    if (choice !== "exclude" && mastered) for (const form of [term, reading]) if (form) known.add(normalize(form));
-    if (choice === "exclude" || steady.has(id) || ["KNOWN", "DECK", "IGNORED"].includes(status)) taken.add(normalize(term));
+    if (choice !== "exclude" && mastered) for (const form of [term, reading]) if (form) known.add(kana(form));
+    if (choice === "exclude" || steady.has(id) || ["KNOWN", "DECK", "IGNORED"].includes(status)) taken.add(kana(term));
   }
   const rejected = new Map<string, string[]>();
   const failed = new Map<string, number>();
@@ -51,19 +47,19 @@ async function vocabulary(db: D1Database, words: Entry[]) {
     if (kind === "generatedReject") rejected.set(word, [...rejected.get(word) ?? [], ja ?? ""]);
     else {
       failed.set(word, (failed.get(word) ?? 0) + 1);
-      if (at > Date.now() - 86400000) waiting.add(word);
+      if (at > Date.now() - day) waiting.add(word);
     }
   }
-  for (const [word, sentences] of rejected) if (sentences.length >= 2) taken.add(normalize(word));
-  for (const [word, count] of failed) if (count >= 3) taken.add(normalize(word));
+  for (const [word, sentences] of rejected) if (sentences.length >= 2) taken.add(kana(word));
+  for (const [word, count] of failed) if (count >= 3) taken.add(kana(word));
   const unknown = new Set<string>();
   for (const [word, , , spellings] of words) {
-    const forms = [word, ...spellings].map(normalize);
+    const forms = [word, ...spellings].map(kana);
     if (forms.some(form => known.has(form))) for (const form of forms) known.add(form);
     else for (const form of forms) if (!grammatical(form)) unknown.add(form);
   }
-  const left = words.filter(([word, , , spellings]) => !grammatical(word) && ![word, ...spellings].some(form => taken.has(normalize(form))) &&
-    !(word.endsWith("する") && taken.has(normalize(word.slice(0, -2)))));
+  const left = words.filter(([word, , , spellings]) => !grammatical(word) && ![word, ...spellings].some(form => taken.has(kana(form))) &&
+    !(word.endsWith("する") && taken.has(kana(word.slice(0, -2)))));
   return { known, unknown, rejected, left, open: left.filter(([word]) => !waiting.has(word)) };
 }
 
@@ -73,17 +69,12 @@ async function save(env: Env, entry: Entry, attempt: number, written: { ja: stri
   const id = "gen-" + await digest(word + "\n" + attempt);
   const token = crypto.randomUUID();
   const pack = "mining/" + token;
-  const now = new Date();
   const definition = (reading === word ? "" : reading + "\n") + meaning + "\n\n" + written.en.trim();
   await MEDIA.put("v1/" + pack, clip.audio);
   try {
     await DB.batch([
-      DB.prepare("INSERT INTO cards(id,sentence,target,definition,audio_key,created_ms) VALUES(?,?,?,?,?,?)")
-        .bind(id, written.ja, word, definition, id + ".mp3", +now),
-      DB.prepare("INSERT INTO schedules(card_id,skill,due_ms,state_json,suspended) VALUES(?,'listening',?,?,1)")
-        .bind(id, +now, JSON.stringify(createEmptyCard(now))),
-      DB.prepare("UPDATE contexts SET source='generated',raw=json_patch(raw,?) WHERE id=? AND card_id=?")
-        .bind(JSON.stringify({ token, voice: clip.voice, targetReading: reading }), id, id),
+      ...cardRows(DB, id, { ja: written.ja, target: word, definition, audio: id + ".mp3" }, "listening", "generated",
+        { token, voice: clip.voice, targetReading: reading }, 1),
       DB.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,0,?)").bind(id + ".mp3", pack, clip.audio.byteLength),
     ]);
   } catch (error) {
@@ -103,12 +94,11 @@ export async function make(env: Env, limit = perRun) {
   const { words } = await response.json<{ words: Entry[] }>();
   const { known, unknown, rejected, left, open } = await vocabulary(DB, words);
   if (!left.length) {
-    await DB.prepare("INSERT OR IGNORE INTO observations(id,session,kind,at_ms,payload) VALUES('generatedFinished','generated','generatedFinished',?,'{}')")
-      .bind(Date.now()).run();
+    await event(DB, "generatedFinished", "generatedFinished", {}).run();
     return result;
   }
   const [claude, azure] = await Promise.all([readKey(env, "ANTHROPIC_KEY"), readKey(env, "AZURE_KEY")]);
-  const model = translationModel(claude ? { ...env, ANTHROPIC_API_KEY: claude } : {});
+  const model = translationModel({ ...env, ANTHROPIC_API_KEY: claude });
   if (!model || !azure) throw new Error("Provider keys are not configured");
   const voice = { ...env, AZURE_SPEECH_KEY: azure };
 
@@ -170,7 +160,7 @@ type Previous = { card: string; word: string; ja: string; suspended: number; rev
 async function remove(db: D1Database, id: string, known: boolean) {
   const row = await db.prepare(`SELECT c.target word,c.sentence ja,s.suspended,s.revision,s.due_ms due FROM cards c JOIN schedules s ON s.card_id=c.id
     WHERE c.id=? AND c.id GLOB 'gen-*' AND (s.suspended=0 OR s.revision=0)`).bind(id).first<Omit<Previous, "card">>();
-  if (!row) return new Response(null, { status: 409 });
+  if (!row) return empty(409);
   const previous: Previous = { card: id, ...row };
   const statements = [db.prepare("UPDATE schedules SET suspended=1,revision=revision+1 WHERE card_id=? AND revision=? AND suspended=?")
     .bind(id, row.revision, row.suspended)];
@@ -191,7 +181,7 @@ async function remove(db: D1Database, id: string, known: boolean) {
 
 async function restore(db: D1Database, eventId: string) {
   const payload = await db.prepare("SELECT payload FROM observations WHERE id=? AND kind IN ('generatedKnown','generatedReject')").bind(eventId).first<string>("payload");
-  if (!payload) return new Response(null, { status: 409 });
+  if (!payload) return empty(409);
   const { card, suspended, revision, due, wordId, mark }: Previous = JSON.parse(payload);
   await db.batch([
     db.prepare("UPDATE schedules SET suspended=?,revision=?,due_ms=? WHERE card_id=? AND suspended=1 AND revision=?")
@@ -201,11 +191,11 @@ async function restore(db: D1Database, eventId: string) {
       : db.prepare("DELETE FROM word_marks WHERE word_id=?").bind(wordId)] : []),
     db.prepare("DELETE FROM observations WHERE id=?").bind(eventId),
   ]);
-  return new Response(null, { status: 204 });
+  return empty(204);
 }
 
 export async function generated(env: Env, request: Request) {
-  if (Number(request.headers.get("Content-Length")) > 1024) return new Response(null, { status: 413 });
+  if (oversized(request, 1024)) return empty(413);
   const body = await request.json<GeneratedAction>().catch(() => null);
   const db = env.DB;
   switch (body?.action) {
@@ -217,8 +207,8 @@ export async function generated(env: Env, request: Request) {
       return state(db);
     case "celebrated":
       await event(db, crypto.randomUUID(), "generatedCelebrated", {}).run();
-      return new Response(null, { status: 204 });
-    case "make": return make(env, 5).then(result => Response.json(result), () => new Response(null, { status: 503 }));
+      return empty(204);
+    case "make": return make(env, 5).then(result => Response.json(result), () => empty(503));
     case "known":
     case "reject":
       if (typeof body.id === "string") return remove(db, body.id, body.action === "known");
@@ -226,5 +216,5 @@ export async function generated(env: Env, request: Request) {
     case "restore":
       if (typeof body.eventId === "string") return restore(db, body.eventId);
   }
-  return new Response(null, { status: 400 });
+  return empty(400);
 }

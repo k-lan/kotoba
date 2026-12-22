@@ -1,7 +1,8 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { groupWords, suggestBreaks } from "../mining/group.mjs";
 import { youtubeAudio } from "../mining/speech.mjs";
+import { saveJson } from "./senses.mjs";
 
 async function cached(path, duration) {
   try {
@@ -14,11 +15,6 @@ async function cached(path, duration) {
 
 function localCues(data, duration) {
   return { cues: groupWords(data.words, duration, new Set(), data.pauses), localGrouping: true };
-}
-
-async function save(path, data) {
-  await writeFile(path + ".tmp", JSON.stringify(data), { mode: 0o600 });
-  await rename(path + ".tmp", path);
 }
 
 export function subtitleService({ temp, cache, available, confirm, suggest, extract = youtubeAudio, recognize }) {
@@ -42,15 +38,14 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       const words = await recognize(audio, AbortSignal.any([signal, AbortSignal.timeout(600000)]));
       groupWords(words, duration);
       data = { duration, words, pauses };
-      await mkdir(cache, { recursive: true, mode: 0o700 });
-      await save(path, data);
+      await saveJson(path, data);
     }
     state.stage = "文を整理中";
     try {
       const hints = await suggestBreaks(data.words, suggest, signal, n => { state.stage = "文を整理中 " + n + "%"; });
       signal.throwIfAborted();
       const cues = groupWords(data.words, duration, hints, data.pauses);
-      await save(path, { ...data, ends: [...hints] });
+      await saveJson(path, { ...data, ends: [...hints] });
       return { cues };
     } catch {
       signal.throwIfAborted();

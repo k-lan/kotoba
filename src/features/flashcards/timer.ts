@@ -1,3 +1,5 @@
+import { covers } from "./gestures.ts";
+
 export function reviewTimer(now = () => performance.now()) {
   let start: number | undefined;
   let total = 0;
@@ -31,7 +33,7 @@ export function attachTimer(timer: ReturnType<typeof reviewTimer>, article: HTML
     !document.hidden &&
     !document.querySelector("#desktop:not([hidden])") &&
     !article.classList.contains("editing") &&
-    !document.querySelector('dialog[open],[role="dialog"],[role="menu"]');
+    !document.querySelector(covers);
   let ticking = active();
   timer.reset(ticking);
   const update = () => {

@@ -1,4 +1,4 @@
-import { wordStates } from "../../contracts.ts";
+import { japaneseText, wordStates } from "../../contracts.ts";
 
 export const statusNames = { UNKNOWN: "未習得", DECK: "学習中", KNOWN: "習得済み", IGNORED: "無視" };
 
@@ -8,5 +8,5 @@ export function markShortcut(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctr
 }
 
 export function markable(text: string) {
-  return text.length <= 100 && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
+  return text.length <= 100 && japaneseText.test(text);
 }

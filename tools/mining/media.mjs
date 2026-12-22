@@ -1,10 +1,8 @@
 import { maxClipMs } from "../../src/contracts.ts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { execute } from "./youtube.mjs";
 
-const execute = promisify(execFile);
 const input = ["-v", "error", "-protocol_whitelist", "file", "-f", "matroska"];
 const options = { maxBuffer: 16 * 1024 * 1024, timeout: 60000 };
 

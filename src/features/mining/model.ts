@@ -81,8 +81,3 @@ export function timing(cue: Cue, duration: number, time: number): Clip {
   const frame = inside ? time : (start + end) / 2;
   return { start, end, frame };
 }
-
-export function clock(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  return minutes + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
-}

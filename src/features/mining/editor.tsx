@@ -1,20 +1,12 @@
 import { memo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { fileSource } from "../../ui.tsx";
 import { timing, validate, type Clip, type Media, type Save, type Selection } from "./model.ts";
-
-function preview(file: File) {
-  return (node: HTMLMediaElement | HTMLImageElement | null) => {
-    if (!node) return;
-    const url = URL.createObjectURL(file);
-    node.src = url;
-    return () => URL.revokeObjectURL(url);
-  };
-}
 
 const Preview = memo(function Preview({ media }: { media: Media }) {
   return <>
-    <img id="framePreview" ref={preview(media.image)} alt="カードの画像" />
-    <audio controls id="audioPreview" ref={preview(media.audio)} />
+    <img id="framePreview" ref={fileSource(media.image)} alt="カードの画像" />
+    <audio controls id="audioPreview" ref={fileSource(media.audio)} />
   </>;
 });
 
