@@ -9,7 +9,7 @@ Run every command through `./run`. It finds Node 24 and pnpm, and installs depen
 
 After changing the interface, mining or `tools/desktop`, follow `.claude/skills/verify-kotoba/SKILL.md` to prove the change in the running app. Don't write a separate browser or Electron script. Say what you didn't verify.
 
-`./run control` and mining tests run only on the user's Mac. In a cloud session, run `./run check` and say the app is unverified. On the Mac it opens the app invisibly and without focus, so it may run while the user works. Ask before `./run app` or `./run desktop`: they open a real window.
+The Mac app and mining are tested only on the user's Mac. In a cloud session, use `./run control open web` for everything else and say mining is unverified. `./run control` opens the app invisibly and without focus, so it may run while the user works. Ask before `./run app` or `./run desktop`: they open a real window.
 
 `./run desktop` and the installed app, `~/Applications/復習.app`, use the real library. Don't create or grade cards there.
 

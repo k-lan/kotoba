@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 
 const help = `Drive the real app with sample data. One session per checkout stays open between commands.
 
-  ./run control open [app|web]        Start it hidden. app: Mac app. web: website
+  ./run control open [app|web]        Start it hidden. app: Mac app, on a Mac only. web: website, anywhere
        --phone                        Phone-sized window (web)
        --live                         Real YouTube instead of the stand-in video (app)
   ./run control doctor                Is a session up, which kind, and has it logged errors
@@ -171,7 +171,7 @@ async function click(page, name) {
 async function press({ send }, chord) {
   const parts = chord.split("+");
   const name = parts.pop();
-  const bits = { Mod: 4, Alt: 1, Control: 2, Meta: 4, Shift: 8 };
+  const bits = { Mod: process.platform === "darwin" ? 4 : 2, Alt: 1, Control: 2, Meta: 4, Shift: 8 };
   const modifiers = parts.reduce((sum, part) => {
     if (!bits[part]) throw new Error("Unknown modifier " + part + ". Use Mod, Shift, Alt, Control or Meta");
     return sum | bits[part];
@@ -195,8 +195,9 @@ function prepare(program, ...args) {
 }
 
 async function open(kind = "app") {
-  if (process.platform !== "darwin") throw new Error("This only runs on the user's Mac. Use ./run check here and say the app is unverified");
   if (!["app", "web"].includes(kind)) throw new Error("Open app or web");
+  if (kind === "app" && process.platform !== "darwin")
+    throw new Error("The Mac app and mining are tested only on the user's Mac. Use ./run control open web here, and say mining is unverified");
   const current = session();
   if (current) throw new Error("A " + current.kind + " session is already open. Use it, or run ./run control close");
   mkdirSync(state, { recursive: true });

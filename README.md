@@ -23,7 +23,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 
 `./run control` opens the app or website with sample data and drives it one command at a time: read the screen, click, press keys, load a video, take a screenshot. Agents follow [the verification skill](.claude/skills/verify-kotoba/SKILL.md), which maps each feature to the commands that prove it.
 
-`tools/dev/electron.cjs` starts the real main process and redirects fluffest.com to an in-memory Worker and YouTube to a stand-in page, so it needs no sign-in or network and can't reach the real library. Passkey sign-in, real YouTube and the installed app aren't covered. This runs only on a Mac and needs FFmpeg and ffprobe.
+`tools/dev/electron.cjs` starts the real main process and redirects fluffest.com to an in-memory Worker and YouTube to a stand-in page, so it needs no sign-in or network and can't reach the real library. Passkey sign-in, real YouTube and the installed app aren't covered. Testing the Mac app needs a Mac, FFmpeg and ffprobe. The website can be driven on Linux too, including cloud sessions.
 
 Use `useEffect` only to synchronize with external systems such as playback, browser events and timers. Register each named effect in `externalEffects` in `tools/checker.mjs`. Wrap view changes in `smoothly` from `src/ui.tsx` and loading states in `Crossfade`, so nothing jumps. Native view transitions swallow taps while they run, so flipping and grading use `fadeCopies` instead. Derive values during render, handle user actions in event handlers and use React Query for data fetching.
 

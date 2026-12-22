@@ -15,11 +15,17 @@ Don't write a new Playwright or Electron script. If the CLI can't do something, 
 | --- | --- |
 | `./run control open app` | The real Mac app, built from this checkout. YouTube is a stand-in page |
 | `./run control open app --live` | The same with real YouTube. Playback can be refused without a sign-in |
-| `./run control open web --phone` | The website at phone size, as deployed |
+| `./run control open web` | The website, as deployed. Add `--phone` for phone size |
 
-This runs only on the user's Mac. In a cloud session, run `./run check` and say the app is unverified.
+In a cloud session, use `open web` for review, vocabulary, the menu and layout. `open app` and mining run only on the user's Mac, so report mining as unverified. Install the display packages first:
 
-The window is invisible, silent and can't take focus, so you don't need to ask. The user must never notice it:
+```sh
+sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth fonts-noto-cjk libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 libxtst6
+```
+
+Before Ubuntu 24.04, two of these are named `libgtk-3-0` and `libasound2`.
+
+On a Mac the window is invisible, silent and can't take focus, so you don't need to ask. The user must never notice it:
 
 - Open once, reuse the session and close it when you finish.
 - Don't press `c` or click a copy button. It replaces the user's clipboard.
