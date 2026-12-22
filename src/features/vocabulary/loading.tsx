@@ -1,4 +1,3 @@
-import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { Loading, LoadingRows, Placeholder } from "../../ui.tsx";
 
@@ -39,28 +38,9 @@ export function WordsLoading() {
   );
 }
 
-export function NotesLoading() {
-  return (
-    <Loading className="divide-y divide-ink/10">
-      {["It might rain later today.", "I was about to leave.", "That reminds me of home."].map((text) => (
-    <div key={text}>
-      <div className="flex min-h-12 items-center gap-3 px-1 py-2">
-        <span className="min-w-0 flex-1 truncate"><Placeholder text={text} /></span>
-        <span className="text-xs"><Placeholder text="00月00日" /></span>
-      </div>
-    </div>
-      ))}
-    </Loading>
-  );
-}
-
 export function ExpressionsLoading() {
   return (
     <Loading>
-      <div className="flex items-center gap-3 pb-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface"><CaretLeftIcon size={18} /></span>
-        <span className="text-lg leading-5.5 font-semibold">言えなかった表現</span>
-      </div>
       <div className="flex items-center gap-1 pb-3 text-sm text-subtle">
         {["リスト", "練習候補"].map((title) => (
           <span key={title} className="flex min-h-9 items-center gap-1.5 px-3.5">{title} <Placeholder text="0" /></span>

@@ -148,6 +148,10 @@ function useShell() {
     if (!text === !query) setQuery(text);
     else smoothly(() => setQuery(text));
   }
+  function clear() {
+    setSearch("");
+    setQuery("");
+  }
   async function go(to: string) {
     await router.navigate({ to });
     if (router.state.location.pathname !== to) return;
@@ -209,6 +213,7 @@ function useShell() {
     search,
     query,
     find,
+    clear,
     youtube,
     go,
     dictionary,
@@ -331,14 +336,15 @@ function Vocabulary({ browse }: { browse?: (view: string) => void }) {
 }
 
 function Language() {
-  const { dismiss, lookup } = usePage();
+  const { dismiss, lookup, clear } = usePage();
   const { tab } = words.useSearch();
-  function change(next: string) {
+  async function change(next: string) {
     dismiss();
-    void router.navigate({
+    await router.navigate({
       to: "/words",
       search: { tab: next === "expressions" || next === "dictionary" ? next : undefined },
     });
+    if (next === "expressions") clear();
   }
   return (
     <LanguagePage view={tab} change={change} session={session} clean={cleanText} lookup={lookup}>

@@ -36,8 +36,8 @@ import { useRecorder } from "./activity.ts";
 import { useVocabulary } from "./queries.ts";
 import { pageOf, pageSlots, searchWords } from "./search.ts";
 import { Entry } from "./explorer.tsx";
-import { NotesLoading, WordsLoading, wordExample, wordRow, wordSource, wordTitle, TermText } from "./loading.tsx";
-import { detail, post, seconds, shortDate, type Access } from "./learning.ts";
+import { WordsLoading, wordExample, wordRow, wordSource, wordTitle, TermText } from "./loading.tsx";
+import { detail, post, seconds, type Access } from "./learning.ts";
 
 
 const japanese = /[ぁ-ヿ\p{Script=Han}]/u;
@@ -178,7 +178,6 @@ export function Words({
     );
   }
   const active = picked.filter((value, i) => value !== defaults[i]);
-  const notes = history.data ?? [];
   return (
     <div className="flex h-full flex-col gap-3">
       {external === undefined && <div className="relative">
@@ -310,28 +309,6 @@ export function Words({
               <p className="flex-1 text-sm text-subtle">翻訳中…</p>
             )}
           </div>
-        )}
-        {browse && !input && !active.length && page === 1 && (
-          <section aria-label="言えなかった表現" className="mb-3">
-            <div className="flex items-center justify-between">
-              <h2 className="px-1 text-xs text-subtle">言えなかった表現</h2>
-              <Button variant="ghost" size="sm" onClick={() => browse("expressions")}>
-                <Placeholder text="すべて 0" pending={history.isPending}>{notes.length ? "すべて " + notes.length : "追加"}</Placeholder>
-                <CaretRightIcon size={14} />
-              </Button>
-            </div>
-            <Crossfade pending={history.isPending} loading={<NotesLoading />}>
-            <ul className="divide-y divide-ink/10">
-              {notes.slice(0, 3).map((entry) => (
-                <ListRow key={entry.id} className="min-h-12 gap-3 px-1 py-2" onClick={() => browse("expressions")}>
-                  <span lang="en" className="min-w-0 flex-1 truncate">{entry.english}</span>
-                  <span className="shrink-0 text-xs text-subtle">{shortDate.format(entry.created)}</span>
-                </ListRow>
-              ))}
-            </ul>
-            </Crossfade>
-            <h2 className="mt-4 px-1 text-xs text-subtle">単語</h2>
-          </section>
         )}
         {shown.extra.length > 0 && (
           <ul aria-label="言えなかった表現の単語" className="divide-y divide-ink/10">
