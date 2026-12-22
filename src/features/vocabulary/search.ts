@@ -14,9 +14,39 @@ type Search = {
   group: string;
   statusFilter: string;
   sort: string;
+  own: boolean;
 };
 
-export function searchWords({ data, counts, expressions, progress, terms, query, group, statusFilter, sort }: Search) {
+export const pageSize = 50;
+
+export function pageOf(lists: number[], wanted: number) {
+  const total = lists.reduce((sum, length) => sum + length, 0);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, wanted), pages);
+  let start = (page - 1) * pageSize;
+  const ranges = lists.map((length): [number, number] => {
+    const range: [number, number] = [Math.max(0, start), Math.max(0, Math.min(length, start + pageSize))];
+    start -= length;
+    return range;
+  });
+  return { page, pages, ranges };
+}
+
+export function pageSlots(page: number, pages: number) {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  const middle = Math.min(Math.max(page, 4), pages - 3);
+  return [
+    1,
+    middle === 4 ? 2 : undefined,
+    middle - 1,
+    middle,
+    middle + 1,
+    middle === pages - 3 ? pages - 1 : undefined,
+    pages,
+  ];
+}
+
+export function searchWords({ data, counts, expressions, progress, terms, query, group, statusFilter, sort, own }: Search) {
   function matches(w?: Word) {
     if (group !== "すべての習熟度" && (!w || progress?.category(w.id) !== group)) return false;
     if (!w) return statusFilter === "すべて" || statusFilter === "未習得";
@@ -39,14 +69,18 @@ export function searchWords({ data, counts, expressions, progress, terms, query,
   const parts = !statusMatch && terms?.length ? terms : undefined;
   const profile = ({ word }: Hit) =>
     data?.bySpelling.get(key({ word: word.written, reading: word.reading }));
-  const sentence = parts?.filter(hit => {
+  const sentence = own ? undefined : parts?.filter(hit => {
     const w = profile(hit);
     return w ? matches(w) : !noise(hit.word.written) && !data?.suppressed.has(normalize(hit.word.written)) && matches();
   });
   const linked = sentence && new Set(sentence.map(profile));
   const identify = (word: { id: string }) => counts.keys.get(word.id) ?? word.id;
   const seen = new Set([...linked ?? []].flatMap(item => item ? [identify(item)] : []));
-  const hits = distinct(groups.flat().filter(w => !linked?.has(w)), identify, seen);
+  const translated = own ? (parts ?? []).flatMap(hit => {
+    const w = profile(hit);
+    return w && matches(w) ? [w] : [];
+  }) : [];
+  const hits = distinct([...groups.flat(), ...translated].filter(w => !linked?.has(w)), identify, seen);
   const extra = query && statusFilter === "すべて" && group === "すべての習熟度"
     ? [...expressions.values()].filter(term => !data?.bySpelling.has(key(term)) &&
         [term.word,term.reading,term.meaning].some(value => normalize(value).includes(query)))

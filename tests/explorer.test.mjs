@@ -181,9 +181,9 @@ test("vocabulary search ranks exact spellings and counts each visible group once
   ];
   const data = indexWords(words);
   const counts = coverage(words, undefined, variantKeys(words, [["いたす", "いたす", "致す"]]));
-  const find = (query, statusFilter = "すべて", terms) => searchWords({
+  const find = (query, statusFilter = "すべて", terms, own = false) => searchWords({
     data, counts, expressions: new Map(), progress: undefined, query, terms,
-    group: "すべての習熟度", statusFilter, sort: "標準",
+    group: "すべての習熟度", statusFilter, sort: "標準", own,
   });
   assert.equal(find("").count, 3);
   assert.deepEqual(find("致す").hits.map(w => w.id), ["kanji"]);
@@ -194,4 +194,24 @@ test("vocabulary search ranks exact spellings and counts each visible group once
   assert.deepEqual(result.sentence, [hit]);
   assert.deepEqual(result.hits, []);
   assert.equal(result.count, 1);
+  const unowned = { word: { written: "端", reading: "はし" }, path: [] };
+  assert.equal(find("はし", "すべて", [unowned]).count, 3);
+  const mine = find("itasu", "すべて", [unowned, hit], true);
+  assert.equal(mine.sentence, undefined);
+  assert.deepEqual(mine.hits.map(w => w.id), ["kanji"]);
+  assert.equal(mine.count, 1);
+  assert.equal(find("itasu", "習得済み", [hit], true).count, 0);
+  assert.equal(find("端", "すべて", [unowned], true).count, 0);
+});
+
+test("vocabulary pages run across every result list and stay within the last page", async () => {
+  const { pageOf, pageSlots } = await import("../src/features/vocabulary/search.ts");
+  assert.deepEqual(pageOf([3, 60, 40], 1), { page: 1, pages: 3, ranges: [[0, 3], [0, 47], [0, 0]] });
+  assert.deepEqual(pageOf([3, 60, 40], 2).ranges, [[50, 3], [47, 60], [0, 37]]);
+  assert.deepEqual(pageOf([3, 60, 40], 9), { page: 3, pages: 3, ranges: [[100, 3], [97, 60], [37, 40]] });
+  assert.deepEqual(pageOf([0, 0, 0], 2), { page: 1, pages: 1, ranges: [[0, 0], [0, 0], [0, 0]] });
+  assert.deepEqual(pageSlots(2, 3), [1, 2, 3]);
+  assert.deepEqual(pageSlots(1, 193), [1, 2, 3, 4, 5, undefined, 193]);
+  assert.deepEqual(pageSlots(100, 193), [1, undefined, 99, 100, 101, undefined, 193]);
+  assert.deepEqual(pageSlots(193, 193), [1, undefined, 189, 190, 191, 192, 193]);
 });

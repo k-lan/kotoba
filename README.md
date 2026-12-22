@@ -6,7 +6,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 
 - **今日** shows the cards left today, the past week and recent cards. Open a recent card to see its sentence, image and audio. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
 - **採集** appears only in the Mac app. It opens YouTube or an MKV, or a form for writing a card by hand. New video cards store the clip time and source type. MKV names and file paths stay on the device.
-- **単語帳** holds the vocabulary list, with the dictionary and missed expressions one tap away. The search field in the header filters it from any page. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
+- **単語帳** holds the vocabulary list, with the dictionary and missed expressions one tap away. The search field in the header filters it from any page. **単語帳のみ** limits results to your own words. It starts on when you search from 単語帳 and off when you search from another page. The list shows 50 words a page. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
 - **メニュー** holds statistics, the audio-first setting, the appearance (system, light or dark) and sign-out.
 
 ## Development
@@ -79,7 +79,7 @@ Choose **単語帳 → 辞書**, or tap the book icon during review. The book in
 
 Tap a result for its senses, other spellings, readings, related words and example sentences where available. Open **英訳** under an example to reveal the translation. Your own matching examples and grades are separate. Conjugations, shortened forms and example furigana are generated and can be inaccurate, especially for irregular verbs. Words sharing kanji may have different meanings.
 
-Paste a Japanese sentence or several words into **辞書** or **単語帳**. For example, **統計を見る** gives **統計**, **を** and **見る** in order. The list keeps a matching expression and shows each distinct word once. Inflected forms link to the dictionary entry. Word boundaries and readings are estimates. In **単語帳**, matching study records remain accessible beside the results. Looking up a sentence records the query and individual word activity without adding words to your collection.
+Paste a Japanese sentence or several words into **辞書** or **単語帳** (with **単語帳のみ** off). For example, **統計を見る** gives **統計**, **を** and **見る** in order. The list keeps a matching expression and shows each distinct word once. Inflected forms link to the dictionary entry. Word boundaries and readings are estimates. In **単語帳**, matching study records remain accessible beside the results. Looking up a sentence records the query and individual word activity without adding words to your collection.
 
 ### Offline dictionary
 

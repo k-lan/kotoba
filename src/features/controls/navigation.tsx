@@ -12,6 +12,7 @@ const destinations = [
 export function Navigation({
   text,
   mining,
+  placeholder,
   search,
   leave,
   center,
@@ -19,6 +20,7 @@ export function Navigation({
 }: {
   text: string;
   mining: boolean;
+  placeholder: string;
   search: (text: string) => void;
   leave: (to: string) => void;
   center: ReactNode;
@@ -59,7 +61,7 @@ export function Navigation({
           type="search"
           autoComplete="off"
           aria-label="検索"
-          placeholder="単語・文"
+          placeholder={placeholder}
           maxLength={1000}
           value={text}
           onChange={(event) => search(event.target.value)}
