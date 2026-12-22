@@ -52,3 +52,21 @@ export async function guardPreview(request: Request, key: string | undefined, pa
   if (Number(expires) > Date.now() && await verify(key, host + " " + expires, signature)) return;
   return request.method === "GET" && (pathname === "/auth" || pagePaths.includes(pathname)) ? page() : new Response(null, { status: 401 });
 }
+
+export async function previewData(request: Request, db: D1Database, bucket: R2Bucket) {
+  const { searchParams } = new URL(request.url);
+  const key = searchParams.get("key");
+  if (key === null) {
+    const statements = await request.json<{ sql: string; args: unknown[] }[]>();
+    return Response.json(await db.batch(statements.map(({ sql, args }) => db.prepare(sql).bind(...args))));
+  }
+  const action = searchParams.get("action");
+  if (action === "put") await bucket.put(key, await request.arrayBuffer());
+  else if (action === "delete") await bucket.delete(key);
+  else {
+    const range = { offset: Number(searchParams.get("offset")), length: Number(searchParams.get("length")) };
+    const file = await bucket.get(key, { range });
+    return new Response(file?.body ?? null, { status: file ? 200 : 404 });
+  }
+  return new Response(null, { status: 204 });
+}

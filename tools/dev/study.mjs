@@ -1,9 +1,13 @@
 import { createServer, loadEnv } from "vite";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { createEmptyCard, generatorParameters } from "ts-fsrs";
 import { origin } from "../../worker/auth.ts";
-import worker from "../../worker/index.ts";
+import worker, { serve } from "../../worker/index.ts";
+import { previews } from "../../previews.ts";
+import { previewStorage } from "./remote.mjs";
 import { memoryD1 } from "./d1.mjs";
 
 const stored = { ANTHROPIC_API_KEY: "ANTHROPIC_KEY", AZURE_SPEECH_KEY: "AZURE_KEY" };
@@ -62,6 +66,7 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
   }
   return {
     DB,
+    MEDIA,
     close() {
       packs.clear();
       DB.sql.close();
@@ -89,32 +94,40 @@ async function sharedStudy() {
   };
 }
 
-export function hostedStudy(address, key) {
+export async function hostedStudy(address, key) {
   const { origin: home, protocol, hostname } = new URL(address);
   if (protocol !== "https:" || !/^[a-z0-9-]+-kotoba\.[a-z0-9-]+\.workers\.dev$/.test(hostname))
-    throw new Error("KOTOBA_PREVIEW_URL must be a Kotoba Preview address");
-  if (!key) throw new Error("Set KOTOBA_PREVIEW_KEY");
+    throw new Error("The address in previews.ts must be a Kotoba Preview");
+  const { DB, MEDIA } = previewStorage(home, key);
+  await DB.prepare("SELECT 1").first();
   return {
     close() {},
-    async handle(request) {
-      const { pathname, search } = new URL(request.url);
-      const headers = { Authorization: "Bearer " + key };
-      const type = request.headers.get("Content-Type");
-      if (type) headers["Content-Type"] = type;
-      const response = await fetch(home + pathname + search, { method: "POST", headers, body: await request.arrayBuffer(), redirect: "error" });
-      const kept = new Headers(response.headers);
-      for (const name of ["Content-Encoding", "Content-Length", "Transfer-Encoding"]) kept.delete(name);
-      return new Response(response.body, { status: response.status, headers: kept });
-    },
+    handle: request => serve(request, { DB, MEDIA }, () => undefined),
   };
 }
 
+function signedIn() {
+  const { stdout } = spawnSync(resolve("node_modules/.bin/cf"), ["auth", "whoami"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try { return JSON.parse(stdout).authenticated === true; }
+  catch { return false; }
+}
+
+export async function chooseStudy({ mode, key, modelConfig, address = previews.address, cloudflare = signedIn, direct = sharedStudy }) {
+  const sample = reason => ({ study: studyFixture({ sample: true, modelConfig }), shared: false, label: "sample deck in memory (" + reason + ")" });
+  if (mode === "sample") return sample("requested");
+  try {
+    if (cloudflare()) return { study: await direct(), shared: true, label: "shared preview data, through your Cloudflare sign-in" };
+    if (address) return { study: await hostedStudy(address, key), shared: true, label: "shared preview data" };
+  } catch (error) { return sample("preview data is unavailable: " + error.message); }
+  return sample("no preview access here");
+}
+
 export async function devStudy(server) {
-  const shared = server.config.mode === "shared";
-  const modelConfig = shared ? {} : loadEnv(server.config.mode, process.cwd(), "ANTHROPIC_");
-  const hosted = shared ? loadEnv(server.config.mode, process.cwd(), "KOTOBA_PREVIEW_") : {};
-  const fixture = hosted.KOTOBA_PREVIEW_URL ? hostedStudy(hosted.KOTOBA_PREVIEW_URL, hosted.KOTOBA_PREVIEW_KEY)
-    : shared ? await sharedStudy() : studyFixture({ sample: true, modelConfig });
+  const { mode } = server.config;
+  const modelConfig = loadEnv(mode, process.cwd(), "ANTHROPIC_");
+  const { KOTOBA_PREVIEW_KEY: key } = loadEnv(mode, process.cwd(), "KOTOBA_PREVIEW_");
+  const { study: fixture, shared, label } = await chooseStudy({ mode, key, modelConfig });
+  server.config.logger.info("\n  Kotoba data: " + label);
   server.httpServer?.once("close", fixture.close);
   server.middlewares.use(async (req, res, next) => {
     if (req.method !== "POST") return next();

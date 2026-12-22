@@ -21,7 +21,7 @@ pnpm check
 
 Use `useEffect` only to synchronize with external systems such as playback, browser events and timers. Register each named effect in `externalEffects` in `tools/checker.mjs`. Derive values during render, handle user actions in event handlers and use React Query for data fetching.
 
-Browser development and integration tests run the Worker in-process with synthetic data. The D1 and R2 stand-ins keep all data in memory. Restart the dev server to reset the sample deck. No `.env`, production credentials or deck files are required. To work with the shared preview database instead, see [Previews](#previews).
+`pnpm dev` uses the shared preview data when it has access and an in-memory sample deck otherwise. It prints which one. See [Which sign-in applies](#which-sign-in-applies). Integration tests always run the Worker in-process with synthetic data in memory. No `.env`, production credentials or deck files are required.
 
 The React entry point composes features through their public index files. TanStack Router handles navigation. TanStack Query caches study data in memory and serializes grading and undo requests. Run `pnpm check` to check feature boundaries, strict TypeScript, Node tests and the production bundle. GitHub Actions also runs the Python sentence analysis tests in parallel.
 
@@ -40,7 +40,7 @@ Open an entry for its own page with the suggestions and terms. Tap a word in a J
 ### Translation setup
 
 - Apply `migrations/0011_expressions.sql` to the existing D1 database before deploying. The Claude key comes from Secrets Store. See [Provider keys](#provider-keys).
-- `pnpm dev` runs without a key. Saving, browsing and importing work, and the tests simulate the provider. Development data resets on restart.
+- `pnpm dev` runs without a key. Saving, browsing and importing work, and the tests simulate the provider.
 - The Vercel AI SDK calls Anthropic directly. The model defaults to `claude-opus-5-5`. Add an `ANTHROPIC_MODEL` text binding in `cloudflare.config.ts` to change it. To switch providers, change `translationModel` in `worker/translate.ts` to return another SDK language model and update its secret and the in-app disclosure.
 
 ## Mac desktop app
@@ -51,7 +51,7 @@ Run `pnpm desktop` for local interface development. For changes to Electron, its
 
 Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker outputs, the local dictionary cache under `.build/`, and generated Cloudflare output and types. This leaves dependencies, local extensions, private data and the installed app in place. Run `pnpm check` again before a prebuilt deployment.
 
-Both the development and packaged desktop apps use the live library at `https://fluffest.com`. Use `pnpm dev` in a browser for the synthetic deck. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.
+Both the development and packaged desktop apps use the live library at `https://fluffest.com`. Use `pnpm dev` in a browser for preview or sample data. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.
 
 Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 
@@ -211,50 +211,64 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 
 - **Production** reads Secrets Store through its bindings.
 - **Local tools** never receive a key. `pnpm samples` starts a helper on `127.0.0.1:8788` that calls the `Samples` export of the deployed Worker through a remote binding. The binding needs a Cloudflare sign-in for this account. `Samples` has no public route. It accepts up to 120 characters to speak, or one word to write a sentence for. Each clip uses Keita, Daichi or Naoki at random.
-- **`pnpm dev`, tests and GitHub Actions** use no real keys. Tests use the value `synthetic`.
+- **`pnpm dev`, tests and GitHub Actions** use no provider keys. `pnpm dev` may use the preview key, described in [Previews](#previews). Tests use the value `synthetic`.
 - **Previews** bind the same three secrets from the same store. See [Previews](#previews).
 - **Mac app** calls the production Worker with its Kotoba session.
 
 ### Previews
 
-A Preview runs a branch of the app on its own `workers.dev` address. All Previews, and `pnpm dev:shared` on your computer, use one shared preview database (`kotoba-preview`) and bucket (`kotoba-preview-media`). The live library is never bound to either. The IDs live in `previews.ts`. Neither is secret.
+A Preview runs a branch of the app on its own `workers.dev` address. All Previews, and `pnpm dev` where it has access, use one shared preview database (`kotoba-preview`) and bucket (`kotoba-preview-media`). The live library is never bound to either. The address and IDs live in `previews.ts`. None of them is secret.
 
 - **Sign-in:** a single preview key, separate from the passkey. People type it once per Preview address and stay signed in for seven days. Cloud agents send it in a header. The Worker answers 403 when the key is missing or shorter than 32 characters. `https://fluffest.com` never accepts it, even if the secret were bound there by mistake.
 - **Bindings:** `cloudflare.config.ts` returns separate bindings when `isPreview` is true. A Preview gets the three provider keys, `AZURE_SPEECH_REGION`, `AI` and the web assets, plus the preview database and bucket and the preview key. It has no hourly timer. `pnpm check` builds the Preview configuration and fails if a binding is added or the live database or bucket is used.
 - **Addresses:** `previewUrls: true` also gives each production version its own address. The production Worker answers only `https://fluffest.com`, so those return 404.
 - **Shared data:** every branch and computer sees the same cards. Use synthetic data only. A migration applied for one branch affects all of them.
-- Code in a Preview can use the real keys and spends the same allowances. Preview builds upload every pushed branch, and its code could reveal those keys, so give push access only to people and agents you trust.
+- Code in a Preview can use the real keys and spends the same allowances. If preview builds are on, every pushed branch is uploaded, and its code could reveal those keys, so give push access only to people and agents you trust.
 - A service binding always calls the deployed Worker, so `pnpm samples` reaches production and never a Preview.
 - Don't add keys to **Previews Base** in the dashboard. The bindings come from the configuration file.
 
+#### Which sign-in applies
+
+Nobody chooses. Production always uses the passkey, and no local command connects to the live library except the Mac app and `pnpm samples`. `pnpm dev` runs the code in your checkout, picks its data and prints the choice:
+
+| Where it runs | Data |
+| --- | --- |
+| A computer signed in with `./node_modules/.bin/cf auth login` | Shared preview data, directly |
+| A cloud agent whose service holds the preview key | Shared preview data, through the Preview at `address` in `previews.ts` |
+| Anywhere else, or if the preview can't be reached | The in-memory sample deck |
+
+Run `pnpm dev --mode sample` to force the sample deck. Tests always use it. With shared data, only requests from the same computer are accepted, and translation, speech and suggestions stay unavailable because local code has no provider keys.
+
 #### Cloud agents
 
-A cloud agent (Claude, Cursor, OpenAI or similar) needs one secret, `KOTOBA_PREVIEW_KEY`, saved in that service's own secret settings. If its network is restricted, allow only this account's addresses, `*.<account subdomain>.workers.dev`. Anyone can publish on `*.workers.dev`, so never send the key to that whole range. It needs no passkey and no Cloudflare credentials. Never give an agent a Cloudflare API token for this: a D1 token covers every database in the account, including the live one.
+Save the preview key once in the service's secret settings, as a secret its proxy adds to requests where offered. Limit it to `*.<account subdomain>.workers.dev` and allow that host if the network is restricted. Anyone can publish on `*.workers.dev`, so never send the key to that whole range. Never give an agent a Cloudflare API token for this: a D1 token covers every database in the account, including the live one.
 
-- **Claude:** open the project's cloud environment, select **Network secrets → Add secret**, keep **Bearer**, and list only `*.<account subdomain>.workers.dev`. Claude's proxy adds the key to requests, so sessions never see it and browser tests skip the form. For `pnpm dev:shared`, also set `NODE_USE_ENV_PROXY=1` and give `KOTOBA_PREVIEW_KEY` a placeholder value.
-- **API:** `curl -X POST -H "Authorization: Bearer $KOTOBA_PREVIEW_KEY" "$KOTOBA_PREVIEW_URL/api/home"`
-- **Browser tests:** open the Preview and submit the key in the sign-in form.
-- **Local interface:** set `KOTOBA_PREVIEW_URL` to a Preview address and run `pnpm dev:shared`. The interface runs locally and API requests go to that Preview, which uses the shared database. Changes under `worker/` need a pushed branch and its own Preview, or `pnpm dev`.
+- **Claude:** open the project's cloud environment, select **Network secrets → Add secret** and keep **Bearer**. Nothing else is needed.
+- **Services that use a placeholder or a plain variable:** name it `KOTOBA_PREVIEW_KEY`.
+- **A hosted Preview:** send `Authorization: Bearer <key>`, or submit the key in the sign-in form.
 
-The key allows reading, changing and deleting preview data, and using every feature that spends the provider allowances, including paid Gemini. It can't deploy, read the provider keys or reach the live library. All agents share it, so replacing it in Secrets Store signs everyone out, including browsers.
+The key allows reading, changing and deleting preview data, including with raw SQL through `/preview/data`, and using every feature of a hosted Preview that spends the provider allowances, including paid Gemini. It can't deploy, read the provider keys or reach the live library. All agents share it, so replacing it in Secrets Store signs everyone out, including browsers.
 
-#### Local development with the preview database
-
-`pnpm dev` keeps its in-memory sample deck. `pnpm dev:shared` serves the same interface with live reload, but uses the shared preview data. It accepts requests only from this computer. There are two ways to connect:
-
-- **Through a Preview:** set `KOTOBA_PREVIEW_URL` and `KOTOBA_PREVIEW_KEY` in the environment or in the ignored `.env.shared.local`. The server code is the Preview's.
-- **Directly:** leave `KOTOBA_PREVIEW_URL` unset and run `./node_modules/.bin/cf auth login` once. Local server code reads and writes the preview database and bucket. It has no provider keys, so translation, speech and suggestions stay unavailable.
+#### Preview database
 
 `pnpm preview:database` applies pending migrations to the preview database and adds the sample deck if it has no cards. It stops unless the database is named `kotoba-preview`. Run it from your own computer after adding a migration. Never run `cf d1 migrations apply` on the live database: its migrations were applied by hand, so the command would run them all again.
 
 #### First-time setup
 
-The database and bucket already exist.
+The database, bucket and `KOTOBA_PREVIEW_KEY` in **Secrets Store** already exist. A computer that is signed in to Cloudflare needs nothing more. For cloud agents:
 
-1. Run `./node_modules/.bin/cf auth login` and `pnpm preview:database`.
-2. Generate a random key of 64 letters and digits in a password manager. In **Secrets Store**, save it as `KOTOBA_PREVIEW_KEY` with the **Workers** scope. Save the same value in each cloud agent's secret settings.
-3. Deploy `main` once. This turns on Preview addresses.
-4. In **kotoba → Settings → Builds**, set up Worker Previews and enable preview builds. Keep the build command and set the preview command to `./node_modules/.bin/cf previews deploy --mode release`. Cloudflare says this switch can't be reversed. To upload one by hand instead, run `node tools/check.mjs --web` and then the preview command.
+1. Deploy `main` once. This turns on Preview addresses.
+2. Upload a permanent Preview named `dev`:
+
+   ```sh
+   node tools/check.mjs --web
+   ./node_modules/.bin/cf previews deploy --mode release --preview-name dev
+   ```
+
+3. Put its address, `https://dev-kotoba.<account subdomain>.workers.dev`, in `previews.ts`.
+4. Save the key in each cloud service as described above.
+
+A Preview for every branch is optional. In **kotoba → Settings → Builds**, set up Worker Previews and enable preview builds. Keep the build command and set the preview command to `./node_modules/.bin/cf previews deploy --mode release`. Cloudflare says this switch can't be reversed.
 
 ### Prerequisites
 

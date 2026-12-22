@@ -1,5 +1,5 @@
 import { api, pagePaths } from "../src/contracts.ts";
-import { guardPreview } from "./preview.ts";
+import { guardPreview, previewData } from "./preview.ts";
 import { readKey, type StoredKeys } from "./keys.ts";
 import { active } from "./daily.ts";
 import { generated } from "./generated.ts";
@@ -42,6 +42,7 @@ async function route(request: Request, env: Env, guard?: Guard) {
   } else if (url.origin !== origin) return new Response(null,{status:404});
   if (request.method === "POST") {
     const keyed = guard && request.headers.has("Authorization") && !request.headers.has("Origin");
+    if (keyed && env.PREVIEW_KEY && path === "/preview/data") return previewData(request, DB, MEDIA);
     if (!keyed && request.headers.get("Origin") !== url.origin) return new Response(null,{status:403});
     if (path === "/auth" && !guard) {
       if (Number(request.headers.get("content-length")) > 32768) return new Response(null,{status:413});

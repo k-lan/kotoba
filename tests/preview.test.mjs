@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { hostedStudy, studyFixture } from "../tools/dev/study.mjs";
+import { previewStorage } from "../tools/dev/remote.mjs";
+import { chooseStudy, studyFixture } from "../tools/dev/study.mjs";
 import { sampleRows } from "../tools/dev/shared/database.mjs";
 import { memoryD1 } from "../tools/dev/d1.mjs";
 import { origin } from "../worker/auth.ts";
@@ -77,15 +78,77 @@ test("production never accepts the preview key", async t => {
   assert.equal((await worker.fetch(new Request(address + "/api/home", { method: "POST", headers }), { DB })).status, 404);
 });
 
-test("local development sends the key only to a Kotoba preview", async t => {
-  for (const url of ["https://fluffest.com", "http://branch-kotoba.example.workers.dev", "https://branch-kotoba.example.workers.dev.example.org", "https://branch-other.example.workers.dev"])
-    assert.throws(() => hostedStudy(url, key), /Preview address/);
-  assert.throws(() => hostedStudy(address, ""), /KOTOBA_PREVIEW_KEY/);
+function hosted(t, value = key) {
+  const store = studyFixture({ sample: true });
+  t.after(store.close);
+  const env = { DB: store.DB, MEDIA: store.MEDIA, PREVIEW_KEY: stored(value) };
+  const sent = [];
+  t.mock.method(globalThis, "fetch", (url, init) => {
+    sent.push(url);
+    return worker.fetch(new Request(url, init), env);
+  });
+  return { store, sent };
+}
+
+const post = (path, body) => new Request("http://localhost:5173" + path, { method: "POST", headers: { origin: "http://localhost:5173" }, body });
+const away = { mode: "development", modelConfig: {}, cloudflare: () => false, address, key };
+
+test("local server code reads and writes preview cards and media through the preview", async t => {
+  const { store, sent } = hosted(t);
+  const { study, shared } = await chooseStudy(away);
+  assert.equal(shared, true);
+  assert.equal((await (await study.handle(post("/api/home"))).json()).due, 2);
+  const form = new FormData();
+  form.set("ja", "共有の例文。");
+  const request = post("/api/create", form);
+  request.headers.set("Content-Length", (await request.clone().arrayBuffer()).byteLength);
+  assert.equal((await (await study.handle(request)).json()).added, true);
+  assert.equal(store.DB.sql.prepare("SELECT count(*) n FROM cards WHERE sentence='共有の例文。'").get().n, 1);
+  assert.ok(sent.every(url => url.startsWith(address + "/preview/data")));
+
+  const { DB, MEDIA } = previewStorage(address, key);
+  assert.equal(await DB.prepare("SELECT 1 one WHERE 0").first(), null);
+  assert.equal(await DB.prepare("SELECT ? one").bind("値").first("one"), "値");
+  await assert.rejects(DB.batch([DB.prepare("DELETE FROM lookup_details"), DB.prepare("SELECT * FROM missing")]), /400/);
+  assert.equal(await DB.prepare("SELECT count(*) n FROM lookup_details").first("n"), 2);
+  await MEDIA.put("v1/a", new Uint8Array([1, 2, 3, 4]));
+  const { body } = await MEDIA.get("v1/a", { range: { offset: 1, length: 2 } });
+  assert.deepEqual([...new Uint8Array(await new Response(body).arrayBuffer())], [2, 3]);
+  await MEDIA.delete("v1/a");
+  assert.equal(await MEDIA.get("v1/a", { range: { offset: 0, length: 1 } }), null);
+});
+
+test("local development picks preview data when it has access and the sample deck otherwise", async t => {
+  const { sent } = hosted(t);
+  const direct = async () => ({ close() {} });
+  const pick = async options => {
+    const choice = await chooseStudy({ ...away, ...options });
+    choice.study.close();
+    return choice;
+  };
+  assert.equal((await pick({ cloudflare: () => true, direct })).shared, true);
+  assert.equal(sent.length, 0);
+  assert.equal((await pick({ mode: "sample" })).shared, false);
+  assert.equal((await pick({ address: "" })).shared, false);
+  assert.equal(sent.length, 0);
+  for (const wrong of ["https://fluffest.com", "http://dev-kotoba.example.workers.dev", "https://dev-kotoba.example.workers.dev.example.org", "https://dev-other.example.workers.dev"])
+    assert.equal((await pick({ address: wrong })).shared, false);
+  assert.equal(sent.length, 0);
+  assert.equal((await pick({ key: undefined })).shared, false);
+  assert.match((await pick({ key: "wrong" })).label, /sample deck.*401/);
+  assert.equal((await pick({ cloudflare: () => true, direct: async () => { throw new Error("offline"); } })).shared, false);
+});
+
+test("raw preview data needs the key in a header and never exists in production", async t => {
   const visit = preview(t);
-  t.mock.method(globalThis, "fetch", (url, init) => visit(url.slice(address.length), init));
-  const response = await hostedStudy(address, key).handle(new Request("http://localhost/api/home", { method: "POST", headers: { cookie: "private" } }));
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).due, 2);
+  const body = JSON.stringify([{ sql: "SELECT 1 one", args: [] }]);
+  const headers = { Authorization: "Bearer " + key };
+  assert.deepEqual((await (await visit("/preview/data", { headers, body })).json())[0].results, [{ one: 1 }]);
+  const cookie = (await visit("/auth", form(key))).headers.get("Set-Cookie").split(";")[0];
+  assert.equal((await visit("/preview/data", { headers: { cookie }, body })).status, 403);
+  assert.notEqual((await visit("/preview/data", { headers: { cookie, origin: address }, body })).status, 200);
+  assert.equal((await visit("/preview/data", { home: origin, headers: { ...headers, origin }, body })).status, 401);
+  assert.equal((await visit("/preview/data", { home: origin, headers, body })).status, 403);
 });
 
 test("the preview sample deck loads into a migrated database without sign-in records", () => {
