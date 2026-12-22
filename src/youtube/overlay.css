@@ -25,6 +25,7 @@ p, h2 { margin: 0; }
 #editor:not([open]) { display: none; }
 #editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 #dock {
+  container-type: size;
   position: absolute;
   z-index: 80;
   inset: 12px 12px 33%;
@@ -107,4 +108,10 @@ p, h2 { margin: 0; }
   border-radius: 12px;
   background: #141311f2;
 }
-#browser .transcript { width: 100%; background: transparent; }
+#browser .transcript { width: 100%; height: auto; background: transparent; }
+@container (max-height: 380px) {
+  .subtitle-panel { flex-direction: row; gap: 8px; width: 480px; max-width: 100%; min-height: 0; padding: 8px; }
+  .subtitle-panel > div { flex: 1; min-width: 0; }
+  .subtitle-panel .panel-heading { display: none; }
+  .subtitle-panel :is(.panel-option, .panel-row) { flex: none; min-height: 34px; }
+}

@@ -255,7 +255,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
       {notice && <div id="notice" role="status" onClick={() => report("")}>{notice}</div>}
       {panel.transcript && <div id="browser">
         <Transcript lines={rows} current={index} group={group} colour={!!words.data && settings.colour} busy={busy}
-          empty={subs.error?.message ?? ""}
+          empty={subs.error?.message ?? (subs.isFetching ? "日本語字幕を取得中…" : "時刻付きの日本語字幕はありません。")}
           jump={at => jump(rows[at])} mark={mark}
           inspect={(at, anchor) => { const cue = lines?.[at]; if (cue) meaning.inspect(cue, anchor, video); }}
           add={(at, preview) => void select(lines?.[at], "", preview)} />
