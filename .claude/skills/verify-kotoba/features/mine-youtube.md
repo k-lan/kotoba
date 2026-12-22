@@ -24,6 +24,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Save.** `press q --view youtube`, then `wait "カードを保存しました" --view youtube`. Saving replays the line, so it takes about four seconds.
 - **Check.** `cards` lists it first with source `youtube:sample_A-12`.
 - **Word state.** Select a green word before saving. A few seconds after the save it loses its green, and searching for it in 単語帳 lists it as 学習中. Undo turns it green again.
+- **Meaning.** Click a word in the line, then `press q --view youtube`. The new card in `cards` has the word as target and its reading and English meaning as definition. A save with no word selected has neither.
 - **Undo.** `press Mod+z --view youtube`. About a second later, `cards` no longer lists it.
 - **Mark.** In a session opened with `--slow`, `hover` a green word in the line and `press 3`. `shot` straight away shows it white, before the three-second save ends, and another ten seconds later still does. `press 1` turns it green again at once.
 - **Transcript.** `press g --view youtube` shows all four lines.

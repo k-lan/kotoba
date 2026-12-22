@@ -70,6 +70,20 @@ async function targetReading(target: string, assets: Fetcher | undefined, url: s
   return match?.hit[2] ?? "";
 }
 
+async function dictionaryMeaning(target: string, assets: Fetcher, url: string) {
+  try {
+    const response = await assets.fetch(new URL("/assets/dict/" + target.charCodeAt(0) % 128 + ".json", url));
+    if (!response.ok) return "";
+    const { words } = await response.json<{ words: Record<string, [reading: string, meaning: string]> }>();
+    const entry = Object.hasOwn(words, target) ? words[target] : undefined;
+    if (!entry) return "";
+    const [reading, meaning] = entry;
+    return (kana(reading) === kana(target) ? "" : reading + "\n") + meaning;
+  } catch {
+    return "";
+  }
+}
+
 type Card = { ja: string; target: string; definition: string; audio?: string; image?: string };
 
 export function cardRows(db: D1Database, id: string, card: Card, skill: string, source: string, metadata: object, suspended = 0) {
@@ -94,8 +108,8 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
   };
   const ja = field("ja");
   const target = field("target");
-  const definition = field("definition");
-  if (!ja || [ja, target, definition].some(value => value.length > 32000))
+  const written = field("definition");
+  if (!ja || [ja, target, written].some(value => value.length > 32000))
     return empty(400);
 
   const source = field("source");
@@ -121,12 +135,14 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
   await cleanupMedia(db, bucket);
   if (await existing.first()) return Response.json({ added: false });
 
-  if (assets && target && target.length <= 100 && field("checkTarget") === "1") {
-    const existing = await existingTarget(db, target, assets, request.url);
+  const quick = target && target.length <= 100 && field("checkTarget") === "1" ? assets : undefined;
+  if (quick) {
+    const existing = await existingTarget(db, target, quick, request.url);
     if (existing) return Response.json({ added: false, existingTarget: existing } satisfies SaveResult);
   }
 
   const reading = await targetReading(target, assets, request.url);
+  const definition = written || (quick ? await dictionaryMeaning(target, quick, request.url) : "");
   const { results: marked } = await db.prepare(`SELECT m.word_id id FROM word_marks m JOIN vocabulary v ON v.id=m.word_id
     WHERE v.term=? AND m.status='UNKNOWN'`).bind(target).all<{ id: string }>();
   const raised = marked.map(row => row.id);
