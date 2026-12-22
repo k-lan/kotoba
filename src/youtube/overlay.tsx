@@ -235,7 +235,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
   }
   const hint = words.error?.message ||
     (!line && !lines?.length && (subs.isFetching ? "日本語字幕を取得中…" : subs.error?.message));
-  const notice = cardNotice || (open && hint);
+  const notice = cardNotice || (open && !options && !panel.transcript && hint);
   return <div ref={workspace} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onKeyUp={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
     <input type="file" ref={file} hidden accept=".srt,.vtt,.ass,.ssa" onChange={e => void subtitles(e.currentTarget)} />
