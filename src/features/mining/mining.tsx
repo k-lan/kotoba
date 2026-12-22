@@ -11,12 +11,13 @@ interface Props {
   markWord: MarkWord;
   annotate: Annotate | undefined;
   split: SplitLines;
+  refine: SplitLines;
   save: Save;
   undo: UndoCreation;
   children: ReactNode;
 }
 
-export function Mining({ markWord, annotate, split, save, undo, children }: Props) {
+export function Mining({ markWord, annotate, split, refine, save, undo, children }: Props) {
   const [movie, setMovie] = useState<LocalVideo>();
   const [external, setExternal] = useState<{ id: string; file: File }>();
   function attach(file?: File) {
@@ -112,6 +113,7 @@ export function Mining({ markWord, annotate, split, save, undo, children }: Prop
             external={external}
             annotate={annotate}
             split={split}
+            refine={refine}
             markWord={markWord}
             busy={busy}
             close={reset}

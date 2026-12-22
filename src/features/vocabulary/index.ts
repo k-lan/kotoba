@@ -5,4 +5,4 @@ export { annotator } from "./annotate.ts";
 export { progressQuery } from "./learning.ts";
 export { LanguagePage } from "./language.tsx";
 export const loadDictionary = () => import("./dictionary.tsx");
-export { splitLines, useCaptionAnnotator } from "./queries.ts";
+export { refineLines, splitLines, useCaptionAnnotator } from "./queries.ts";

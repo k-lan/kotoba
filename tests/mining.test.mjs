@@ -130,9 +130,37 @@ test("phrases built only from known kana words stay quiet while unfamiliar ones 
   assert.equal(annotator(["雨", "かも", "し", "れ", "ない"].map(entry))(parts)[1].unknown,false);
 });
 
+test("speaker labels and reading notes keep character names whole in every line", async () => {
+  const { findNames } = await import("../src/features/mining/names.ts");
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const { createSplitter } = await import("../src/features/vocabulary/split.ts");
+  const lines = ["（雪乃丞）おはよう", "（水篠雪乃丞(みずしのゆきのじょう)）うん", "水篠(みずしの)さんは？", "（詩織君）はい", "（料理研副部長）始めます", "雪乃丞が来た", "音楽(おんがく)を聞く"];
+  const names = findNames(lines);
+  assert.deepEqual(names, ["水篠", "詩織", "雪乃丞", "音楽"].sort());
+  const read = createSplitter({});
+  const [first, , noted, , , plain, song] = await read(lines, names);
+  assert.deepEqual(first.map(token => token.text), ["（", "雪乃丞", "）", "おはよう"]);
+  assert.deepEqual(noted[0], { text: "水篠(みずしの)", word: false, lemma: "水篠" });
+  assert.equal(plain[0].text, "雪乃丞");
+  assert.deepEqual(song[0], { text: "音楽(おんがく)", word: true, lemma: "音楽" });
+  assert.equal(annotator([])(first)[1].unknown, false);
+});
+
+test("subtitle entities for text direction never reach the caption", () => {
+  assert.equal(parseSubtitles("1\n00:00:01,000 --> 00:00:02,000\n&lrm;雨&nbsp;だ&rlm;").at(0).text, "雨 だ");
+});
+
 test("subtitle batches are unique, ordered and bounded", async () => {
   const { batches } = await import("../src/features/mining/split.ts");
   const texts = Array.from({ length: 95 }, (_, i) => "行" + i);
   assert.deepEqual(batches([...texts, texts[0], ""]).map(group => group.length), [40, 40, 15]);
   assert.deepEqual(batches(texts).flat(), texts);
+});
+
+test("only Japanese subtitle tracks are checked online", async () => {
+  const { japanese } = await import("../src/features/mining/split.ts");
+  assert.equal(japanese(["おはよう", "行くぞ"]), true);
+  assert.equal(japanese(["Good morning, everyone.", "おはよう"]), true);
+  for (const texts of [[], ["Good morning"], ["你好，我们走吧"], ["안녕하세요"], ["This is the word 花見 (はな) in a very long English explanation of it"]])
+    assert.equal(japanese(texts), false);
 });

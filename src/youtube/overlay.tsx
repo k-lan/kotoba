@@ -22,6 +22,7 @@ type Props = {
   markWord: MarkWord;
   connect: () => Promise<Annotate>;
   split: SplitLines;
+  refine: SplitLines;
   captions: (id: string) => Promise<Cue[]>;
   generate: (action: SubtitleAction) => Promise<Reply>;
   save: Save;
@@ -30,7 +31,7 @@ type Props = {
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, split, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, split, refine, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, report, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
@@ -212,7 +213,7 @@ export function Overlay({ host, video, player, id, active, connect, split, looku
   }
 
   const texts = useMemo(() => (lines ?? []).map(cue => cue.text), [lines]);
-  const wordsIn = useWords(texts, line?.text, split, words.data);
+  const wordsIn = useWords(texts, line?.text, split, refine, words.data);
   const parts = line && wordsIn(line.text);
   const rows = useMemo(() => (lines ?? []).map(cue => ({ ...cue, parts: wordsIn(cue.text) })), [lines, wordsIn]);
   const source = generated ? "generated" : external ? "external" : "youtube";

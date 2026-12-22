@@ -131,6 +131,10 @@ test("the desktop shell splits bounded subtitle batches for the YouTube player",
   ], []]);
   for (const texts of ["雨", [1], Array(51).fill("雨"), ["雨".repeat(2001)]])
     assert.ok((await app.fromYoutube(page, { kind: "split", texts })).error);
+  const named = await app.fromYoutube(page, { kind: "split", texts: ["雪乃丞が来た"], names: ["雪乃丞"] });
+  assert.equal(named.lines[0][0].text, "雪乃丞");
+  for (const names of ["雪", [1], ["雪".repeat(7)], Array(201).fill("雪乃")])
+    assert.ok((await app.fromYoutube(page, { kind: "split", texts: ["雨"], names })).error);
   assert.ok((await app.fromYoutube("https://accounts.google.com/", { kind: "split", texts: ["雨"] })).error);
 });
 

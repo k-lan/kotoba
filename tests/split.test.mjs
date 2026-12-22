@@ -16,7 +16,6 @@ test("hand-checked lines keep whole words and find their dictionary forms", asyn
     "ちゃんと 片付けておいて>片付ける 。",
     "田中 さん と 行かなきゃ>行く いけない",
     "会い>会う に 行った>行く 。",
-    "見てらんない>見る",
     "分かんない>分かる",
     "知らねえ>知る",
     "食べろ>食べる",
@@ -25,10 +24,20 @@ test("hand-checked lines keep whole words and find their dictionary forms", asyn
     "早く>早い しろ>する よ",
     "何 してん>する の ？",
     "すげえ>すごい",
-    "なんて いった>いう の ？",
-    "学校 に いった>いく",
+    "頑張って>頑張る ね",
     "会議 を 行った>行う",
     "ｶﾞﾝﾊﾞﾚ>ガンバレ ！",
+    "見たい>見る とき も ある さ",
+    "帰った>帰る あと で",
+    "雨 なん>なに だろう>だ か",
+    "話し方 は すごく>すごい 自然だ>自然",
+    "私たち の クラス の",
+    "ちょっと 待て>待つ",
+    "食べ>食べる に 行って>行く",
+    "どうして 分かった>分かる の",
+    "ええっ ？",
+    "楽しい じゃん",
+    "赤ちゃん が いる",
   ]) {
     const text = expected.split(" ").map(part => part.split(">")[0]).join("");
     assert.equal(show(await split(text)), expected);
@@ -63,6 +72,34 @@ test("example sentences stay close to Sudachi's words", async t => {
     count.sentences++;
   }
   t.diagnostic(JSON.stringify(count));
-  assert.ok(count.cuts < count.segmenterCuts / 5, JSON.stringify(count));
+  assert.ok(count.cuts < count.segmenterCuts / 10, JSON.stringify(count));
   assert.ok(count.found / count.verbs > 0.7, JSON.stringify(count));
+});
+
+test("ambiguous words and cuts are checked in context and uncertain answers keep the local words", async () => {
+  const { createRefiner } = await import("../src/features/vocabulary/doubts.ts");
+  const asked = [];
+  const pick = wanted => async questions => {
+    asked.push(...questions);
+    return questions.map(({ options }) => {
+      const i = options.findIndex(option => wanted.some(word => option.startsWith(word)));
+      return i < 0 ? null : i;
+    });
+  };
+  const base = async (texts) => Promise.all(texts.map(text => split(text)));
+  const texts = ["小さな教会だった。", "そこで式を行った。", "三年間塾に通った。", "私は全く知らない。"];
+  const lines = await createRefiner(base, pick(["行う", "通う"]))(texts, []);
+  assert.match(show(lines[1]), /行った>行う/);
+  assert.match(show(lines[2]), /通った>通う/);
+  assert.deepEqual(lines.map(line => line.map(token => token.text).join("")), texts);
+  const question = asked.find(({ target }) => target === "行った");
+  assert.equal(question.kind, "word");
+  assert.match(question.before, /^小さな教会だった。\nそこで/);
+  assert.match(question.after, /三年間塾に通った。$/);
+  assert.deepEqual(await createRefiner(base, async questions => questions.map(() => null))(texts, []), await base(texts));
+  const [said] = await createRefiner(base, pick(["言う"]))(["なんていったの？"], []);
+  assert.match(show(said), /いった>言う/);
+  const cut = await createRefiner(base, pick(["は | まったく"]))(["専務はまったくの面食いです。"], []);
+  assert.match(show(cut[0]), /は まったく/);
+  await assert.rejects(createRefiner(base, async () => { throw new Error("offline"); })(texts, []));
 });

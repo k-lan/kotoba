@@ -32,6 +32,7 @@ import {
   loadDictionary,
   LanguagePage,
   type Hit,
+  refineLines,
   splitLines,
   useCaptionAnnotator,
   progressQuery,
@@ -341,6 +342,7 @@ function Mine() {
       <Mining
         annotate={annotate}
         split={splitLines}
+        refine={refineLines}
         markWord={async mark => {
           const result = await fetch(api.wordChoice, { method: "POST", body: JSON.stringify(mark) });
           if (!result.ok) throw new Error(result.status === 409 ? "読みを確認してください。" : "保存できませんでした。");

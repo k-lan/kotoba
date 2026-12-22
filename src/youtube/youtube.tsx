@@ -22,11 +22,13 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
     return annotate(reply.words);
   }
 
-  const split: SplitLines = async texts => {
-    const reply = await request({ kind: "split", texts });
+  const splitter = (kind: "split" | "refine"): SplitLines => async (texts, names) => {
+    const reply = await request({ kind, texts, names });
     if (!("lines" in reply)) throw new Error("字幕を分割できません。");
     return reply.lines;
   };
+  const split = splitter("split");
+  const refine = splitter("refine");
 
   async function lookup(text: string) {
     const reply = await request({ kind: "lookup", text });
@@ -86,7 +88,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
     }
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, split, lookup, markWord, captions, generate, save, undo }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, split, refine, lookup, markWord, captions, generate, save, undo }} />
       </QueryClientProvider>);
     }
     render();

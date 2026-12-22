@@ -329,3 +329,49 @@ test("clear, short lines skip inference and compact Qwen indices map back to ori
   assert.deepEqual([...hints], [12]);
   assert.deepEqual(groupWords(timed, 6, hints).map(c => c.text), [text.slice(0, 12), text.slice(12)]);
 });
+
+test("word questions reach Gemini with a none option and weak or invalid answers are dropped", async () => {
+  const { chooseWords } = await import("../worker/words.ts");
+  const question = { kind: "word", before: "そこで式を", target: "行った", after: "。", options: ["行く", "行う"] };
+  const request = body => new Request("https://fluffest.com/api/word-senses", { method: "POST", body: JSON.stringify(body) });
+  let sent;
+  const reply = answers => async (url, init) => {
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/decisions");
+    assert.equal(init.headers["x-goog-api-key"], "synthetic");
+    sent = JSON.parse(init.body);
+    return Response.json({ answers });
+  };
+  const env = { GEMINI_API_KEY: "synthetic" };
+  const answer = (choice, confidence) => ({ type: "choice", choice, confidence });
+  const result = await chooseWords(env, request([question, question, question, question]), reply({
+    q0: answer("b", 0.95), q1: answer("b", 0.5), q2: answer("z", 0.99), q3: answer("e", 0.99),
+  }));
+  assert.deepEqual(await result.json(), [1, null, null, null]);
+  assert.deepEqual(sent.questions.q0.criteria, { a: "行く", b: "行う", z: "None of these" });
+  assert.match(sent.questions.q0.instructions, /そこで式を【行った】。/);
+  assert.equal((await chooseWords({}, request([question]), assert.fail)).status, 503);
+  for (const body of [[], [{ ...question, options: ["行く"] }], [{ ...question, before: "あ".repeat(161) }], null])
+    assert.equal((await chooseWords(env, request(body), assert.fail)).status, 400);
+  assert.equal((await chooseWords(env, request([question]), async () => new Response("slow", { status: 429 }))).status, 429);
+  assert.equal((await chooseWords(env, request([question]), async () => { throw new Error("offline"); })).status, 502);
+});
+
+test("word answers are cached across restarts and rate limits are retried", async t => {
+  const { senseCache } = await import("../tools/desktop/senses.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "kotoba-senses-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "word-senses.json");
+  const sent = [];
+  let busy = 1;
+  const send = async questions => {
+    if (busy-- > 0) return new Response(null, { status: 429 });
+    sent.push(questions);
+    return Response.json(questions.map(({ target }) => target === "雨" ? null : 1));
+  };
+  const ask = senseCache({ path, send, pause: 1 });
+  assert.deepEqual(await (await ask([{ target: "行った" }, { target: "雨" }])).json(), [1, null]);
+  assert.deepEqual(await (await senseCache({ path, send, pause: 1 })([{ target: "雨" }, { target: "通った" }, { target: "行った" }])).json(), [null, 1, 1]);
+  assert.deepEqual(sent, [[{ target: "行った" }, { target: "雨" }], [{ target: "通った" }]]);
+  const failed = senseCache({ path: join(dir, "other.json"), send: async () => new Response(null, { status: 503 }), pause: 1 });
+  assert.equal((await failed([{ target: "行った" }])).status, 503);
+});

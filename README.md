@@ -170,11 +170,17 @@ Open **採集** in the desktop app. Drop an MKV with an optional subtitle file, 
 - **未習得に色** colours likely unknown words in captions and the transcript. Click a transcript word to pause and see a dictionary entry. Drag across words to target a phrase. Escape clears the target. The vocabulary feature splits lines with the bundled JMdict reader, resolves conjugated and casual forms to their dictionary form, and matches those terms, readings and compounds against the cached list. The line on screen is split first and the rest of the track follows in batches. Until a line is ready it shows rough, uncoloured boundaries. Known and ignored matches, explicit exclusions, common hesitation sounds and recognized bracketed sound cues stay unmarked. Reload an open video after changing exclusions on another device. Inflections, names and ambiguous readings can be misclassified.
 - Preview the actual audio and frame, adjust the clip (up to 60 seconds), or join the next line. Select sentence text to fill the target. Save with **⌘/Ctrl + Enter**. The authenticated API stores the note, media ranges and fresh FSRS schedule in D1 and the attachments in R2. Keep the full form under 8 MiB.
 
-Full videos and subtitles from local files stay on this computer. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
+Full videos stay on this computer. Subtitle lines containing ambiguous words go to Google as described below. Saving sends the card fields and selected attachments to the app. For YouTube, the card context also records the video ID and final clip and frame times in milliseconds. Share parameters and filenames are omitted.
 
 ### Source boundaries
 
 The mining model uses seconds for cues, clip bounds and frame times. A source supplies a duration and a cancellable capture function. The desktop app prepares MKVs for playback and capture. YouTube link parsing lives in the mining feature. Caption retrieval and conversion live in `tools/mining/youtube.mjs`. The desktop YouTube player in `src/youtube` uses the same editor, vocabulary annotator and card creation API. Its preload communicates with the main process through Electron IPC. The app entry point connects Vocabulary, Mining and Study. The Worker stores a card's media in one pack using the existing range reader. The initial card context uses the existing trigger from migration 0007.
+
+### Ambiguous words
+
+Captions appear at once with the local splitter. When a track is Japanese, `src/features/vocabulary/doubts.ts` then lists the words with several dictionary entries (いった as 行く or 言う) and the cuts `Intl.Segmenter` disagrees with. The authenticated Worker sends each of these with up to one neighbouring line on either side to Gemini Decision 2, which picks an entry, a cut or neither. Answers below 0.8 confidence leave the local result in place, as does any failure. YouTube captions, AI subtitles and MKV or external files all take this path. Captions read from the YouTube player itself, used only when no timed track is available, keep the local result.
+
+The Mac app stores answers in `word-senses.json` in its data folder, keyed by a hash of the question, so replaying a video sends nothing. Add `GEMINI_API_KEY` as a Secret on the Worker. Use a key from a paid project: Google may use free tier requests to improve its products, and the free tier allows only 50,000 tokens a minute. Without the secret the local splitter works alone.
 
 ## Hosting
 
@@ -245,7 +251,7 @@ Word lookups use the analysis for the matching context version. New subtitle imp
 
 ### Subtitle word splitting
 
-`src/features/vocabulary/split.ts` corrects known mistakes in the JMdict reader. It does not understand the sentence, so homographs such as いった, 通った and 開いた can resolve to the wrong verb and unfamiliar names can be cut. `tests/split.test.mjs` holds hand-checked lines. It also compares example sentences with SudachiPy using `tests/split-reference.json`, which stores example IDs, word boundaries and dictionary forms. After changing the jisho package, run `node tools/split-reference.mjs` in the Python environment above to regenerate it.
+`src/features/vocabulary/split.ts` corrects known mistakes in the JMdict reader. Names in speaker labels and in reading notes such as 水篠(みずしの) are kept whole throughout that subtitle file (`src/features/mining/names.ts`), are never coloured as unknown, and a reading note stays with the word before it. The splitter does not understand the sentence, so homographs such as いった, 通った and 開いた can resolve to the wrong verb and unfamiliar names can be cut. `tests/split.test.mjs` holds hand-checked lines. It also compares example sentences with SudachiPy using `tests/split-reference.json`, which stores example IDs, word boundaries and dictionary forms. After changing the jisho package, run `node tools/split-reference.mjs` in the Python environment above to regenerate it.
 
 ### Mining dictionary
 

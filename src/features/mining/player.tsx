@@ -20,6 +20,7 @@ type Props = {
   markWord: MarkWord;
   annotate: Annotate | undefined;
   split: SplitLines;
+  refine: SplitLines;
   busy: boolean;
   choose: () => void;
   close: () => void;
@@ -27,7 +28,7 @@ type Props = {
   mine: (selection: Selection, preview?: boolean) => void;
 };
 
-export function Player({ markWord, file, external, annotate, split, busy, choose, close, report, mine }: Props) {
+export function Player({ markWord, file, external, annotate, split, refine, busy, choose, close, report, mine }: Props) {
   const { info } = file;
   const meaning = useMeaning<number>(lookupWord, markWord);
   const settings = useSubtitleSettings();
@@ -75,7 +76,7 @@ export function Player({ markWord, file, external, annotate, split, busy, choose
   });
   const cues = useMemo(() => synchronize(subs.data ?? [], Number(offset) || 0, info.duration), [subs.data, info.duration, offset]);
   const texts = useMemo(() => (subs.data ?? []).map(line => line.text), [subs.data]);
-  const wordsIn = useWords(texts, cues[stopped >= 0 ? stopped : cursor.current]?.text, split, annotate);
+  const wordsIn = useWords(texts, cues[stopped >= 0 ? stopped : cursor.current]?.text, split, refine, annotate);
   const lines = useMemo(() => cues.map(line => ({ ...line, parts: wordsIn(line.text) })), [cues, wordsIn]);
   const { current, previous, next } = stopped >= 0 && lines[stopped]
     ? { current: stopped, previous: stopped - 1, next: stopped + 1 } : cursor;

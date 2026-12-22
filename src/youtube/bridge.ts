@@ -5,7 +5,7 @@ type Draft = Parameters<Save>[0];
 type Attachment = { type: string; data: string };
 type Word = { word: string; reading: string; status: string; choice?: "exclude" | "include" };
 export type SubtitleAction = "load" | "regroup" | "refresh" | "cancel" | "status";
-export type Request = { kind: "subtitles"; id: string; action: SubtitleAction; duration: number } | { kind: "split"; texts: string[] } | { kind: "mark"; id: string; mark: WordMark } | {kind: "lookup"; text: string} | { kind: "undoCreation"; receipt: string; source: string } | { kind: "captions"; id: string } | { kind: "words" } | {
+export type Request = { kind: "subtitles"; id: string; action: SubtitleAction; duration: number } | { kind: "split" | "refine"; texts: string[]; names: readonly string[] } | { kind: "mark"; id: string; mark: WordMark } | {kind: "lookup"; text: string} | { kind: "undoCreation"; receipt: string; source: string } | { kind: "captions"; id: string } | { kind: "words" } | {
   kind: "save";
   card: Omit<Draft, "audio" | "image">;
   audio: Attachment;
