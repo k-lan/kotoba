@@ -1,4 +1,4 @@
-export { Navigation } from "./navigation.tsx";
+export { destinations, destinationStyle, Navigation } from "./navigation.tsx";
 export { Menu } from "./menu.tsx";
 export { Lookup } from "./lookup.tsx";
 export { Dialog } from "./dialog.tsx";

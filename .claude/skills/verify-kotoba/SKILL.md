@@ -29,7 +29,7 @@ On a Mac the window is invisible, silent and can't take focus, so you don't need
 
 - Open once, reuse the session and close it when you finish.
 - Don't press `c` or click a copy button. It replaces the user's clipboard.
-- Don't choose ブラウザでログイン or AI字幕. They open the user's browser or a dialog.
+- Don't choose ブラウザでログイン or AI字幕. The first opens the user's browser and the second spends money at once.
 - If the user reports lost focus, close the session and stop.
 
 Interface changes appear in `web` without reopening. After changing code used by `app`, close and open again.

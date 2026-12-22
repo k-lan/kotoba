@@ -218,7 +218,10 @@ function Shell() {
   };
   return (
     <StudyContext.Provider value={page}>
-      {canMine && <DesktopBar />}
+      {canMine && <DesktopBar go={(to) => {
+        page.find("");
+        void router.navigate({ to });
+      }} />}
       <main
         className={
           "relative mx-auto flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] " +

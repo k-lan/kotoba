@@ -17,7 +17,7 @@ function localCues(data, duration) {
   return { cues: groupWords(data.words, duration, new Set(), data.pauses), localGrouping: true };
 }
 
-export function subtitleService({ temp, cache, available, confirm, suggest, extract = youtubeAudio, recognize }) {
+export function subtitleService({ temp, cache, available, suggest, extract = youtubeAudio, recognize }) {
   let job;
   async function run(id, duration, action, state) {
     const { signal } = state.controller;
@@ -28,8 +28,6 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
     if (!data) {
       if (action === "regroup") return { error: "保存した文字起こしが見つかりません。AI字幕を開き直してください。" };
       if (!await available(signal)) return { error: "字幕生成サーバーを確認してください。Cloudflare に Azure Speech の設定が必要です。" };
-      signal.throwIfAborted();
-      if (!await confirm(duration)) return { error: "生成を中止しました。" };
       signal.throwIfAborted();
       state.stage = "音声を取得中";
       const { audio, pauses } = await extract(id, temp, duration, signal);
@@ -62,8 +60,12 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       if (action === "cancel") cancel();
       return { stage: job.stage };
     }
-    if (!["load", "regroup", "refresh"].includes(action) || !Number.isFinite(duration) || duration <= 0 || duration > 7140)
+    if (!["load", "regroup", "refresh", "price"].includes(action) || !Number.isFinite(duration) || duration <= 0 || duration > 7140)
       return { error: "119分以内の通常動画を選択してください。" };
+    if (action === "price") {
+      const saved = !!await cached(join(cache, id + ".ja.mai25.json"), duration);
+      return { price: "約 $" + (duration / 3600 * 0.10).toFixed(3), saved };
+    }
     if (job) return { error: "字幕を生成中です。" };
     job = { id, controller: new AbortController(), stage: "準備中" };
     try {

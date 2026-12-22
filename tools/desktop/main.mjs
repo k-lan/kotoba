@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, WebContentsView, protocol, session, ipcMain, shell } from "electron";
+import { app, BrowserWindow, Menu, WebContentsView, protocol, session, ipcMain, shell } from "electron";
 import { join, delimiter } from "node:path";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
@@ -70,17 +70,6 @@ async function start() {
     ui,
     speech: {
       cache: join(app.getPath("userData"), "subtitles"),
-      async confirm(duration) {
-        const price = (duration / 3600 * 0.10).toFixed(3);
-        const { response } = await dialog.showMessageBox(win, {
-          type: "question", message: "この動画の日本語字幕を生成しますか？",
-          detail: "音声を Cloudflare 経由で Microsoft に送り、文字起こしは Cloudflare の Qwen で区切ります。字幕はこの Mac に保存されます。\n" +
-            "文字起こし 約 $" + price + " ＋ 文章の区切り処理。送信後の中止でも料金が発生する場合があります。\n" +
-            "保存・送信する権限のある動画のみご利用ください。",
-          buttons: ["生成する", "キャンセル"], cancelId: 1, defaultId: 1,
-        });
-        return response === 0;
-      },
     },
     senses: join(app.getPath("userData"), "word-senses.json"),
     root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: (event = "created") => local.send(event),
@@ -115,7 +104,7 @@ async function start() {
   function resize() {
     if (!browser) return;
     const [width, height] = win.getContentSize();
-    const top = 56;
+    const top = 68;
     browser.setBounds({ x: 0, y: top, width, height: height - top });
   }
   function createBrowser() {

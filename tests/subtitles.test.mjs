@@ -128,7 +128,7 @@ async function fixture(t, overrides = {}) {
   t.after(() => rm(cache, { recursive: true, force: true }));
   const calls = [];
   const service = subtitleService({
-    available: async () => true, cache, confirm: async () => true, extract: async () => { calls.push("audio"); return { audio: Buffer.alloc(1) }; },
+    available: async () => true, cache, extract: async () => { calls.push("audio"); return { audio: Buffer.alloc(1) }; },
     recognize: async () => { calls.push("speech"); return words; },
     suggest: async () => { calls.push("group"); return [4, 7, 9, 13]; },
     ...overrides,
@@ -136,7 +136,7 @@ async function fixture(t, overrides = {}) {
   return { ...service, calls };
 }
 
-test("cache avoids duplicate uploads and explicit refresh requires a new confirmation", async t => {
+test("cache avoids duplicate uploads and explicit refresh transcribes again", async t => {
   const app = await fixture(t);
   const original = await app.request(request);
   assert.equal(original.cues.length, 5);
@@ -144,9 +144,17 @@ test("cache avoids duplicate uploads and explicit refresh requires a new confirm
   assert.deepEqual(app.calls, ["audio", "speech", "group"]);
   assert.deepEqual(await app.request({ ...request, action: "refresh" }), original);
   assert.equal(app.calls.length, 6);
-  const declined = await fixture(t, { confirm: async () => false });
-  assert.ok((await declined.request(request)).error);
-  assert.deepEqual(declined.calls, []);
+});
+
+test("the price is known before generating and never starts a paid request", async t => {
+  const app = await fixture(t);
+  const ask = { ...request, action: "price" };
+  assert.deepEqual(await app.request({ ...ask, duration: 1800 }), { price: "約 $0.050", saved: false });
+  assert.ok((await app.request({ ...ask, duration: 7200 })).error);
+  assert.deepEqual(app.calls, []);
+  await app.request(request);
+  assert.equal((await app.request(ask)).saved, true);
+  assert.deepEqual(app.calls, ["audio", "speech", "group"]);
 });
 
 test("incomplete subtitles reopen locally until an explicit grouping retry succeeds", async t => {
@@ -214,7 +222,7 @@ test("cancellation and leaving the page stop work, with no new requests from unt
     assert.match((await pending).error, /中止/);
     assert.deepEqual(app.calls, []);
   }
-  const app = desktopService({ speech: { confirm: assert.fail } });
+  const app = desktopService({ speech: { extract: assert.fail } });
   for (const url of ["https://www.youtube.com/watch?v=example_123", "https://accounts.google.com/watch?v=" + id])
     assert.ok((await app.fromYoutube(url, { ...request, kind: "subtitles" })).error);
 });
@@ -227,7 +235,6 @@ test("two Macs send audio and fragments to the same authenticated service withou
     const service = desktopService({
       speech: {
         cache: join(root, mac),
-        confirm: async () => true,
         extract: async (videoId) => {
           assert.equal(videoId, id);
           return { audio: Buffer.from("OggS") };
@@ -260,7 +267,7 @@ test("two Macs send audio and fragments to the same authenticated service withou
 });
 
 test("missing configuration, rejected audio and a bad region never start a paid request", async t => {
-  const app = await fixture(t, { available: async () => false, confirm: assert.fail });
+  const app = await fixture(t, { available: async () => false, extract: assert.fail });
   assert.ok((await app.request(request)).error);
   assert.deepEqual(app.calls, []);
   for (const [region, length, status] of [["bad/url", "4", 503], ["westus", "64000001", 413]]) {

@@ -3,11 +3,13 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { Link } from "@tanstack/react-router";
 import { NavigationMenu } from "radix-ui";
 
-const destinations = [
+export const destinations = [
   { to: "/", label: "今日", id: "today" },
   { to: "/mine", label: "採集", id: "mine" },
   { to: "/words", label: "単語帳", id: "language" },
 ];
+export const destinationStyle =
+  "flex min-h-10 items-center rounded-full px-3 text-[15px] whitespace-nowrap text-subtle transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-oak aria-[current=page]:font-semibold aria-[current=page]:text-ink";
 
 export function Navigation({
   text,
@@ -37,7 +39,7 @@ export function Navigation({
                   id={id}
                   onClick={leave}
                   activeOptions={{ exact: true, includeSearch: false }}
-                  className="flex min-h-10 items-center rounded-full px-3 text-[15px] whitespace-nowrap text-subtle transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-oak aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                  className={destinationStyle}
                 >
                   {label}
                 </Link>
