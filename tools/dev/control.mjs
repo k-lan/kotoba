@@ -9,6 +9,7 @@ const help = `Drive the real app with sample data. One session per checkout stay
   ./run control open [app|web]        Start it hidden. app: Mac app, on a Mac only. web: website, anywhere
        --phone                        Phone-sized window (web)
        --size 780x560                 Window size. The app's smallest is 780x560
+       --slow                         Word saves and the word list take 3 seconds (app)
        --live                         Real YouTube instead of the stand-in video (app)
   ./run control doctor                Is a session up, which kind, and has it logged errors
   ./run control snapshot              Every visible role and name, including the YouTube overlay
@@ -35,7 +36,7 @@ function read() {
     return parseArgs({
       allowPositionals: true,
       options: {
-        phone: { type: "boolean" }, live: { type: "boolean" }, size: { type: "string" }, help: { type: "boolean", short: "h" },
+        phone: { type: "boolean" }, slow: { type: "boolean" }, live: { type: "boolean" }, size: { type: "string" }, help: { type: "boolean", short: "h" },
         role: { type: "string" }, nth: { type: "string" }, view: { type: "string", default: "main" },
       },
     });
@@ -224,7 +225,7 @@ async function open(kind = "app") {
   prepare(process.execPath, "node_modules/electron/install.js");
   if (kind === "app") prepare("pnpm", "desktop:bundle");
   const log = openSync(".build/control.log", "w");
-  const child = spawn(process.execPath, ["tools/dev/app.mjs", kind, "--hidden", ...(flags.live ? ["--live"] : []), ...(flags.phone ? ["--phone"] : []), ...(flags.size ? ["--size", flags.size] : [])],
+  const child = spawn(process.execPath, ["tools/dev/app.mjs", kind, "--hidden", ...(flags.live ? ["--live"] : []), ...(flags.slow ? ["--slow"] : []), ...(flags.phone ? ["--phone"] : []), ...(flags.size ? ["--size", flags.size] : [])],
     { detached: true, stdio: ["ignore", log, log] });
   child.unref();
   const started = await until(() => {

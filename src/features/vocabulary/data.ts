@@ -1,4 +1,4 @@
-import { api, kana, loadAsset, type StudyPath } from "../../contracts.ts";
+import { api, kana, loadAsset, type StudyPath, type WordMark } from "../../contracts.ts";
 import { queryOptions } from "@tanstack/react-query";
 export type Choice = "include" | "exclude" | null;
 export type Word = { id: string; word: string; reading: string; status: string; marked?: number | null; choice?: Choice; detail?: string };
@@ -42,6 +42,25 @@ export function noise(text: string) {
 export function hidden(word: Pick<Word, "word" | "status" | "choice">) {
   return word.choice === "exclude" ||
     (word.choice !== "include" && (word.status.toUpperCase() === "IGNORED" || noise(word.word)));
+}
+
+export type Marked = Pick<Word, "word" | "reading" | "status" | "choice" | "marked">;
+
+export function applyMark<T extends Marked>(words: readonly T[], mark: WordMark, create: (fields: Marked) => T) {
+  const { word, reading, status } = mark;
+  const matches = words.filter(item => item.word === word);
+  const before = matches.length > 1 ? matches.find(item => item.reading === reading) : matches[0];
+  if (matches.length && !before) return;
+  const base = before ?? create({ word, reading, status: "UNKNOWN" });
+  const marked = words.reduce((latest, item) => Math.max(latest, item.marked ?? 0), 0) + 1;
+  const after: T = status === "IGNORED" ? { ...base, choice: "exclude" } : { ...base, choice: "include", status, marked };
+  return {
+    after,
+    words: before ? words.map(item => item === before ? after : item) : [...words, after],
+    revert: (current: readonly T[]) => current.flatMap(item =>
+      item.word !== word || item.reading !== after.reading || item.status !== after.status || item.choice !== after.choice
+        ? [item] : before ? [before] : []),
+  };
 }
 
 export const stored = { staleTime: Infinity, networkMode: "always" } satisfies { networkMode: "always"; [key: string]: unknown };

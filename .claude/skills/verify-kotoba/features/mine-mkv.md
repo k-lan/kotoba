@@ -7,6 +7,7 @@ Open a video with subtitles, pick a line and save it as a card with its audio an
 - `mkv-open` loads the video and subtitles.
 - `mkv-save` saves the current line with one key.
 - `mkv-undo` removes the saved card.
+- `mkv-mark` changes a word's color and state with `1` to `4`.
 - `mkv-edit` previews the card before saving.
 
 ## How to get to it (user POV)
@@ -23,6 +24,7 @@ Preconditions: `open app`. FFmpeg and ffprobe are installed.
 - **Save.** `press q`, then `wait "カードを保存しました"`.
 - **Check.** `cards` lists the sentence first, with `audio`, `image` and source `mkv`.
 - **Undo.** `press Mod+z`, then `wait "取り消しました"`. `cards` no longer lists it.
+- **Mark.** In a session opened with `--slow`, find a word with `data-unknown` using `eval`, `hover` it and `press 3`. Its `data-unknown` and the 習得済み message change at once, not after the three-second save, and stay that way ten seconds later. `press 1` brings the color back at once. If the save fails, the color returns and the message says 保存できませんでした。.
 - **Edit.** `press e` opens the editor with the sentence. `press Escape` closes it.
 - **Fades.** At `--size 780x560`, `press e`, then scroll with `eval "document.querySelector('#editor form').scrollTop = 60"`. `shot` shows the fields fading at the top and bottom while the panel stays solid. `.panel-body` and `.meaning-body` are the scrolling parts of the 字幕 panel and the word meaning.
 - **Proof.** `shot mkv-saved` straight after saving.

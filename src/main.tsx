@@ -1,5 +1,5 @@
 import { queueLookups, startLookupSync } from "./lookup-queue.ts";
-import { api, type WordDetail } from "./contracts.ts";
+import { api, type MarkWord, type WordDetail } from "./contracts.ts";
 import { Loading, useSearchQuery } from "./ui.tsx";
 import { WordProvider } from "./words.tsx";
 import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useRef, useState, type ReactNode } from "react";
@@ -36,6 +36,7 @@ import {
   LanguagePage,
   lookupHistory,
   type Hit,
+  previewMark,
   readSentence,
   refineLines,
   splitLines,
@@ -176,7 +177,7 @@ function useShell() {
   });
   function cardsChanged() {
     study.refresh();
-    void client.invalidateQueries({ queryKey: wordsQuery.queryKey });
+    if (!client.isMutating({ mutationKey: ["word-mark"] })) void client.invalidateQueries({ queryKey: wordsQuery.queryKey });
   }
   const onCreation = useEffectEvent(cardsChanged);
   useEffect(function listenForStudyChanges() {
@@ -380,6 +381,15 @@ async function refreshWords() {
   await Promise.all([wordsQuery, progressQuery].map(query => client.invalidateQueries({ queryKey: query.queryKey })));
 }
 
+const markWord: MarkWord = {
+  preview: mark => previewMark(client, mark),
+  async save(mark) {
+    const result = await fetch(api.wordChoice, { method: "POST", body: JSON.stringify(mark) });
+    if (!result.ok) throw new Error(result.status === 409 ? "読みを確認してください。" : "保存できませんでした。");
+  },
+  refresh: () => void refreshWords(),
+};
+
 function Mine() {
   const { cardsChanged } = usePage();
   const annotate = useCaptionAnnotator();
@@ -399,11 +409,7 @@ function Mine() {
         annotate={annotate}
         split={splitLines}
         refine={refineLines}
-        markWord={async mark => {
-          const result = await fetch(api.wordChoice, { method: "POST", body: JSON.stringify(mark) });
-          if (!result.ok) throw new Error(result.status === 409 ? "読みを確認してください。" : "保存できませんでした。");
-          void refreshWords();
-        }}
+        markWord={markWord}
         save={async (draft) => {
           const result = await createCard(draft);
           if (result.added) cardsChanged();

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import electron from "electron";
 import { createServer as createVite } from "vite";
@@ -18,7 +19,7 @@ const video = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Sampl
 
 const { values, positionals: [kind = "app"] } = parseArgs({
   allowPositionals: true,
-  options: { live: { type: "boolean" }, hidden: { type: "boolean" }, phone: { type: "boolean" }, size: { type: "string" } },
+  options: { live: { type: "boolean" }, hidden: { type: "boolean" }, phone: { type: "boolean" }, size: { type: "string" }, slow: { type: "boolean" } },
 });
 const dir = await mkdtemp(join(tmpdir(), "kotoba-app-"));
 const state = resolve(".build/control");
@@ -28,6 +29,7 @@ async function desktop() {
   const library = await sampleLibrary();
   const server = createServer(async (req, res) => {
     try {
+      if (values.slow && /^\/api\/(words|progress)\b/.test(req.url)) await wait(3000);
       if (await library.serve(req, res)) return;
       if (req.url === "/youtube/sample.mp4")
         return await answer(req, res, "http://localhost", async request => fileResponse(mp4, request));

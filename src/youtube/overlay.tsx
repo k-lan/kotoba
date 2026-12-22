@@ -7,6 +7,7 @@ import {
   Transcript, typing, useCards, useGroup, useMeaning, useSubtitleSettings, useWords,
   type Annotate, type Cue, type Lookup, type Save, type SubtitleOption, type UndoCreation,
 } from "../features/mining/index.ts";
+import type { Marked } from "../features/vocabulary/index.ts";
 import { streamingSource } from "./capture.ts";
 import { displayedCaption, liveCaptions } from "./captions.ts";
 import type { Command, Panel } from "./menu.ts";
@@ -20,7 +21,8 @@ type Props = {
   active: () => boolean;
   lookup: Lookup;
   markWord: MarkWord;
-  connect: () => Promise<Annotate>;
+  connect: () => Promise<Marked[]>;
+  annotate: (words: Marked[]) => Annotate;
   split: SplitLines;
   refine: SplitLines;
   captions: (id: string) => Promise<Cue[]>;
@@ -31,7 +33,7 @@ type Props = {
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, split, refine, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, annotate, split, refine, lookup, markWord, captions, generate, save, undo, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, report, mine } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
@@ -61,7 +63,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
   const { group, ungroup, mark, take } = useGroup(report, () => { if (!panel.transcript) command("transcript"); });
   const file = useRef<HTMLInputElement>(null);
   const live = useRef(liveCaptions());
-  const words = useQuery({ queryKey: ["words"], queryFn: connect, staleTime: Infinity, gcTime: 0 });
+  const words = useQuery({ queryKey: ["words"], queryFn: connect, select: annotate, staleTime: Infinity, gcTime: 0 });
   const subs = useQuery({
     queryKey: ["captions", id], queryFn: () => captions(id), enabled: !external,
     staleTime: Infinity, gcTime: 0,
