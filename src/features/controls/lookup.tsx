@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
-import { Button, WordPopover } from "../../ui.tsx";
+import { skillName, type Insight } from "../../contracts.ts";
+import { Button, smoothly, WordPopover } from "../../ui.tsx";
 
-interface Insight {
-  examples: { sentence: string }[];
-  history: { skill: string; total: number; passed: number }[];
-}
 interface Actions {
   dictionary: (term: string) => void;
   track: (kind: string, detail: readonly string[]) => void;
@@ -140,10 +137,10 @@ export function Lookup({
             aria-expanded={!!info}
             disabled={info === "loading"}
             onClick={() => {
-              if (info) return setInfo(undefined);
-              setInfo("loading");
+              if (info) return smoothly(() => setInfo(undefined));
+              smoothly(() => setInfo("loading"));
               actions.track("examples", detail);
-              void actions.examples(term, reading).then(setInfo, () => setInfo("error"));
+              void actions.examples(term, reading).then((result) => smoothly(() => setInfo(result)), () => smoothly(() => setInfo("error")));
             }}
           >
             {info ? "閉じる" : "用例・履歴"}
@@ -159,7 +156,7 @@ export function Lookup({
               <>
                 {info.history.map((h) => (
                   <p key={h.skill} className="text-subtle">
-                    {h.skill === "listening" ? "聞き取り" : "読解"}　正解 {h.passed} / {h.total}
+                    {skillName(h.skill)}　正解 {h.passed} / {h.total}
                   </p>
                 ))}
                 {!info.examples.length && !info.history.length && "記録なし"}

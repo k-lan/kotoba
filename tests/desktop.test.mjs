@@ -47,7 +47,7 @@ const message = {
 test("desktop clients share cards, binary media and ratings through the hosted API", async t => {
   const launch = fixture(t);
   const one = launch();
-  assert.equal((await (await one.post("home")).json()).due, 0);
+  assert.equal((await (await one.post("today")).json()).due, 0);
   assert.equal((await one.fromYoutube(page, message)).added, true);
   assert.equal(one.updates(), 1);
   const two = launch();
@@ -61,7 +61,7 @@ test("desktop clients share cards, binary media and ratings through the hosted A
   const grade = await two.post("rate", JSON.stringify({ id, revision: 0, rating: 3 }));
   assert.ok(grade.ok);
   const three = launch();
-  assert.equal((await (await three.post("home")).json()).reviewed, 1);
+  assert.equal((await (await three.post("today")).json()).reviewed, 1);
 });
 
 test("a fresh development Worker has no cards or media from another fixture", async t => {
@@ -69,7 +69,7 @@ test("a fresh development Worker has no cards or media from another fixture", as
   assert.equal((await first.fromYoutube(page, message)).added, true);
   const { note } = await (await first.post("today")).json();
   const fresh = fixture(t)();
-  assert.equal((await (await fresh.post("home")).json()).due, 0);
+  assert.equal((await (await fresh.post("today")).json()).due, 0);
   assert.equal((await fresh.post("media?name=" + note.audio)).status, 404);
   assert.equal((await fresh.post("media?name=" + note.image)).status, 404);
 });
@@ -152,7 +152,7 @@ test("only the original YouTube video can undo a new card and the removal surviv
   assert.equal(app.updates(), 2);
   assert.deepEqual(await app.fromYoutube(page, undo), { removed: false });
   const reopened = launch();
-  assert.equal((await (await reopened.post("home")).json()).due, 0);
+  assert.equal((await (await reopened.post("today")).json()).due, 0);
   assert.equal((await reopened.fromYoutube(page, message)).added, true);
 });
 
@@ -170,7 +170,7 @@ test("web and desktop share dictionary searches and repeated opens without creat
   assert.deepEqual(history, await (await app.webPost("dictionary")).json());
   assert.equal(history.queries[0].query, "雨");
   assert.equal(history.words[0].opens, 2);
-  assert.equal((await (await reloaded.post("home")).json()).due, 0);
+  assert.equal((await (await reloaded.post("today")).json()).due, 0);
   assert.deepEqual(await (await reloaded.post("words")).json(), []);
 });
 
@@ -191,7 +191,7 @@ test("only library POSTs reach the host, with local media and credentials kept s
   const post = path => app.handle(new Request(libraryOrigin + path, {
     method: "POST", headers: { Cookie: "ignored", Authorization: "ignored", Origin: "https://example.org" },
   }));
-  for (const path of ["/auth", "/api/admin", "//example.org/api/home", "/desktop"]) {
+  for (const path of ["/auth", "/api/admin", "//example.org/api/today", "/desktop"]) {
     assert.equal((await post(path)).status, 404);
   }
   assert.equal(await (await post("/__mining/open")).text(), "local");
@@ -223,9 +223,9 @@ test("expired concurrent study and mining requests share one login and only retr
     signedIn = true;
   }, assert.fail);
   const post = path => api(new Request(libraryOrigin + path, { method: "POST", body: "saved" }));
-  const [home, create] = await Promise.all([post("/api/home"), post("/api/create")]);
+  const [today, create] = await Promise.all([post("/api/today"), post("/api/create")]);
   assert.equal(prompts, 1);
-  assert.deepEqual(await home.json(), { due: 1 });
+  assert.deepEqual(await today.json(), { due: 1 });
   assert.equal(create.status, 503);
   assert.equal(writes, 1);
 });
@@ -315,7 +315,7 @@ test("desktop and web translate automatically in opposite directions without gra
     assert.equal((await post("translate",JSON.stringify({ text }))).status,400);
   }
   assert.equal(calls.length,3);
-  assert.equal((await (await post("home")).json()).reviewed,0);
+  assert.equal((await (await post("today")).json()).reviewed,0);
   assert.equal((await fixture(t)().post("translate",'{"text":"hello"}')).status,503);
 });
 

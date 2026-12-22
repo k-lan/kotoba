@@ -1,4 +1,4 @@
-import { api } from "../../contracts.ts";
+import { api, kana, loadAsset, type StudyPath } from "../../contracts.ts";
 import { queryOptions } from "@tanstack/react-query";
 export type Choice = "include" | "exclude" | null;
 export type Word = { id: string; word: string; reading: string; status: string; marked?: number | null; choice?: Choice; detail?: string };
@@ -16,15 +16,23 @@ export function label(status: string) {
   }
 }
 
+export function distinct<T>(items: readonly T[], identify: (item: T) => string, seen = new Set<string>()) {
+  return items.filter((item) => {
+    const id = identify(item);
+    return !seen.has(id) && !!seen.add(id);
+  });
+}
+
 export function normalize(value: string) {
-  return value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+  return kana(value).toLowerCase();
 }
 
 const filler = /^(?:[ぁぃぅぇぉっー々]+|[あえお]{3,}っ?|え[ーえ]+と|うー+ん|あは{2,}っ?|は{3,}っ?|う?ふふっ|うふふ+|ふ{3,}っ?|へ{3,}っ?|[ぎき]ゃは{2,}っ?|[あおぎ]ゃー+っ?|[あいうえお]ー{2,}っ?)$/u;
 export const soundCue = /[（(【\[]\s*(?:笑い声|笑い?|泣き声|拍手|歓声|悲鳴|ため息|咳|足音|物音|音楽|効果音|雑音|[^()（）【】\[\]\n]{1,16}の音|[♪♫]+)\s*[）)】\]]/gu;
+
+export function key(word: Pick<Word, "word" | "reading">) {
+  return normalize(word.word.trim()) + "\n" + normalize(word.reading.trim() || word.word.trim());
+}
 
 export function noise(text: string) {
   const value = normalize(text.trim());
@@ -36,12 +44,13 @@ export function hidden(word: Pick<Word, "word" | "status" | "choice">) {
     (word.choice !== "include" && (word.status.toUpperCase() === "IGNORED" || noise(word.word)));
 }
 
-async function vocabulary() {
-  const response = await fetch(api.words, { method: "POST" });
+export const stored = { staleTime: Infinity, networkMode: "always" } satisfies { networkMode: "always"; [key: string]: unknown };
+
+export async function request(path: StudyPath, data: object | null, failure: string, reasons: Record<number, string> = {}, signal?: AbortSignal) {
+  const response = await fetch(path, { method: "POST", body: data && JSON.stringify(data), signal: signal ?? null });
   if (response.status === 401) location.replace("/");
-  if (!response.ok) throw new Error("単語帳を開き直してください。");
-  const words: Word[] = await response.json();
-  return indexWords(words);
+  if (!response.ok) throw new Error(reasons[response.status] ?? failure);
+  return response;
 }
 
 export function indexWords(words: Word[]) {
@@ -50,14 +59,13 @@ export function indexWords(words: Word[]) {
   const suppressed = new Set<string>();
   for (const word of words) {
     const term = normalize(word.word.trim());
-    const reading = normalize(word.reading.trim());
-    const key = term + "\n" + (reading || term);
+    const spelling = key(word);
     if (hidden(word)) {
       suppressed.add(term);
-      if (!bySpelling.has(key)) bySpelling.set(key, word);
+      if (!bySpelling.has(spelling)) bySpelling.set(spelling, word);
     } else {
-      index.push({ word, fields: [term, reading] });
-      bySpelling.set(key, word);
+      index.push({ word, fields: [term, normalize(word.reading.trim())] });
+      bySpelling.set(spelling, word);
     }
   }
   return { words, index, bySpelling, suppressed };
@@ -65,7 +73,10 @@ export function indexWords(words: Word[]) {
 
 export const wordsQuery = queryOptions({
   queryKey: ["words"],
-  queryFn: vocabulary,
+  queryFn: async () => {
+    const words: Word[] = await (await request(api.words, null, "単語帳を開き直してください。")).json();
+    return indexWords(words);
+  },
   staleTime: Infinity,
   gcTime: Infinity,
 });
@@ -73,9 +84,7 @@ export const wordsQuery = queryOptions({
 export const variantsQuery = queryOptions({
   queryKey: ["spellingVariants"], staleTime: Infinity,
   queryFn: async () => {
-    const response = await fetch("/assets/heads/variants.json");
-    if (!response.ok) throw new Error("表記を取得できませんでした");
-    const result: { groups: [string, ...string[]][] } = await response.json();
-    return result.groups;
+    const { groups } = await loadAsset<{ groups: [string, ...string[]][] }>("heads/variants", "表記を取得できませんでした");
+    return groups;
   },
 });

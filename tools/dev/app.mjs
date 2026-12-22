@@ -1,0 +1,95 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import electron from "electron";
+import { createServer as createVite } from "vite";
+import { fileResponse } from "../desktop/media.mjs";
+import { answer } from "./http.mjs";
+import { sampleMedia } from "./media.mjs";
+import { sampleLibrary } from "./study.mjs";
+
+const video = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Sample video</title>
+<body style="margin:0;background:#0f0f0f"><div id="movie_player" class="html5-video-player" style="position:relative;width:100vw;height:100vh">
+<video class="html5-main-video" src="/sample.mp4" style="width:100%;height:100%"></video></div>`;
+
+const { values, positionals: [kind = "app"] } = parseArgs({
+  allowPositionals: true,
+  options: { live: { type: "boolean" }, hidden: { type: "boolean" }, phone: { type: "boolean" } },
+});
+const dir = await mkdtemp(join(tmpdir(), "kotoba-app-"));
+const state = resolve(".build/control");
+const { mkv, mp4, path } = kind === "app" ? await sampleMedia(join(dir, "media")) : {};
+
+async function desktop() {
+  const library = await sampleLibrary();
+  const server = createServer(async (req, res) => {
+    try {
+      if (await library.serve(req, res)) return;
+      if (req.url === "/youtube/sample.mp4")
+        return await answer(req, res, "http://localhost", async request => fileResponse(mp4, request));
+      const page = req.url.startsWith("/youtube/");
+      res.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" }).end(page ? video : "");
+    } catch (error) {
+      console.error(error);
+      res.writeHead(500).end();
+    }
+  });
+  await once(server.listen(0, "127.0.0.1"), "listening");
+  return {
+    origin: "http://127.0.0.1:" + server.address().port,
+    async close() {
+      server.closeAllConnections();
+      server.close();
+      library.close();
+    },
+  };
+}
+
+async function web() {
+  const server = await createVite({ mode: "sample", logLevel: "error" });
+  await server.listen();
+  return { origin: "http://127.0.0.1:" + server.httpServer.address().port, close: () => server.close() };
+}
+
+const { origin, close } = await (kind === "app" ? desktop : web)();
+await rm(state, { recursive: true, force: true });
+await mkdir(state, { recursive: true });
+const linux = process.platform === "linux";
+const [program, ...before] = linux && !process.env.DISPLAY ? ["xvfb-run", "-a", electron] : [electron];
+const child = spawn(program, [
+  ...before, ...(linux ? ["--no-sandbox"] : []),
+  "--remote-debugging-port=0", "--user-data-dir=" + join(dir, "profile"), "tools/dev/electron.cjs",
+], {
+  detached: true, stdio: ["ignore", "pipe", "pipe"],
+  env: { ...process.env, KOTOBA_DEV: JSON.stringify({
+    ...values, library: origin, path, site: kind === "app" ? undefined : origin + "/", errors: join(state, "errors.log"),
+  }) },
+});
+let output = "";
+function listen(data) {
+  process.stderr.write(data);
+  if (output === undefined) return;
+  output += data;
+  const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(output)?.[1];
+  if (!port) return;
+  output = undefined;
+  void writeFile(join(state, "session.json"), JSON.stringify({
+    kind, pid: process.pid, port: Number(port), origin, mkv, live: !!values.live,
+  }));
+}
+child.stdout.on("data", listen);
+child.stderr.on("data", listen);
+if (mkv) console.log("Sample video: " + mkv);
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.removeAllListeners(signal);
+  process.on(signal, () => process.kill(-child.pid, "SIGTERM"));
+}
+await once(child, "exit");
+await close();
+await rm(join(state, "session.json"), { force: true });
+await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+process.exit();

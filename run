@@ -1,0 +1,35 @@
+#!/bin/sh
+# Runs any pnpm command with the right Node and pnpm, whatever the shell has: ./run check
+set -e
+cd "$(dirname "$0")"
+major=$(cat .nvmrc)
+version=$(sed -n 's/.*"packageManager": "pnpm@\([^"]*\)".*/\1/p' package.json)
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/kotoba"
+
+fetch() {
+  [ -x "$cache/$1@$2/node_modules/.bin/$1" ] && return
+  mkdir -p "$cache"
+  temp=$(mktemp -d "$cache/fetch.XXXXXX")
+  npm install --silent --no-audit --no-fund --prefix "$temp" "$1@$2" >&2
+  mv "$temp" "$cache/$1@$2" 2>/dev/null || rm -rf "$temp"
+}
+
+case "$(node -v 2>/dev/null)" in
+  "v$major."*) node=$(dirname "$(command -v node)") ;;
+  *) node=$(ls -d "${NVM_DIR:-$HOME/.nvm}/versions/node/v$major."*/bin 2>/dev/null | sort -V | tail -1) ;;
+esac
+if [ -z "$node" ]; then
+  fetch node "$major"
+  node="$cache/node@$major/node_modules/.bin"
+fi
+PATH="$node:$PATH"
+fetch pnpm "$version"
+PATH="$cache/pnpm@$version/node_modules/.bin:$PATH"
+export PATH
+
+if [ "$1" = env ]; then
+  echo "export PATH=\"$cache/pnpm@$version/node_modules/.bin:$node:\$PATH\""
+  exit
+fi
+[ "$1" != control ] || exec pnpm --silent "$@"
+exec pnpm "$@"

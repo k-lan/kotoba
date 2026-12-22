@@ -1,5 +1,7 @@
-import { shown } from "./daily.ts";
+import { japaneseText } from "../src/contracts.ts";
+import { practiced, shown } from "./daily.ts";
 import { forecasts } from "./study.ts";
+import { empty, oversized } from "./reply.ts";
 const metrics = `WITH ranked AS (
   SELECT a.word_id,a.rating,a.at_ms,case when a.reveal_ms between 1 and 60000 then a.reveal_ms end ms,
     a.hint,a.replays,a.lookups,row_number() OVER (PARTITION BY a.word_id ORDER BY a.at_ms DESC,a.seq DESC) rn,
@@ -25,14 +27,14 @@ type Reading = (term: string) => Promise<string>;
 
 async function markWord(db: D1Database, term: unknown, reading: unknown, status: unknown, lookup?: Reading) {
   if (typeof term !== "string" || !term.trim() || term.length > 100 || term !== term.trim() ||
-      !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(term) ||
+      !japaneseText.test(term) ||
       typeof reading !== "string" || reading.length > 100 ||
       (status !== "KNOWN" && status !== "DECK" && status !== "UNKNOWN" && status !== "IGNORED"))
-    return new Response(null, { status: 400 });
+    return empty(400);
   const { results } = await db.prepare("SELECT id,reading FROM vocabulary WHERE term=?").bind(term)
     .all<{ id: string; reading: string }>();
   const selected = results.length === 1 ? results[0] : results.find(row => row.reading === reading);
-  if (results.length && !selected) return new Response(null, { status: 409 });
+  if (results.length && !selected) return empty(409);
   const id = selected?.id ?? "marked:" + term;
   const pronunciation = selected?.reading ?? (reading || await lookup?.(term) || "");
   const ignore = status === "IGNORED";
@@ -57,14 +59,14 @@ export async function chooseWord(db: D1Database, request: Request, lookup?: Read
   if (status !== undefined) return markWord(db, word, reading, status, lookup);
   if (typeof id !== "string" || !id || id.length > 512 ||
       (choice !== "exclude" && choice !== "include" && choice !== null))
-    return new Response(null, { status: 400 });
+    return empty(400);
   if (choice === null) {
     await db.prepare("DELETE FROM vocabulary_choices WHERE word_id=?").bind(id).run();
   } else {
     const saved = await db.prepare(`INSERT INTO vocabulary_choices(word_id,choice)
       SELECT id,? FROM vocabulary WHERE id=?
       ON CONFLICT(word_id) DO UPDATE SET choice=excluded.choice`).bind(choice,id).run();
-    if (!saved.meta.changes) return new Response(null, { status: 404 });
+    if (!saved.meta.changes) return empty(404);
   }
   return Response.json({ id, choice });
 }
@@ -88,7 +90,7 @@ export async function learned(db: D1Database) {
 
 export async function profile(db: D1Database, request: Request) {
   const { id } = await request.json<{ id: string }>();
-  if (typeof id !== "string" || !id || id.length > 512) return new Response(null, { status: 400 });
+  if (typeof id !== "string" || !id || id.length > 512) return empty(400);
   const [contexts, history, skills, actions] = await db.batch([
     db
       .prepare(
@@ -105,13 +107,13 @@ export async function profile(db: D1Database, request: Request) {
       .bind(id),
     db
       .prepare(
-        `SELECT CASE r.event_json->>'$.evidence.prompt' WHEN 'text' THEN 'reading' WHEN 'audio' THEN 'listening' ELSE a.skill END skill,at_ms atMs,a.rating,reveal_ms reveal,duration_ms duration,hint,replays,lookups
+        `SELECT ${practiced("r.", "a.")},at_ms atMs,a.rating,reveal_ms reveal,duration_ms duration,hint,replays,lookups
       FROM word_attempts a JOIN reviews r USING(seq) WHERE word_id=? ORDER BY at_ms DESC,seq DESC LIMIT 100`,
       )
       .bind(id),
     db
       .prepare(
-        `SELECT CASE r.event_json->>'$.evidence.prompt' WHEN 'text' THEN 'reading' WHEN 'audio' THEN 'listening' ELSE a.skill END skill,count(*) total,sum(a.rating>1) passed,round(avg(case when reveal_ms between 1 and 60000 then reveal_ms end)) latency,
+        `SELECT ${practiced("r.", "a.")},count(*) total,sum(a.rating>1) passed,round(avg(case when reveal_ms between 1 and 60000 then reveal_ms end)) latency,
       round(avg(case when duration_ms between 1 and 60000 then duration_ms end)) duration
       FROM word_attempts a JOIN reviews r USING(seq) WHERE word_id=? GROUP BY 1`,
       )
@@ -133,10 +135,10 @@ export async function profile(db: D1Database, request: Request) {
 }
 
 export async function examples(db: D1Database, request: Request) {
-  if (Number(request.headers.get("Content-Length")) > 32768) return new Response(null, { status: 413 });
+  if (oversized(request, 32768)) return empty(413);
   const ids: unknown = await request.json().catch(() => null);
   if (!Array.isArray(ids) || ids.length > 50 || ids.some(id => typeof id !== "string" || id.length > 512))
-    return new Response(null, { status: 400 });
+    return empty(400);
   const { results } = await db.prepare(`SELECT ids.value id,substr(c.sentence,1,200) sentence,
       coalesce(c.raw->>'$.title',c.source) source
     FROM json_each(?) ids JOIN contexts c ON c.id=(

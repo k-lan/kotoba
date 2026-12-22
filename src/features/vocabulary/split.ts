@@ -1,10 +1,9 @@
 import { readText } from "@johnmorrisdotca/jisho/words";
-import type { Token } from "../../contracts.ts";
+import { inOrder, segmenter, type Token } from "../../contracts.ts";
 
 type Piece = { text: string; lemma: string; word: boolean; missing?: boolean; name?: boolean };
 type Stems = Record<string, string>;
 const options = { mode: "unfiltered" } satisfies Parameters<typeof readText>[1];
-const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 const spoken: [string, string][] = [
   ["(?<=[\\p{Script=Han}々][\\p{M}\\p{Cf}]*)[(（]\\p{Cf}*[ぁ-ゖァ-ヺー]+\\p{Cf}*[)）]", ""],
   ["(?<=わか)んな(?=い|く|か)", "らな"],
@@ -251,7 +250,7 @@ async function nameMatcher(names: readonly string[], stems: Stems) {
 export function createSplitter(verbs: Stems) {
   const stems: Stems = Object.assign(Object.create(null), verbs);
   const matchers = new Map<string, Promise<RegExp | undefined>>();
-  let queue: Promise<unknown> = Promise.resolve();
+  const queue = inOrder();
   async function split(texts: string[], names: readonly string[]) {
     const key = names.join("\n");
     let matcher = matchers.get(key);
@@ -264,10 +263,6 @@ export function createSplitter(verbs: Stems) {
     for (const text of texts) lines.push(await splitLine(text, stems, known));
     return lines;
   }
-  return (texts: string[], names: readonly string[] = []) => {
-    if (texts.length < 2) return split(texts, names);
-    const result = queue.then(() => split(texts, names));
-    queue = result.catch(() => undefined);
-    return result;
-  };
+  return (texts: string[], names: readonly string[] = []) =>
+    texts.length < 2 ? split(texts, names) : queue(() => split(texts, names));
 }

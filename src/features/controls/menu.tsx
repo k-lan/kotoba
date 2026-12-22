@@ -18,6 +18,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  smoothly,
 } from "../../ui.tsx";
 
 interface Actions {
@@ -122,7 +123,7 @@ export function Menu({ actions, review }: { actions: Actions; review?: ReviewToo
           </DropdownMenuItem>
         )}
         <DropdownMenuLabel className="pt-3">外観</DropdownMenuLabel>
-        <DropdownMenuRadioGroup id="theme" value={theme} onValueChange={choose} className="flex gap-1 px-1 pb-2">
+        <DropdownMenuRadioGroup id="theme" value={theme} onValueChange={(next) => smoothly(() => choose(next))} className="flex gap-1 px-1 pb-2">
           {[
             ["system", "システム"],
             ["light", "ライト"],

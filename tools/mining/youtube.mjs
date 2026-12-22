@@ -3,7 +3,22 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-const execute = promisify(execFile);
+export const execute = promisify(execFile);
+const filter = "live_status!=is_live & live_status!=is_upcoming & live_status!=post_live";
+
+export async function download(id, dir, maxDuration, args, options) {
+  if (!/^[\w-]{11}$/.test(id)) throw new Error("Invalid YouTube video ID");
+  const { stdout } = await execute("yt-dlp", [
+    "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist", "--no-progress", "--no-simulate",
+    "--js-runtimes", "node:" + process.execPath,
+    "--match-filter", (maxDuration ? "duration <= " + maxDuration + " & " : "") + filter,
+    ...args, "--", "https://www.youtube.com/watch?v=" + id,
+  ], {
+    cwd: dir, ...options,
+    env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env,
+  });
+  return stdout;
+}
 
 export function parseCaptions({ events }, automatic) {
   const cues = [];
@@ -47,20 +62,12 @@ export async function japaneseTrack(dir, hasManualJa) {
 }
 
 export async function youtube(id, dir, signal) {
-  if (!/^[\w-]{11}$/.test(id)) throw new Error("Invalid YouTube video ID");
-  const { stdout } = await execute("yt-dlp", [
-    "--ignore-config", "--no-plugin-dirs", "--no-cache-dir", "--no-playlist", "--no-progress",
-    "--js-runtimes", "node:" + process.execPath, "--skip-download",
-    "--match-filter", "live_status!=is_live & live_status!=is_upcoming & live_status!=post_live",
-    "--write-subs", "--write-auto-subs", "--sub-langs", "ja.*", "--sub-format", "json3",
+  const stdout = await download(id, dir, 0, [
+    "--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", "ja.*", "--sub-format", "json3",
     "--extractor-args", "youtube:skip=translated_subs", "--ignore-errors",
-    "--output", "video.%(ext)s", "--no-simulate",
+    "--output", "video.%(ext)s",
     "--print", "video:[%(.{title,language})j,%(subtitles.ja.0.ext&true|false)s]",
-    "--", "https://www.youtube.com/watch?v=" + id,
-  ], {
-    cwd: dir, signal, timeout: 30000,
-    env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env,
-  });
+  ], { signal, timeout: 30000 });
   if (!stdout.trim()) throw new Error("Missing video");
   const [{ title, language }, hasManualJa] = JSON.parse(stdout);
   return { title, language, track: await japaneseTrack(dir, hasManualJa) };

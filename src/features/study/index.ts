@@ -1,14 +1,13 @@
-import { api, type CardFields, type CardDraft, type GeneratedAction, type SaveResult } from "../../contracts.ts";
+import { api, type CardFields, type CardDraft, type SaveResult } from "../../contracts.ts";
 import { cardForm } from "./card.ts";
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
+import { generate, post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
 
 export { mediaQuery, statsQuery, type Today };
 export const loadRecentCards = () => import("./recent.tsx");
 export const loadGenerated = () => import("./generated.tsx");
 export const loadStats = () => import("./stats.tsx");
-export const loadWeek = async () => ({ default: (await import("./stats.tsx")).Week });
 
 export function interval(ms: number) {
   if (ms < 3600000) return Math.max(1, Math.round(ms / 60000)) + "分";
@@ -16,7 +15,6 @@ export function interval(ms: number) {
   return Math.round(ms / 86400000) + "日";
 }
 
-type RecordGrade = { eventId: string; next?: Today };
 type Undo = { rating?: number; before: Today; eventId?: string; at: number };
 
 export function preview(before: Today): Today {
@@ -49,6 +47,9 @@ export function useStudy(reviewing: boolean) {
   const generation = useRef(0);
   const [error, report] = useState("");
   const key = ["review-write"];
+  function expire(...keys: string[]) {
+    for (const key of keys) void client.invalidateQueries({ queryKey: [key] });
+  }
   const writing = useMutation({
     mutationKey: key,
     scope: { id: "schedule" },
@@ -68,8 +69,7 @@ export function useStudy(reviewing: boolean) {
           client.setQueryData(queue.queryKey, current => current && replenish(current, data));
         return;
       }
-      void client.invalidateQueries({ queryKey: statsQuery.queryKey });
-      void client.invalidateQueries({ queryKey: ["learning"] });
+      expire("stats", "learning");
       if (data && job.generation === generation.current) client.setQueryData(queue.queryKey, data);
       else await client.invalidateQueries({ queryKey: queue.queryKey });
     },
@@ -80,10 +80,7 @@ export function useStudy(reviewing: boolean) {
       const { ja, target, definition } = card.note;
       await post(api.edit, JSON.stringify({ id: card.id, before: { ja, target, definition }, after }));
     },
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["cards"] });
-      void client.invalidateQueries({ queryKey: ["learning"] });
-    },
+    onSuccess: () => expire("cards", "learning"),
     onError: (_, vars) => {
       client.setQueryData(queue.queryKey, vars.card);
     },
@@ -133,40 +130,34 @@ export function useStudy(reviewing: boolean) {
     client.setQueryData(queue.queryKey, next);
     writing.mutate({ before, generation: generation.current, run });
   }
-  function grade(index: number, elapsedMs: number, evidence: object) {
+  function act(rating: number | undefined, send: (card: Today) => Promise<Response>, done: (card: Today) => void) {
     const current = client.getQueryData(queue.queryKey);
     if (!card?.note || editing.isPending || card.id !== current?.id || card.revision !== current.revision) return;
-    const receipt: Undo = { rating: index, before: current, at: performance.now() };
+    const receipt: Undo = { ...(rating !== undefined && { rating }), before: current, at: performance.now() };
     setLast(receipt);
-    change(preview(current), async () => {
-      const response = await post(
-        api.rate,
-        JSON.stringify({ id: card.id, revision: card.revision, rating: index + 1, elapsedMs, evidence }),
-      );
-      const result: RecordGrade = await response.json();
+    change({ ...preview(current), ...(rating === undefined && { reviewed: current.reviewed }) }, async () => {
+      const result: { eventId: string; next?: Today } = await (await send(card)).json();
       receipt.eventId = result.eventId;
-      if (card.id.startsWith("mine-") && card.note?.target)
-        void client.invalidateQueries({ queryKey: ["words"], refetchType: "none" });
+      done(card);
       return result.next;
     });
   }
+  function grade(index: number, elapsedMs: number, evidence: object) {
+    act(index, ({ id, revision }) =>
+      post(api.rate, JSON.stringify({ id, revision, rating: index + 1, elapsedMs, evidence })), ({ id, note }) => {
+      if (id.startsWith("mine-") && note?.target)
+        void client.invalidateQueries({ queryKey: ["words"], refetchType: "none" });
+    });
+  }
   function remove(action: "known" | "reject") {
-    const current = client.getQueryData(queue.queryKey);
-    if (!card?.note || editing.isPending || card.id !== current?.id || card.revision !== current.revision) return;
-    const receipt: Undo = { before: current, at: performance.now() };
-    setLast(receipt);
-    change({ ...preview(current), reviewed: current.reviewed }, async () => {
-      const response = await post(api.generated, JSON.stringify({ action, id: card.id } satisfies GeneratedAction));
-      const result: { eventId: string } = await response.json();
-      receipt.eventId = result.eventId;
-      if (action === "known") void client.invalidateQueries({ queryKey: ["words"] });
-      return undefined;
+    act(undefined, ({ id }) => generate({ action, id }), () => {
+      if (action === "known") expire("words");
     });
   }
   async function celebrated() {
     const current = client.getQueryData(queue.queryKey);
     if (current) client.setQueryData(queue.queryKey, { ...current, celebrate: false });
-    await post(api.generated, JSON.stringify({ action: "celebrated" } satisfies GeneratedAction)).catch(() => undefined);
+    await generate({ action: "celebrated" }).catch(() => undefined);
   }
   function undo() {
     if (!last || editing.isPending) return;
@@ -174,8 +165,8 @@ export function useStudy(reviewing: boolean) {
     if (last.rating === undefined) {
       change(last.before, async () => {
         if (!last.eventId) throw new Error("操作を取り消せませんでした。");
-        await post(api.generated, JSON.stringify({ action: "restore", eventId: last.eventId } satisfies GeneratedAction));
-        void client.invalidateQueries({ queryKey: ["words"] });
+        await generate({ action: "restore", eventId: last.eventId });
+        expire("words");
         return undefined;
       });
       return;
@@ -201,13 +192,10 @@ export function useStudy(reviewing: boolean) {
     } else report("ログアウトできませんでした。");
   }
   function refresh() {
-    void client.invalidateQueries({ queryKey: ["cards"] });
+    expire("cards");
     if (busy) return;
     report("");
-    void client.invalidateQueries({ queryKey: queue.queryKey });
-    void client.invalidateQueries({ queryKey: ["dueImages"] });
-    void client.invalidateQueries({ queryKey: statsQuery.queryKey });
-    void client.invalidateQueries({ queryKey: ["learning"] });
+    expire("today", "dueImages", "stats", "learning");
   }
   return {
     card,

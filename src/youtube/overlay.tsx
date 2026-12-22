@@ -3,9 +3,9 @@ import { useWindowKey } from "../ui.tsx";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  focusedLine, groupCue, groupLimit, Icon, locate, markLine, readSubtitles, recentClip, shortcut, SubtitleLine,
-  SubtitlePanel, Transcript, useCards, useMeaning, useSubtitleSettings, useWords,
-  type Annotate, type Cue, type Group, type Lookup, type Save, type SubtitleOption, type UndoCreation,
+  focusedLine, IconButton, locate, mineLabel, readSubtitles, recentClip, shortcut, SubtitleLine, SubtitlePanel,
+  Transcript, typing, useCards, useGroup, useMeaning, useSubtitleSettings, useWords,
+  type Annotate, type Cue, type Lookup, type Save, type SubtitleOption, type UndoCreation,
 } from "../features/mining/index.ts";
 import { streamingSource } from "./capture.ts";
 import { displayedCaption, liveCaptions } from "./captions.ts";
@@ -47,11 +47,11 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
   });
   const [line, show] = useState<Cue>();
   const [previous, remember] = useState<Cue>();
-  const settings = useSubtitleSettings();
+  const meaning = useMeaning<Cue>(lookup, markWord);
+  const settings = useSubtitleSettings(meaning.clear);
   const hidden = !settings.visible;
   const [options, setOptions] = useState(false);
-  const [group, setGroup] = useState<Group>();
-  const meaning = useMeaning<Cue>(lookup, markWord);
+  const { group, ungroup, mark, take } = useGroup(report, () => { if (!panel.transcript) command("transcript"); });
   const file = useRef<HTMLInputElement>(null);
   const live = useRef(liveCaptions());
   const words = useQuery({ queryKey: ["words"], queryFn: connect, staleTime: Infinity, gcTime: 0 });
@@ -67,7 +67,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
     }
     if (generated && !action) {
       setGenerated(undefined);
-      setGroup(undefined);
+      ungroup();
       meaning.clear();
       return;
     }
@@ -78,7 +78,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
       const reply = await generate(action ?? "load");
       if (!("cues" in reply)) throw new Error("字幕を取得できません。");
       meaning.clear();
-      setGroup(undefined);
+      ungroup();
       setGenerated(reply.cues);
       setLocalGrouping(!!reply.localGrouping);
       report(reply.localGrouping && action === "regroup" ? "AIでの区切りに失敗しました。この Mac で区切った字幕を表示しています。" : "");
@@ -123,30 +123,17 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
     };
   }, [lines, video, player, active, paused]);
 
-  function mark(cue?: Cue) {
-    const index = cue && lines ? lines.indexOf(cue) : -1;
-    if (index < 0) return;
-    const result = markLine(group, index);
-    if (result.capped) return report("まとめられるのは" + groupLimit + "行までです。");
-    setGroup(result.group);
-    if (result.group && !group && !panel.transcript) command("transcript");
-  }
-
   async function select(chosen?: Cue, target = "", preview = false) {
     if (!active() || !Number.isFinite(video.duration) || !video.duration || busy || editor) return;
     meaning.clear();
-    const at = chosen && lines ? lines.indexOf(chosen) : -1;
-    const grouped = group && lines && (!chosen || chosen === line || (at >= group.from && at <= group.to))
-      ? groupCue(lines, group) : undefined;
-    const cue = grouped ?? chosen;
-    if (grouped) setGroup(undefined);
+    const grouped = lines && take(lines, chosen && chosen !== line ? lines.indexOf(chosen) : undefined);
+    const cue = grouped?.cue ?? chosen;
     const resume = !video.paused && !preview && !!cue?.text;
     video.pause();
     const time = video.currentTime;
     const selected = cue ?? recentClip(time, video.duration);
     const end = !lines?.length && cue && cue === line ? Math.max(selected.end, time + 0.5) : selected.end;
-    const following = grouped && group ? lines?.slice(group.to + 1) ?? []
-      : lines?.slice(locate(lines, selected.start).next) ?? [];
+    const following = grouped?.following ?? lines?.slice(locate(lines, selected.start).next) ?? [];
     await mine({
       source: streamingSource(video, id, active), cue: { ...selected, end }, following, time,
       target: /[\p{L}\p{N}]/u.test(target) ? target : "",
@@ -161,18 +148,19 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
     void video.play().catch(() => {});
   }
 
+  const index = line && lines ? lines.indexOf(line) : -1;
   const workspace = useRef<HTMLDivElement>(null);
   useWindowKey(event => {
     const container = workspace.current;
     if (!container) return;
     if (!active() || !event.isTrusted || editor) return;
-    if (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable],[role=textbox]")) return;
+    if (typing(event.target)) return;
     if (!busy && meaning.shortcut(event, container)) return;
     if (event.key === "Escape" && (options || group)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (options) setOptions(false);
-      else setGroup(undefined);
+      else ungroup();
       return;
     }
     const action = shortcut(event);
@@ -184,8 +172,8 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
     switch (action) {
       case "save": void select(line, target); break;
       case "edit": void select(line, target, true); break;
-      case "hide": meaning.clear(); settings.show(hidden); break;
-      case "group": mark(lines?.[focusedLine(container) ?? -1] ?? line); break;
+      case "hide": settings.show(hidden); break;
+      case "group": mark(focusedLine(container) ?? index); break;
       case "previous": jump(previous); break;
       case "replay": jump(line ?? previous); break;
       case "next": if (lines) jump(lines[locate(lines, line?.start ?? video.currentTime).next]); break;
@@ -232,7 +220,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
       if (!generated || generating) void changeGenerated();
       return;
     }
-    setGroup(undefined);
+    ungroup();
     meaning.clear();
     if (generating) return;
     if (generated) setGenerated(undefined);
@@ -241,34 +229,27 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
   const hint = words.error?.message ||
     (!line && !lines?.length && (subs.isFetching ? "日本語字幕を取得中…" : subs.error?.message));
   const notice = cardNotice || (open && hint);
-  const index = line && lines ? lines.indexOf(line) : -1;
   return <div ref={workspace} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onKeyUp={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
     <input type="file" ref={file} hidden accept=".srt,.vtt,.ass,.ssa" onChange={e => void subtitles(e.currentTarget)} />
     <div id="dock" data-menu={panel.menu}>
-      <button id="launcher" aria-label="字幕とカード" aria-controls="tools" inert={panel.menu !== "compact"}
-        onClick={() => command("toggle")}>
-        <Icon name="captions" />
-      </button>
+      <IconButton id="launcher" icon="captions" label="字幕とカード" aria-controls="tools" inert={panel.menu !== "compact"}
+        onClick={() => command("toggle")} />
       <div id="tools" role="group" aria-label="字幕とカード" inert={!open}>
-        <button id="mineLine" disabled={busy} onClick={() => void select(line)}
-          aria-label={group ? "選択した行のカードを作成" : line ? "カードを作成" : "直前の5秒からカードを作成"}>
-          <Icon name="add" />
-        </button>
-        <button aria-label="編集して作成" disabled={busy} onClick={() => void select(line, "", true)}><Icon name="edit" /></button>
-        <button aria-label="字幕一覧" aria-pressed={panel.transcript} onClick={() => command("transcript")}><Icon name="list" /></button>
-        <button aria-label="字幕" aria-expanded={options} data-panel-trigger="" onClick={() => setOptions(!options)}><Icon name="captions" /></button>
-        <button aria-label="最小化" onClick={() => command("minimize")}><Icon name="minimize" /></button>
-        <button aria-label="メニューを隠す" onClick={() => command("hide")}><Icon name="close" /></button>
+        <IconButton id="mineLine" icon="add" label={mineLabel(group, !!line)} disabled={busy} onClick={() => void select(line)} />
+        <IconButton icon="edit" label="編集して作成" disabled={busy} onClick={() => void select(line, "", true)} />
+        <IconButton icon="list" label="字幕一覧" aria-pressed={panel.transcript} onClick={() => command("transcript")} />
+        <IconButton icon="captions" label="字幕" aria-expanded={options} data-panel-trigger="" onClick={() => setOptions(!options)} />
+        <IconButton icon="minimize" label="最小化" onClick={() => command("minimize")} />
+        <IconButton icon="close" label="メニューを隠す" onClick={() => command("hide")} />
       </div>
       {open && options && <SubtitlePanel options={choices} value={source} choose={choose} close={() => setOptions(false)}
-        visible={settings.visible} show={next => { meaning.clear(); settings.show(next); }}
-        colour={settings.colour} paint={settings.paint} paintable={!!words.data} />}
+        settings={settings} paintable={!!words.data} />}
       {notice && <div id="notice" role="status" onClick={() => report("")}>{notice}</div>}
       {panel.transcript && <div id="browser">
         <Transcript lines={rows} current={index} group={group} colour={!!words.data && settings.colour} busy={busy}
           empty={subs.error?.message ?? ""}
-          jump={at => jump(rows[at])} mark={at => mark(lines?.[at])}
+          jump={at => jump(rows[at])} mark={mark}
           inspect={(at, anchor) => { const cue = lines?.[at]; if (cue) meaning.inspect(cue, anchor, video); }}
           add={(at, preview) => void select(lines?.[at], "", preview)} />
       </div>}

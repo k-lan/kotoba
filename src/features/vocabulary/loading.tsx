@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { LoadingRows, Placeholder } from "../../ui.tsx";
+import { Loading, LoadingRows, Placeholder } from "../../ui.tsx";
 
 export const dictionaryTabs = ["検索履歴", "最近見た単語", "回数順", "単語一覧"];
 export const wordRow =
@@ -10,15 +9,21 @@ export const wordTitle = "flex min-w-0 items-baseline gap-2 sm:w-1/4 sm:flex-col
 export const wordExample = "min-w-0 truncate font-card text-sm text-subtle sm:flex-1 sm:text-base sm:text-ink";
 export const wordSource = "hidden w-28 truncate text-sm text-subtle md:block";
 
-function Loading({ className, children }: { className?: string; children: ReactNode }) {
-  return <div role="status" aria-label="読み込み中…" className={className}>{children}</div>;
+export function TermText({ word, reading, meaning, className = "" }: { word: string; reading: string; meaning: string; className?: string }) {
+  return (
+    <span className="block min-w-0 flex-1 text-left">
+      <span className={"font-card text-lg " + className}>{word}</span>
+      {reading !== word && <span className="ml-2 text-sm text-subtle">{reading}</span>}
+      <span className="block text-sm text-subtle" lang="en">{meaning}</span>
+    </span>
+  );
 }
 
 export function WordsLoading() {
   return (
     <Loading className="divide-y divide-ink/10">
       {["確認", "食べる", "準備", "暖かい", "経験", "説明", "届く", "厚い"].map((word) => (
-        <div key={word} className="flex items-center gap-1">
+        <div key={word} className="flex items-center">
           <div className={"flex " + wordRow}>
             <span className={wordTitle}>
               <span className="font-card text-xl font-semibold sm:text-2xl"><Placeholder text={word} /></span>
@@ -27,7 +32,7 @@ export function WordsLoading() {
             <span className={wordExample}><Placeholder text="もう一度お願いします。" /></span>
             <span className={wordSource}><Placeholder text="YouTube" /></span>
           </div>
-          <span className="mr-9 pl-2 text-xs"><Placeholder text="習得済み" /></span>
+          <span className="mr-9 pl-3 text-xs"><Placeholder text="習得済み" /></span>
         </div>
       ))}
     </Loading>
@@ -35,14 +40,18 @@ export function WordsLoading() {
 }
 
 export function NotesLoading() {
-  return ["It might rain later today.", "I was about to leave.", "That reminds me of home."].map((text) => (
-    <li key={text}>
+  return (
+    <Loading className="divide-y divide-ink/10">
+      {["It might rain later today.", "I was about to leave.", "That reminds me of home."].map((text) => (
+    <div key={text}>
       <div className="flex min-h-12 items-center gap-3 px-1 py-2">
         <span className="min-w-0 flex-1 truncate"><Placeholder text={text} /></span>
         <span className="text-xs"><Placeholder text="00月00日" /></span>
       </div>
-    </li>
-  ));
+    </div>
+      ))}
+    </Loading>
+  );
 }
 
 export function ExpressionsLoading() {
@@ -60,12 +69,14 @@ export function ExpressionsLoading() {
       <div className="mb-2 h-11 rounded-full bg-surface" />
       <div className="divide-y divide-ink/10">
         {["It might rain later today.", "I was about to leave.", "That reminds me of home.", "I should have told you."].map((text) => (
-          <div key={text} className="flex items-start gap-4 px-2 py-3.5">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium"><Placeholder text={text} /></span>
-              <span className="mt-1 block truncate font-card"><Placeholder text="雨が降るかもしれない。" /></span>
-            </span>
-            <span className="pt-0.5 text-xs"><Placeholder text="00月00日" /></span>
+          <div key={text}>
+            <div className="flex items-start gap-4 px-2 py-3.5">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium"><Placeholder text={text} /></span>
+                <span className="mt-1 block truncate font-card"><Placeholder text="雨が降るかもしれない。" /></span>
+              </span>
+              <span className="pt-0.5 text-xs"><Placeholder text="00月00日" /></span>
+            </div>
           </div>
         ))}
       </div>
@@ -79,12 +90,12 @@ export function DictionaryLoading() {
       <div className="flex h-12 shrink-0 items-center rounded-full bg-surface px-4 text-oak">
         <MagnifyingGlassIcon size={21} />
       </div>
-      <div className="mt-2 -ml-1 min-h-0 flex-1 overflow-hidden px-1 [scrollbar-gutter:stable]">
+      <div className="mt-2 -mr-1 -ml-2 min-h-0 flex-1 overflow-hidden px-2 [scrollbar-gutter:stable]">
         <div className="flex flex-wrap items-center gap-1.5 py-2">
           <div className="flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-subtle">
             {dictionaryTabs.map((title) => <span key={title} className="flex min-h-10 items-center px-3">{title}</span>)}
           </div>
-          <span className="ml-auto text-xs"><Placeholder text="0件" /></span>
+          <span className="ml-auto min-w-16 text-right text-xs"><Placeholder text="0件" /></span>
         </div>
         <LoadingRows />
       </div>

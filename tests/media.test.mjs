@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileResponse } from "../tools/desktop/media.mjs";
 import { audioClip, inspect, playback, screenshot, subtitles } from "../tools/mining/media.mjs";
 
 const installed = ["ffmpeg", "ffprobe"].every(tool => spawnSync(tool, ["-version"]).status === 0);
@@ -49,3 +50,22 @@ async function verify(file, dir) {
     assert.equal(streams.toString().trim(), "h264\naac");
   }
 }
+
+test("prepared videos answer range requests so the player can seek", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "kotoba-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "video.mp4");
+  writeFileSync(file, "0123456789");
+  const get = range => fileResponse(file, { headers: new Headers(range && { Range: range }) });
+  const whole = get();
+  assert.equal(whole.status, 200);
+  assert.equal(whole.headers.get("Accept-Ranges"), "bytes");
+  assert.equal(await whole.text(), "0123456789");
+  for (const [range, body] of [["bytes=2-4", "234"], ["bytes=7-", "789"], ["bytes=8-99", "89"]]) {
+    const part = get(range);
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get("Content-Range"), "bytes " + range[6] + "-" + body.at(-1) + "/10");
+    assert.equal(await part.text(), body);
+  }
+  assert.equal(get("bytes=10-").status, 416);
+});

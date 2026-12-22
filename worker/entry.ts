@@ -14,14 +14,11 @@ export default {
 
 export class Samples extends WorkerEntrypoint<Env> {
   async speak(text: string) {
-    const key = await readKey(this.env, "AZURE_KEY");
-    const { audio } = await speak(key ? { ...this.env, AZURE_SPEECH_KEY: key } : {}, text);
-    return audio;
+    return (await speak({ ...this.env, AZURE_SPEECH_KEY: await readKey(this.env, "AZURE_KEY") }, text)).audio;
   }
 
   async write(word: string, reading: string, avoid: string[] = []) {
-    const key = await readKey(this.env, "ANTHROPIC_KEY");
-    const model = translationModel(key ? { ...this.env, ANTHROPIC_API_KEY: key } : {});
+    const model = translationModel({ ...this.env, ANTHROPIC_API_KEY: await readKey(this.env, "ANTHROPIC_KEY") });
     if (!model) throw new Error("Claude is not configured");
     return exampleSentence(model, { word, reading, avoid });
   }
