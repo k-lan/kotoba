@@ -11,7 +11,7 @@ export type Request = { kind: "subtitles"; id: string; action: SubtitleAction; d
   audio: Attachment;
   image: Attachment;
 };
-export type Reply = { stage: string } | { price: string; saved: boolean } | { lines: Token[][] } | { marked: true } | {entry: Entry | null} | { cues: Cue[]; localGrouping?: boolean } | { words: Word[] } | Awaited<ReturnType<Save>> | { removed: boolean } | { error: string };
+export type Reply = { stage: string } | { load: string; refresh: string; regroup: string } | { lines: Token[][] } | { marked: true } | {entry: Entry | null} | { cues: Cue[]; localGrouping?: boolean } | { words: Word[] } | Awaited<ReturnType<Save>> | { removed: boolean } | { error: string };
 
 export async function encode(file: File): Promise<Attachment> {
   const reader = new FileReader();

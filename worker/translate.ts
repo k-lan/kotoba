@@ -4,10 +4,22 @@ import { z } from "zod";
 import { japaneseText } from "../src/contracts.ts";
 import { empty, oversized } from "./reply.ts";
 
-export function translationModel(env: { ANTHROPIC_API_KEY?: string | undefined; ANTHROPIC_MODEL?: string }) {
+interface ModelConfig {
+  ANTHROPIC_API_KEY?: string | undefined;
+  ANTHROPIC_MODEL?: string;
+}
+
+export function translationModel(env: ModelConfig, name = env.ANTHROPIC_MODEL || "claude-opus-5-5") {
   if (!env.ANTHROPIC_API_KEY) return;
   const anthropic = createAnthropic({apiKey:env.ANTHROPIC_API_KEY});
-  return anthropic(env.ANTHROPIC_MODEL || "claude-opus-5-5");
+  return anthropic(name);
+}
+
+export function subtitleModel(env: ModelConfig) {
+  const model = translationModel(env, "claude-sonnet-5-6");
+  return model && ((system: string, prompt: string, abortSignal: AbortSignal) => generateText({
+    model, system, prompt, abortSignal, maxOutputTokens: 16000, providerOptions: { anthropic: { effort: "low" } },
+  }));
 }
 
 export async function compose<T>(model:LanguageModel, system:string, input:object, schema:z.ZodType<T>, maxOutputTokens:number) {
@@ -20,7 +32,7 @@ export async function compose<T>(model:LanguageModel, system:string, input:objec
   return output;
 }
 
-export async function complete(ai:Ai, system:string, content:string, temperature:number) {
+async function complete(ai:Ai, system:string, content:string, temperature:number) {
   const result = await ai.run("@cf/qwen/qwen3.8-27b", {
     messages:[{role:"system",content:system},{role:"user",content}],
     temperature,

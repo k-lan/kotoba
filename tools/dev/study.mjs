@@ -27,9 +27,9 @@ function examples(db) {
 
 function waiting(db) {
   for (const [i, [ja, target, definition]] of [
-    ["この本はとても厚いです。", "厚い", "あつい\nthick\n\nThis book is very thick."],
-    ["みんなで部屋を暖かく保つ。", "保つ", "たもつ\nto keep; to maintain\n\nWe all keep the room warm."],
-    ["駅の付近に店が多い。", "付近", "ふきん\nneighbourhood; vicinity\n\nThere are many shops near the station."],
+    ["この本はとても厚いです。", "厚い", "あつい\nthick"],
+    ["みんなで部屋を暖かく保つ。", "保つ", "たもつ\nto keep; to maintain"],
+    ["駅の付近に店が多い。", "付近", "ふきん\nneighbourhood; vicinity"],
   ].entries()) {
     const id = "gen-sample" + i;
     db.sql.prepare("INSERT INTO cards(id,sentence,target,definition,created_ms) VALUES(?,?,?,?,?)").run(id, ja, target, definition, i);

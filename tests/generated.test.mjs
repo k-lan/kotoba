@@ -18,7 +18,7 @@ const set = (...words) => new Set(words.map(kana));
 const known = set("毎日", "公園", "友達", "行く", "見る", "食べる", "今", "とても", "楽しい", "人", "多い");
 const unknown = set("開催", "推進", "今朝", "向上");
 const parts = text => text.split(" ").map(part => { const [surface, base] = part.split("/"); return { text: surface, base: base ?? surface }; });
-const written = (ja, words) => ({ ja, en: "A translation.", words: parts(words) });
+const written = (ja, words) => ({ ja, words: parts(words) });
 const verdict = (ja, words, target = ["祭り"]) => check(written(ja, words), target, known, unknown);
 
 test("a sentence passes only when the target is its one unknown word", () => {
@@ -108,6 +108,23 @@ test("nothing is made or shown until the switch is on, and off hides everything 
   assert.deepEqual(DB.sql.prepare("SELECT * FROM schedules ORDER BY card_id").all(), saved);
   await act({ action: "switch", on: true });
   assert.equal((await queue()).due, 4);
+});
+
+test("cards explain only the unknown word, and older ones lose their sentence translation", async t => {
+  const { DB, env, act, one } = setup(t, [["語", "ご", "word", []], ["カード", "カード", "card", []], ["祭り", "まつり", "festival", []]]);
+  await make(env);
+  const definitions = async () => Object.fromEntries((await act({ action: "state" })).ready.map(card => [card.target, card.definition]));
+  const expected = { 語: "ご\nword", カード: "card", 祭り: "まつり\nfestival" };
+  assert.deepEqual(await definitions(), expected);
+  DB.sql.exec(`UPDATE cards SET definition=definition||char(10)||char(10)||'A translation.';
+    UPDATE contexts SET raw=json_set(raw,'$.definition',(SELECT definition FROM cards WHERE id=contexts.id)) WHERE source='generated';
+    UPDATE cards SET definition='mine'||char(10)||char(10)||'note' WHERE target='祭り'`);
+  const migration = readFileSync("migrations/0014_generated_translation.sql", "utf8");
+  DB.sql.exec(migration);
+  assert.deepEqual(await definitions(), { ...expected, 祭り: "mine\n\nnote" });
+  const versions = one("SELECT count(*) FROM contexts");
+  DB.sql.exec(migration);
+  assert.equal(one("SELECT count(*) FROM contexts"), versions);
 });
 
 test("the hourly run fills thirty cards in two runs, then does nothing", async t => {

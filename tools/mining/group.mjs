@@ -31,77 +31,132 @@ function alignPunctuation(words) {
   return aligned;
 }
 
-function fragments(words) {
-  const tokens = tokenStarts(words.map(w => w.text).join(""));
-  const parts = [];
-  let start = 0;
-  let offset = 0;
-  let text = "";
-  for (const [i, word] of words.entries()) {
-    if (i && (turn(words, i) || gap(words, i) >= 200 || /[、，,。！？!?]$/.test(text) ||
-      text.length >= 3 && tokens.has(offset) || text.length + word.text.length > 120)) {
-      parts.push({ start, text });
-      start = i;
-      text = "";
-    }
-    text += word.text;
-    offset += word.text.length;
-  }
-  if (text) parts.push({ start, text });
-  return parts;
-}
+const letters = text => text.normalize("NFKC").replace(/[^\p{L}\p{N}]|ー/gu, "");
+const label = word => String.fromCharCode(65 + (word.speaker ?? 0) % 26);
 
-function needsGrouping(words, start, stop) {
-  let length = 0;
-  let since = words[start].start;
-  for (let i = start; i < stop; i++) {
-    const w = words[i];
-    length += w.text.length;
-    if (length > 24 || w.end - since > 5.5) return true;
-    if (terminal.test(w.text) || i + 1 < words.length && turn(words, i + 1)) {
-      length = 0;
-      since = words[i + 1]?.start;
-    } else if (i + 1 < stop && gap(words, i + 1) >= 400) return true;
-  }
-  return length > 0;
-}
-
-export async function suggestBreaks(words, request, signal, progress) {
-  words = alignPunctuation(words);
-  const hints = new Set();
-  const compact = fragments(words);
-  let from = 0;
-  while (from < compact.length) {
-    signal.throwIfAborted();
-    let to = from;
+function sections(words) {
+  const found = [];
+  for (let from = 0, to; from < words.length; from = to) {
     let size = 0;
-    let last = from;
-    while (to < compact.length && to - from < 320 && size + compact[to].text.length < 2400) {
-      size += compact[to].text.length + 1;
-      to++;
-      if (terminal.test(compact[to - 1].text) || to < compact.length && turn(words, compact[to].start)) last = to;
+    let sentence = 0;
+    let change = 0;
+    for (to = from; to < words.length && size < 550; to++) {
+      size += words[to].text.length;
+      if (size < 330 || to + 1 === words.length || !terminal.test(words[to].text)) continue;
+      sentence = to + 1;
+      if (turn(words, to + 1)) change = to + 1;
     }
-    if (to === from) throw new Error("Oversized transcript fragment");
-    if (to < compact.length && last - from > (to - from) * 0.65) to = last;
-    if (!needsGrouping(words, compact[from].start, compact[to]?.start ?? words.length)) {
-      from = to;
-      continue;
-    }
-    const parts = compact.slice(from, to).map(({ text, start }, j) => {
-      return (j === 0 ? "" : turn(words, start) ? "|" : gap(words, start) >= 300 ? "~" : "") + text;
-    });
-    progress(Math.floor(100 * from / compact.length));
-    const ends = await request(parts, signal);
-    if (!Array.isArray(ends) || ends.at(-1) !== parts.length ||
-      ends.some((n, i) => !Number.isInteger(n) || n <= (ends[i - 1] ?? 0)))
-      throw new Error("Invalid sentence boundaries");
-    for (const n of ends.slice(0, -1)) hints.add(compact[from + n].start);
-    from = to;
+    if (to < words.length) to = change || sentence || to;
+    found.push([from, to]);
   }
-  return hints;
+  return found;
 }
 
-function boundaries(words, hints, pauses) {
+function transcript(words, from, to) {
+  let text = "";
+  for (let i = from; i < to; i++) {
+    const pause = i > from ? gap(words, i) : 0;
+    if (i === from || label(words[i]) !== label(words[i - 1])) text += (text && "\n") + label(words[i]) + ": ";
+    if (pause >= 200) text += "(" + (pause / 1000).toFixed(1) + ")";
+    text += words[i].text;
+  }
+  return text;
+}
+
+function around(words, from, step, limit) {
+  let at = from;
+  for (let size = 0; size < limit && words[step < 0 ? at - 1 : at]; at += step) size += words[step < 0 ? at - 1 : at].text.length;
+  return step < 0 ? transcript(words, at, from) : transcript(words, from, at);
+}
+
+function pick(words, queues, text, first) {
+  const heads = new Map(Array.from(queues.keys(), name => [name, 0]));
+  const picked = [];
+  let steps = 0;
+  function take(rest, last) {
+    if (!rest) return true;
+    if (++steps > 5000) return false;
+    for (const name of new Set([last, first, ...queues.keys()])) {
+      const i = queues.get(name)?.[heads.get(name)];
+      const next = i === undefined ? "" : letters(words[i].text);
+      if (i === undefined || !rest.startsWith(next)) continue;
+      heads.set(name, heads.get(name) + 1);
+      picked.push(i);
+      if (take(rest.slice(next.length), name)) return true;
+      picked.pop();
+      heads.set(name, heads.get(name) - 1);
+    }
+    return false;
+  }
+  if (!take(text, first)) return;
+  for (const [name, count] of heads) queues.get(name).splice(0, count);
+  return picked.sort((a, b) => a - b);
+}
+
+function match(words, from, to, lines) {
+  const queues = new Map();
+  for (let i = from; i < to; i++) {
+    const name = label(words[i]);
+    if (!queues.has(name)) queues.set(name, []);
+    queues.get(name).push(i);
+  }
+  const found = [];
+  for (const line of lines) {
+    const [, name, body] = /^([A-Z]):(.*)$/su.exec(line) ?? [];
+    const text = letters((body ?? line).replace(/\(\d+\.\d\)/g, ""));
+    if (!text) continue;
+    const picked = pick(words, queues, text, name);
+    if (!picked) continue;
+    if (words[picked.at(-1)].end - words[picked[0]].start > 55) return;
+    found.push(picked);
+  }
+  for (const i of [...queues.values()].flat()) {
+    if (letters(words[i].text)) return;
+    const line = found.findLast(l => l[0] < i) ?? found[0];
+    line?.push(i);
+    line?.sort((a, b) => a - b);
+  }
+  return found.length ? found : undefined;
+}
+
+export async function writeLines(words, request, signal, progress, pauses = []) {
+  words = alignPunctuation(words);
+  const queue = sections(words);
+  const failed = new AbortController();
+  const active = AbortSignal.any([signal, failed.signal]);
+  const found = [];
+  let done = 0;
+  async function write(from, to) {
+    active.throwIfAborted();
+    const lines = await request({
+      before: around(words, from, -1, 150), transcript: transcript(words, from, to), after: around(words, to, 1, 80),
+    }, active);
+    let picked = lines && match(words, from, to, lines);
+    if (!picked && to - from > 120) {
+      const half = from + Math.ceil((to - from) / 2);
+      const sentence = words.slice(from, half).findLastIndex(w => terminal.test(w.text)) + 1;
+      const middle = sentence ? from + sentence : half;
+      await write(from, middle);
+      return write(middle, to);
+    }
+    picked ??= split(words.slice(from, to), pauses).map(line => line.map(i => i + from));
+    found.push(...picked);
+    done += to - from;
+    progress(Math.floor(100 * done / words.length));
+  }
+  async function work() {
+    for (let next; next = queue.shift();) await write(...next);
+  }
+  try {
+    await Promise.all(Array.from({ length: 20 }, work));
+  } catch (error) {
+    failed.abort();
+    throw error;
+  }
+  return found.sort((a, b) => a[0] - b[0]);
+}
+
+function boundaries(words, pauses) {
   const text = words.map(w => w.text).join("");
   const starts = tokenStarts(text);
   let offset = 0;
@@ -134,15 +189,15 @@ function boundaries(words, hints, pauses) {
       return { required: true, cost: 0 };
     }
     const comma = /[、，,]$/.test(left);
-    let cost = hints.has(i) ? -4 : pause < 200 && !comma ? 14 : 8;
+    const ended = /(?:です|ます|だよね|だよ|だね|だな|でした|ました|ません|なんだ|だった|だろう)$/.test(left);
+    let cost = pause < 200 && !comma ? 14 : 8;
     if (pause >= 1000) cost -= 9;
     else if (pause >= 650) cost -= 5;
     else if (pause >= 300) cost -= 3;
     if (comma) cost -= 2;
-    if (/(?:です|ます|だよね|だよ|だね|だな|でした|ました|ません|なんだ|だった|だろう)$/.test(left)) cost -= 6;
-    if (/(?:けど|ので|のに|て|ながら|たら|れば|から|って|という|とか|たり|けれども)[、,]?$/.test(left) && pause < 600 &&
-      (hints.has(i) || !comma)) cost += 8;
-    if (depth || !starts.has(offset) || !comma && joined.test(right) && !(hints.has(i) && pause >= 300)) cost += 18;
+    if (ended) cost -= 6;
+    if (/(?:けど|ので|のに|て|ながら|たら|れば|から|って|という|とか|たり|けれども)[、,]?$/.test(left) && pause < 600 && !comma) cost += 8;
+    if (depth || !starts.has(offset) || !comma && joined.test(right)) cost += 18;
     if (quote || /[「『（]$/.test(left)) cost += 25;
     if (!depth && restart) cost = -4;
     return { cost, required: false };
@@ -162,13 +217,8 @@ function quietBoundary(pauses, index, cue, next) {
   return index;
 }
 
-export function groupWords(words, duration, hints = new Set(), pauses = []) {
-  if (!Number.isFinite(duration) || !words.length || words.some((w, i) =>
-    typeof w.text !== "string" || !w.text || !Number.isFinite(w.start) || !Number.isFinite(w.end) ||
-    w.start < 0 || w.start >= duration || w.end <= w.start || w.end - w.start > 60 ||
-    i && w.start < words[i - 1].start)) throw new Error("Invalid timed transcript");
-  words = alignPunctuation(words);
-  const edges = boundaries(words, hints, pauses);
+function split(words, pauses) {
+  const edges = boundaries(words, pauses);
   const best = [0];
   const previous = [];
   for (let end = 1; end <= words.length; end++) {
@@ -188,27 +238,34 @@ export function groupWords(words, duration, hints = new Set(), pauses = []) {
       if (!start || edges[start - 1].required) break;
     }
   }
-  const cues = [];
-  for (let end = words.length; end > 0; end = previous[end]) {
-    const selected = words.slice(previous[end], end);
-    cues.push({
+  const lines = [];
+  for (let end = words.length; end > 0; end = previous[end])
+    lines.push(Array.from({ length: end - previous[end] }, (_, i) => previous[end] + i));
+  return lines.reverse();
+}
+
+export function groupWords(words, duration, lines, pauses = []) {
+  if (!Number.isFinite(duration) || !words.length || words.some((w, i) =>
+    typeof w.text !== "string" || !w.text || !Number.isFinite(w.start) || !Number.isFinite(w.end) ||
+    w.start < 0 || w.start >= duration || w.end <= w.start || w.end - w.start > 60 ||
+    i && w.start < words[i - 1].start)) throw new Error("Invalid timed transcript");
+  words = alignPunctuation(words);
+  const cues = (lines ?? split(words, pauses)).map(line => {
+    const selected = line.map(i => words[i]);
+    return {
       start: selected[0].start, end: Math.max(...selected.map(w => w.end)),
       text: selected.map(w => w.text).join(""),
-    });
-  }
-  cues.reverse();
+    };
+  });
   let silence = 0;
-  for (let i = 0; i < cues.length; i++) {
-    const cue = cues[i];
-    const next = cues[i + 1];
-    if (i === 0) cue.start = Math.max(0, cue.start - 0.12);
-    if (!next) cue.end = Math.min(duration, cue.end + 0.16);
-    else {
-      silence = quietBoundary(pauses, silence, cue, next);
-      const middle = (cue.end + next.start) / 2;
-      cue.end = Math.min(cue.end + 0.16, middle, next.end - 0.01);
-      next.start = Math.max(next.start - 0.12, cue.end);
-    }
+  for (let i = 1; i < cues.length; i++)
+    if (cues[i - 1].end <= cues[i].start) silence = quietBoundary(pauses, silence, cues[i - 1], cues[i]);
+  const exact = cues.map(({ start, end }) => ({ start, end }));
+  for (const [i, cue] of cues.entries()) {
+    const next = exact.slice(i + 1, i + 40).find(c => c.start >= exact[i].end);
+    const ended = Math.max(0, ...cues.slice(Math.max(0, i - 40), i).map(c => c.end).filter(end => end <= exact[i].start));
+    cue.start = Math.max(cue.start - 0.12, ended);
+    cue.end = Math.min(cue.end + 0.16, next ? (exact[i].end + next.start) / 2 : duration);
     if (cue.end <= cue.start || cue.end > duration || cue.end - cue.start > 60)
       throw new Error("Invalid subtitle boundaries");
   }

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, Menu, WebContentsView, protocol, session, ipcMain, shell } from "electron";
 import { join, delimiter } from "node:path";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { desktopMedia } from "./media.mjs";
 import { browserLogin, hostedLibrary } from "./hosted.mjs";
@@ -70,6 +70,16 @@ async function start() {
     ui,
     speech: {
       cache: join(app.getPath("userData"), "subtitles"),
+      log(id, stage, error) {
+        const line = [new Date().toISOString(), id, stage, String(error).slice(0, 300)].join(" | ").replace(/\s+/g, " ") + "\n";
+        const path = join(app.getPath("userData"), "subtitles.log");
+        try {
+          if (statSync(path, { throwIfNoEntry: false })?.size > 262144) renameSync(path, path + ".old");
+          appendFileSync(path, line, { mode: 0o600 });
+        } catch (failure) {
+          console.error(failure);
+        }
+      },
     },
     senses: join(app.getPath("userData"), "word-senses.json"),
     root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: (event = "created") => local.send(event),

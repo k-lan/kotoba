@@ -50,7 +50,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
     queryKey: ["price", id, !!generated], enabled: options && !generating && active() && Number.isFinite(video.duration), gcTime: 0,
     queryFn: async () => {
       const reply = await generate("price");
-      return "price" in reply ? reply : null;
+      return "refresh" in reply ? reply : null;
     },
   });
   const [line, show] = useState<Cue>();
@@ -214,9 +214,9 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
   const source = generated ? "generated" : external ? "external" : "youtube";
   const choices: SubtitleOption[] = [
     { id: "youtube", label: "YouTube", disabled: generating },
-    { id: "generated", label: "AI字幕", note: generating ? (stage.data || "準備中") + "・中止" : generated ? "" : price.data?.saved ? "保存済み" : price.data?.price ?? "", disabled: busy && !generating },
-    ...(generated && !generating ? [{ id: "refresh", label: "再生成", note: price.data?.price ?? "", disabled: busy }] : []),
-    ...(generated && localGrouping && !generating ? [{ id: "regroup", label: "区切りを再試行", disabled: busy }] : []),
+    { id: "generated", label: "AI字幕", note: generating ? (stage.data || "準備中") + "・中止" : generated ? "" : price.data ? price.data.load || "保存済み" : "", disabled: busy && !generating },
+    ...(generated && !generating ? [{ id: "refresh", label: "再生成", note: price.data?.refresh ?? "", disabled: busy }] : []),
+    ...(generated && localGrouping && !generating ? [{ id: "regroup", label: "区切りを再試行", note: price.data?.regroup ?? "", disabled: busy }] : []),
     ...(external ? [{ id: "external", label: "追加した字幕" }] : []),
     { id: "add", label: "ファイルを追加", disabled: busy || generating },
   ];
