@@ -5,7 +5,8 @@ Search and browse known words, look words up in the dictionary and keep missed e
 ## Sub-features
 
 - `words-list` lists words with their state.
-- `words-search` filters from the header on any page.
+- `words-search` filters from the header on any page. 単語帳のみ hides dictionary words that you don't have.
+- `words-pages` moves through the list 50 words at a time.
 - `dictionary` finds entries by Japanese, romaji or English.
 - `expressions` saves something you couldn't say.
 
@@ -20,6 +21,8 @@ Preconditions: any session. The library knows 朝 and 雨.
 
 - **List.** `go /words`, then `wait "朝"`.
 - **Hover.** `hover "雨 あめ"` and `hover "雨の詳細"` each highlight the whole row. `shot` shows it.
+- **Search.** On `/words`, focus the header search and `type "umbrella"`. `wait "単語帳にはありません"`, then `click "辞書も検索"` lists 傘. Typed from `/`, the dictionary is included from the start.
+- **Pages.** The sample has two words, so no page controls show. Add over 50 with `eval` posting to `/api/words/choice`, reload, then `click "次のページ"`.
 - **Dictionary.** `go "/words?tab=dictionary"`, click the search field shown by `snapshot`, then `type "taberu"` and `wait "食べる"`.
 - **Expressions.** `go "/words?tab=expressions"`. `snapshot` shows the form.
 - **Proof.** `shot words` and `shot dictionary`.

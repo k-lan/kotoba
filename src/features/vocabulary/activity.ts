@@ -62,7 +62,7 @@ export function useRecorder(session: string, origin: string, card?: string) {
   return { record, save };
 }
 
-export function useViews(hits: readonly { word: Word }[], query: string, source: string, record: RecordActivity | undefined) {
+export function useViews(hits: readonly { word: Word }[], query: string, source: string, record: RecordActivity | undefined, offset = 0) {
   const seen = useRef(new Set<number>());
   return useCallback(
     (node: HTMLUListElement) => {
@@ -72,7 +72,7 @@ export function useViews(hits: readonly { word: Word }[], query: string, source:
           const events: Observation[] = [];
           for (const entry of entries) {
             const rank = Number(entry.target.getAttribute("data-rank"));
-            const word = hits[rank - 1]?.word;
+            const word = hits[rank - offset - 1]?.word;
             if (!word || seen.current.has(rank) || entry.intersectionRatio < 0.5 || document.hidden) continue;
             seen.current.add(rank);
             events.push({ kind: "dictionaryView", query, word, rank, source });
@@ -84,7 +84,7 @@ export function useViews(hits: readonly { word: Word }[], query: string, source:
       for (const row of node.children) observer.observe(row);
       return () => observer.disconnect();
     },
-    [hits, query, source, record],
+    [hits, query, source, record, offset],
   );
 }
 

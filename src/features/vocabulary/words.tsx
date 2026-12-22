@@ -19,10 +19,12 @@ import {
   RollingNumber,
   rowHighlight,
   smoothly,
+  Toggle,
 } from "../../ui.tsx";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { coverage } from "./coverage.ts";
@@ -32,7 +34,7 @@ import { useTranslation } from "./translator.tsx";
 import type { Hit } from "./lexicon.ts";
 import { useRecorder } from "./activity.ts";
 import { useVocabulary } from "./queries.ts";
-import { searchWords } from "./search.ts";
+import { pageOf, pageSlots, searchWords } from "./search.ts";
 import { Entry } from "./explorer.tsx";
 import { NotesLoading, WordsLoading, wordExample, wordRow, wordSource, wordTitle, TermText } from "./loading.tsx";
 import { detail, post, seconds, shortDate, type Access } from "./learning.ts";
@@ -44,17 +46,20 @@ const filters = {
   習熟度: ["すべての習熟度", "苦手", "要確認", "安定", "学習中", "未評価"],
   並べ替え: ["標準", "最近", "時間が長い順", "ミスが多い順"],
 };
+const pageButton = "size-9 disabled:opacity-30 aria-[current=page]:bg-ink/8 aria-[current=page]:font-semibold aria-[current=page]:text-oak";
 const defaults = Object.values(filters).map(([first = ""]) => first);
 
 export function Words({
   openEntry,
   browse,
   query: external,
+  everywhere = false,
   ...access
 }: Access & {
   openEntry: (text: string, hit: Hit) => void;
   browse: ((view: string) => void) | undefined;
   query?: string;
+  everywhere?: boolean;
 }) {
   const [typed, setText] = useState("");
   const text = external ?? typed;
@@ -120,7 +125,9 @@ export function Words({
   const word = selected && data?.words.find(w => w.id === selected);
   const [picked, pick] = useState(defaults);
   const [statusFilter = "", group = "", sort = ""] = picked;
-  const [limit, extend] = useState(50);
+  const [own, narrow] = useState(!everywhere);
+  const scope = [input, own, ...picked].join("\n");
+  const [turned, turn] = useState({ scope, page: 1 });
   const recoverable = restore.trim() ? data?.words.filter(w => hidden(w) &&
     normalize(w.word) === normalize(restore.trim())) : [];
   const siblings = word && counts.members.get(counts.keys.get(word.id) ?? "");
@@ -134,8 +141,12 @@ export function Words({
     {update.isError && <span role="alert">保存できませんでした</span>}
   </Entry>;
   const { hits, sentence, profile, extra, count } = searchWords({
-    data, counts, expressions, progress, query, terms: terms.data?.hits, group, statusFilter, sort,
+    data, counts, expressions, progress, query, terms: terms.data?.hits, group, statusFilter, sort, own,
   });
+  const { page, pages, ranges: [extraRange = [], sentenceRange = [], hitRange = []] } = pageOf(
+    [extra.length, sentence?.length ?? 0, hits.length], turned.scope === scope ? turned.page : 1,
+  );
+  const shown = { extra: extra.slice(...extraRange), sentence: sentence?.slice(...sentenceRange), hits: hits.slice(...hitRange) };
   function status(w?: Word) {
     if (!w) return null;
     const s = progress?.map.get(w.id);
@@ -182,10 +193,7 @@ export function Words({
           placeholder="日本語・読み・英語・文"
           maxLength={1000}
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            extend(50);
-          }}
+          onChange={(e) => setText(e.target.value)}
         />
       </div>}
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2 px-1 text-xs text-subtle">
@@ -202,6 +210,11 @@ export function Words({
             <Placeholder text="0,000件" pending={waiting || (terms.isFetching && !hits.length)}>{count.toLocaleString()}件</Placeholder>
           )}
         </span>
+        {input && (
+          <Toggle className="self-center" pressed={own} onPressedChange={(on) => smoothly(() => narrow(on))}>
+            単語帳のみ
+          </Toggle>
+        )}
         {browse && (
           <Button
             aria-label="辞書の履歴と一覧"
@@ -227,10 +240,7 @@ export function Words({
                   key={name}
                   value={picked[i] ?? ""}
                   onValueChange={(value) => {
-                    smoothly(() => {
-                      pick(picked.with(i, value));
-                      extend(50);
-                    });
+                    smoothly(() => pick(picked.with(i, value)));
                   }}
                 >
                   <DropdownMenuLabel>{name}</DropdownMenuLabel>
@@ -245,10 +255,7 @@ export function Words({
             {active.length > 0 && (
               <DropdownMenuItem
                 className="mt-1 justify-center text-subtle"
-                onSelect={() => smoothly(() => {
-                  pick(defaults);
-                  extend(50);
-                })}
+                onSelect={() => smoothly(() => pick(defaults))}
               >
                 リセット
               </DropdownMenuItem>
@@ -271,10 +278,10 @@ export function Words({
       )}
       <div
         id="results"
-        key={input + statusFilter}
+        key={scope + page}
         className="-mx-2 min-h-40 flex-1 [#words_&]:h-[min(44dvh,380px)] [#words_&]:flex-none overflow-auto overscroll-contain px-2"
       >
-        {phrase && (
+        {phrase && page === 1 && (
           <div role="status" className="flex items-start gap-3 px-1 pb-3">
             {translation.data ? (
               <>
@@ -304,7 +311,7 @@ export function Words({
             )}
           </div>
         )}
-        {browse && !input && !active.length && (
+        {browse && !input && !active.length && page === 1 && (
           <section aria-label="言えなかった表現" className="mb-3">
             <div className="flex items-center justify-between">
               <h2 className="px-1 text-xs text-subtle">言えなかった表現</h2>
@@ -326,9 +333,9 @@ export function Words({
             <h2 className="mt-4 px-1 text-xs text-subtle">単語</h2>
           </section>
         )}
-        {extra.length > 0 && (
+        {shown.extra.length > 0 && (
           <ul aria-label="言えなかった表現の単語" className="divide-y divide-ink/10">
-            {extra.slice(0,limit).map(term => (
+            {shown.extra.map(term => (
               <ListRow key={key(term)} className="min-h-16 px-1 py-2 wrap-anywhere"
                 onClick={event => access.lookup([term.word,term.reading],event.currentTarget)}>
                 <TermText {...term} className="font-bold" />
@@ -337,13 +344,14 @@ export function Words({
             ))}
           </ul>
         )}
-        {sentence && Results && (
+        {shown.sentence && Results && (shown.sentence.length > 0 || page === 1) && (
           <div ref={searched}>
             <Results
               key={group + sort}
               query={input}
               source="vocabulary"
-              hits={sentence.slice(0, limit)}
+              hits={shown.sentence}
+              offset={sentenceRange[0] ?? 0}
               record={record}
               extra={(hit) => status(profile(hit))}
               choose={(hit, source, rank) => {
@@ -369,20 +377,16 @@ export function Words({
           </div>
         )}
         {data && !waiting && !count && !terms.isFetching && (
-          <p className="py-12 text-center text-sm text-subtle">該当する単語はありません。</p>
+          <div className="py-12 text-center text-sm text-subtle">
+            <p>{own && input ? "単語帳にはありません。" : "該当する単語はありません。"}</p>
+            {own && !active.length && !!terms.data?.hits.length && (
+              <Button size="sm" className="mt-3" onClick={() => smoothly(() => narrow(false))}>辞書も検索</Button>
+            )}
+          </div>
         )}
         <Crossfade pending={waiting} loading={<WordsLoading />}>
         <ul key={group + sort} className="divide-y divide-ink/10">
-          {Array.from({ length: Math.ceil(Math.min(hits.length, limit) / 50) }, (_, i) => (
-            <WordRows key={i} words={hits.slice(i * 50, (i + 1) * 50)} access={access} status={status} />
-          ))}
-          {(hits.length > limit || extra.length > limit || (sentence?.length ?? 0) > limit) && (
-            <li>
-              <Button size="sm" className="my-2 w-full" onClick={() => extend((n) => n + 50)}>
-                もっと見る
-              </Button>
-            </li>
-          )}
+          <WordRows words={shown.hits} access={access} status={status} />
         </ul>
         </Crossfade>
         <details className="mt-4 text-xs leading-relaxed text-subtle">
@@ -395,7 +399,34 @@ export function Words({
           </div>
         </details>
       </div>
+      {pages > 1 && <Pages page={page} pages={pages} go={(next) => turn({ scope, page: next })} />}
     </div>
+  );
+}
+
+function Pages({ page, pages, go }: { page: number; pages: number; go: (page: number) => void }) {
+  return (
+    <nav aria-label="ページ" className="flex shrink-0 items-center justify-center gap-0.5 text-sm tabular-nums sm:gap-1">
+      <Button aria-label="前のページ" variant="ghost" size="icon" className={pageButton} disabled={page === 1} onClick={() => go(page - 1)}>
+        <CaretLeftIcon size={16} />
+      </Button>
+      {pageSlots(page, pages).map((slot, i) => slot ? (
+        <Button
+          key={i}
+          aria-label={slot + "ページ"}
+          aria-current={slot === page ? "page" : undefined}
+          variant="ghost"
+          size="icon"
+          className={pageButton}
+          onClick={() => go(slot)}
+        >
+          {slot}
+        </Button>
+      ) : <span key={i} aria-hidden className="w-9 text-center text-subtle">…</span>)}
+      <Button aria-label="次のページ" variant="ghost" size="icon" className={pageButton} disabled={page === pages} onClick={() => go(page + 1)}>
+        <CaretRightIcon size={16} />
+      </Button>
+    </nav>
   );
 }
 

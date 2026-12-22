@@ -207,6 +207,7 @@ function useShell() {
 function Shell() {
   const page = useShell();
   const { dialog, open, word, dismiss, release, actions, study, reviewing } = page;
+  const listing = useRouterState({ select: ({ location }) => location.pathname === "/words" && !location.search.tab });
   useBlocker({
     shouldBlockFn: () =>
       !!document.querySelector("article.editing, #editor[open], #mining[aria-busy=true]") || study.saving,
@@ -244,6 +245,7 @@ function Shell() {
           <Navigation
             text={page.search}
             mining={canMine}
+            placeholder={listing ? "単語帳を検索" : "単語・文"}
             leave={() => page.find("")}
             search={(text) => {
               page.find(text);
@@ -292,11 +294,11 @@ function Shell() {
 }
 
 function Vocabulary({ browse }: { browse?: (view: string) => void }) {
-  const { showDictionary, lookup, actions, query } = usePage();
+  const { showDictionary, lookup, actions, query, search } = usePage();
   return (
     <Words
       browse={browse}
-      {...(browse ? { query } : {})}
+      {...(browse ? { query, everywhere: !!search } : {})}
       openEntry={(term, hit) => showDictionary({ term, hit })}
       lookup={lookup}
       play={actions.pronounce}
