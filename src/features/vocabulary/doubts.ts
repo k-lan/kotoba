@@ -1,10 +1,9 @@
 import { readText } from "@johnmorrisdotca/jisho/words";
-import type { SplitLines, Token, WordQuestion } from "../../contracts.ts";
+import { inOrder, segmenter, type SplitLines, type Token, type WordQuestion } from "../../contracts.ts";
 
 type Doubt = { line: number; from: number; to: number; kind: WordQuestion["kind"]; options: { label: string; tokens: Token[] }[] };
 
 const options = { mode: "unfiltered" } satisfies Parameters<typeof readText>[1];
-const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 const kana = /^[ぁ-ゖー]+$/;
 const settled = new Set(("この その あの どの して した する しない いる いた いて いない なる なった なって ない から まで だけ です ます でも とか けど ので のに よう そう こう " +
   "どう ここ そこ あそこ どこ これ それ あれ どれ もう まだ また という って いう こと もの とき ところ ため はい ええ うん いや さん くん ちゃん たち なに なん だれ いい みたい など なんか なんで").split(" "));
@@ -108,7 +107,7 @@ function apply(tokens: Token[], found: { doubt: Doubt; choice: number }[]) {
 const rest = () => new Promise(resolve => setTimeout(resolve));
 
 export function createRefiner(split: SplitLines, ask: (questions: WordQuestion[]) => Promise<(number | null)[]>): SplitLines {
-  let queue: Promise<unknown> = Promise.resolve();
+  const queue = inOrder();
   async function refine(texts: string[], names: readonly string[]) {
     const lines = await split(texts, names);
     const found: Doubt[] = [];
@@ -131,9 +130,5 @@ export function createRefiner(split: SplitLines, ask: (questions: WordQuestion[]
       return doubt.line === line && typeof choice === "number" ? [{ doubt, choice }] : [];
     })));
   }
-  return (texts, names) => {
-    const result = queue.then(() => refine(texts, names));
-    queue = result.catch(() => undefined);
-    return result;
-  };
+  return (texts, names) => queue(() => refine(texts, names));
 }

@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useDeferredValue, useMemo, useState } from
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
+  Choices,
   Crossfade,
   DropdownMenu,
   DropdownMenuContent,
@@ -12,11 +13,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Input,
+  ListRow,
   Placeholder,
+  Retry,
   RollingNumber,
   smoothly,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "../../ui.tsx";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
@@ -24,25 +25,25 @@ import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { coverage } from "./coverage.ts";
-import { indexWords, wordsQuery, hidden, normalize, type Choice, type Word } from "./data.ts";
-import { directory, expressionsQuery, key, post as send } from "./directory.ts";
+import { indexWords, key, wordsQuery, hidden, normalize, type Choice, type Word } from "./data.ts";
+import { directory, expressionsQuery, post as send } from "./directory.ts";
 import { useTranslation } from "./translator.tsx";
 import type { Hit } from "./lexicon.ts";
 import { useRecorder } from "./activity.ts";
 import { useVocabulary } from "./queries.ts";
 import { searchWords } from "./search.ts";
 import { Entry } from "./explorer.tsx";
-import { NotesLoading, WordsLoading, wordExample, wordRow, wordSource, wordTitle } from "./loading.tsx";
-import { detail, post, seconds, type Access } from "./learning.ts";
+import { NotesLoading, WordsLoading, wordExample, wordRow, wordSource, wordTitle, TermText } from "./loading.tsx";
+import { detail, post, seconds, shortDate, type Access } from "./learning.ts";
 
 
 const japanese = /[ぁ-ヿ\p{Script=Han}]/u;
-const day = new Intl.DateTimeFormat("ja-JP", { month: "short", day: "numeric" });
 const filters = {
   状態: ["すべて", "未習得", "学習中", "習得済み", "聞き取り"],
   習熟度: ["すべての習熟度", "苦手", "要確認", "安定", "学習中", "未評価"],
   並べ替え: ["標準", "最近", "時間が長い順", "ミスが多い順"],
 };
+const defaults = Object.values(filters).map(([first = ""]) => first);
 
 export function Words({
   openEntry,
@@ -116,30 +117,21 @@ export function Words({
   const kept = keep.isSuccess && (keep.variables.english === phrase || keep.variables.notes === phrase);
   const [selected, select] = useState<string>();
   const word = selected && data?.words.find(w => w.id === selected);
-  const [statusFilter, setStatus] = useState("すべて");
-  const [group, filter] = useState("すべての習熟度");
+  const [picked, pick] = useState(defaults);
+  const [statusFilter = "", group = "", sort = ""] = picked;
   const [limit, extend] = useState(50);
-  const [sort, order] = useState("標準");
   const recoverable = restore.trim() ? data?.words.filter(w => hidden(w) &&
     normalize(w.word) === normalize(restore.trim())) : [];
   const siblings = word && counts.members.get(counts.keys.get(word.id) ?? "");
   if (word) return <Entry key={word.id} word={word} access={access} progress={progress} back={() => smoothly(() => select(undefined))}>
     {siblings && siblings.length > 1 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
       <span className="text-subtle">表記別の履歴</span>
-      <ToggleGroup type="single" aria-label="表記" value={word.id} className="justify-start gap-1.5"
-        onValueChange={id => { if (id) smoothly(() => select(id)); }}>
-        {siblings.map(item => <ToggleGroupItem key={item.id} value={item.id}>{item.word}</ToggleGroupItem>)}
-      </ToggleGroup>
+      <Choices label="表記" value={word.id} options={siblings} onChange={(id) => smoothly(() => select(id))} />
     </div>}
     <Button disabled={update.isPending} size="sm"
       onClick={() => update.mutate({ id: word.id, choice: "exclude" })}>{siblings && siblings.length > 1 ? "この表記を非表示にする" : "非表示にする"}</Button>
     {update.isError && <span role="alert">保存できませんでした</span>}
   </Entry>;
-  function showStatus(value: string) {
-    if (!value) return;
-    setStatus(value);
-    extend(50);
-  }
   const { hits, sentence, profile, extra, count } = searchWords({
     data, counts, expressions, progress, query, terms: terms.data?.hits, group, statusFilter, sort,
   });
@@ -173,11 +165,8 @@ export function Words({
       </Button>
     );
   }
-  const active = [statusFilter, group, sort].filter(
-    (value) => value !== "すべて" && value !== "すべての習熟度" && value !== "標準",
-  );
+  const active = picked.filter((value, i) => value !== defaults[i]);
   const notes = history.data ?? [];
-  const pick = [showStatus, filter, order];
   return (
     <div className="flex h-full flex-col gap-3">
       {external === undefined && <div className="relative">
@@ -187,7 +176,7 @@ export function Words({
           id="wordSearch"
           autoFocus={matchMedia("(pointer: fine)").matches}
           autoComplete="off"
-          className={"rounded-full pl-11" + (browse ? " pr-12" : "")}
+          className="rounded-full pl-11"
           aria-label="単語を検索"
           placeholder="日本語・読み・英語・文"
           maxLength={1000}
@@ -197,17 +186,6 @@ export function Words({
             extend(50);
           }}
         />
-        {browse && (
-          <Button
-            aria-label="辞書の履歴と一覧"
-            variant="ghost"
-            size="icon"
-            className="absolute top-0.5 right-1 size-10"
-            onClick={() => browse("dictionary")}
-          >
-            <ClockCounterClockwiseIcon size={18} />
-          </Button>
-        )}
       </div>}
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2 px-1 text-xs text-subtle">
         {([["語彙", counts.estimate], ["聞き取り", counts.heard]] satisfies [string, number][]).map(([name, n]) => (
@@ -223,7 +201,7 @@ export function Words({
             <Placeholder text="0,000件" pending={waiting || (terms.isFetching && !hits.length)}>{count.toLocaleString()}件</Placeholder>
           )}
         </span>
-        {external !== undefined && browse && (
+        {browse && (
           <Button
             aria-label="辞書の履歴と一覧"
             variant="ghost"
@@ -246,10 +224,10 @@ export function Words({
               {Object.entries(filters).map(([name, options], i) => (
                 <DropdownMenuRadioGroup
                   key={name}
-                  value={[statusFilter, group, sort][i]}
+                  value={picked[i] ?? ""}
                   onValueChange={(value) => {
                     smoothly(() => {
-                      pick[i]?.(value);
+                      pick(picked.with(i, value));
                       extend(50);
                     });
                   }}
@@ -267,9 +245,7 @@ export function Words({
               <DropdownMenuItem
                 className="mt-1 justify-center text-subtle"
                 onSelect={() => smoothly(() => {
-                  setStatus("すべて");
-                  filter("すべての習熟度");
-                  order("標準");
+                  pick(defaults);
                   extend(50);
                 })}
               >
@@ -285,12 +261,8 @@ export function Words({
           onClick={() => update.mutate({ id: lastHidden.id, choice: lastHidden.choice ?? null })}>元に戻す</Button>
       </div>}
       {update.isError && <span role="alert">保存できませんでした</span>}
-      {variants.error && <Button variant="link" size="sm" className="self-start px-0 text-danger" onClick={() => void variants.refetch()}>表記を再取得</Button>}
-      {stats.error && (
-        <Button variant="link" size="sm" className="self-start px-0 text-danger" onClick={() => void stats.refetch()}>
-          学習記録を再取得
-        </Button>
-      )}
+      <Retry query={variants}>表記を再取得</Retry>
+      <Retry query={stats}>学習記録を再取得</Retry>
       {terms.error && (
         <Button size="sm" className="self-start" onClick={() => void terms.refetch()}>
           辞書を再検索
@@ -343,12 +315,10 @@ export function Words({
             <Crossfade pending={history.isPending} loading={<NotesLoading />}>
             <ul className="divide-y divide-ink/10">
               {notes.slice(0, 3).map((entry) => (
-                <li key={entry.id}>
-                  <Button variant="row" size="none" className="min-h-12 w-full gap-3 px-1 py-2" onClick={() => browse("expressions")}>
-                    <span lang="en" className="min-w-0 flex-1 truncate">{entry.english}</span>
-                    <span className="shrink-0 text-xs text-subtle">{day.format(entry.created)}</span>
-                  </Button>
-                </li>
+                <ListRow key={entry.id} className="min-h-12 gap-3 px-1 py-2" onClick={() => browse("expressions")}>
+                  <span lang="en" className="min-w-0 flex-1 truncate">{entry.english}</span>
+                  <span className="shrink-0 text-xs text-subtle">{shortDate.format(entry.created)}</span>
+                </ListRow>
               ))}
             </ul>
             </Crossfade>
@@ -358,17 +328,11 @@ export function Words({
         {extra.length > 0 && (
           <ul aria-label="言えなかった表現の単語" className="divide-y divide-ink/10">
             {extra.slice(0,limit).map(term => (
-              <li key={key(term)}>
-                <Button variant="row" size="none" className="min-h-16 w-full px-1 py-2 wrap-anywhere"
-                  onClick={event => access.lookup([term.word,term.reading],event.currentTarget)}>
-                  <span className="flex-1">
-                    <strong className="font-card text-lg">{term.word}</strong>
-                    {term.word !== term.reading && <span className="ml-2 text-sm text-subtle">{term.reading}</span>}
-                    <span className="block text-sm text-subtle" lang="en">{term.meaning}</span>
-                  </span>
-                  <span className="text-xs text-subtle">表現 {term.count}件</span>
-                </Button>
-              </li>
+              <ListRow key={key(term)} className="min-h-16 px-1 py-2 wrap-anywhere"
+                onClick={event => access.lookup([term.word,term.reading],event.currentTarget)}>
+                <TermText {...term} className="font-bold" />
+                <span className="text-xs text-subtle">表現 {term.count}件</span>
+              </ListRow>
             ))}
           </ul>
         )}

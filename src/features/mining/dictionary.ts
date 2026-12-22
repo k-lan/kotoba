@@ -1,3 +1,4 @@
+import { loadAsset } from "../../contracts.ts";
 import { queueLookups } from "../../lookup-queue.ts";
 export type Entry = { spelling: string; reading: string; meaning: string };
 export type Lookup = (text: string) => Promise<Entry | null>;
@@ -37,11 +38,7 @@ const pages = new Map<number, Promise<Page>>();
 function load(n: number) {
   const cached = pages.get(n);
   if (cached) return cached;
-  const page = fetch("/assets/dict/" + n + ".json").then(async response => {
-    if (!response.ok) throw new Error("辞書を読み込めませんでした");
-    const data: Page = await response.json();
-    return data;
-  }).catch(error => {
+  const page = loadAsset<Page>("dict/" + n).catch(error => {
     pages.delete(n);
     throw error;
   });

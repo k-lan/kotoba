@@ -1,4 +1,5 @@
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type * as React from "react";
@@ -9,7 +10,6 @@ import {
   Switch as SwitchPrimitive,
   Toggle as TogglePrimitive,
   ToggleGroup as ToggleGroupPrimitive,
-  Dialog as Panel,
   Popover,
   Select as SelectPrimitive,
   DropdownMenu as DropdownMenuPrimitive,
@@ -43,11 +43,13 @@ export function useExit(close: () => void) {
     setOpen(false);
     window.setTimeout(finish, 400);
   }
-  return { open, exit, content };
+  function onOpenChange(next: boolean) {
+    if (!next) exit();
+  }
+  return { root: { open, onOpenChange }, content };
 }
 
-export const underline =
-  "border-b-2 border-transparent font-semibold text-subtle transition-colors hover:text-ink data-[state=active]:border-oak data-[state=active]:text-oak aria-pressed:border-oak aria-pressed:text-oak";
+export const wordButton = "rounded-inner hover:bg-ink/10 focus-visible:bg-ink/10 active:bg-oak/20";
 
 export function smoothly(update: () => void) {
   if (!("startViewTransition" in document) || matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
@@ -56,6 +58,25 @@ export function smoothly(update: () => void) {
     await new Promise((resolve) => setTimeout(resolve));
   });
   ready.catch(() => undefined);
+}
+
+const weekdays = new Intl.DateTimeFormat("ja-JP", { weekday: "short", timeZone: "Asia/Tokyo" });
+export const weekday = (daysAgo: number) => weekdays.format(Date.now() - daysAgo * 86400000);
+
+export function pauseMedia() {
+  for (const media of document.querySelectorAll("video, audio")) {
+    if (media instanceof HTMLMediaElement) media.pause();
+  }
+}
+
+export function fileSource(file: File) {
+  return (node: HTMLMediaElement | HTMLImageElement | null) => {
+    if (!node) return;
+    const url = URL.createObjectURL(file);
+    node.src = url;
+    if (node instanceof HTMLImageElement) void node.decode().catch(() => undefined);
+    return () => URL.revokeObjectURL(url);
+  };
 }
 
 export function fadeCopies(selector: string) {
@@ -134,9 +155,13 @@ export function RollingNumber({ value, reserve, failed = false }: { value: numbe
   );
 }
 
+export function Loading({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div role="status" aria-label="読み込み中…" className={className}>{children}</div>;
+}
+
 export function LoadingRows({ rows = 6, tall = false }: { rows?: number; tall?: boolean }) {
   return (
-    <div role="status" aria-label="読み込み中…" className="max-h-full divide-y divide-ink/8 overflow-hidden">
+    <Loading className="max-h-full divide-y divide-ink/8 overflow-hidden">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i}>
           <div className={"flex items-center gap-4 px-2 " + (tall ? "h-19" : "h-15")}>
@@ -145,7 +170,7 @@ export function LoadingRows({ rows = 6, tall = false }: { rows?: number; tall?: 
           </div>
         </div>
       ))}
-    </div>
+    </Loading>
   );
 }
 
@@ -180,7 +205,6 @@ export function Button({
   return (
     <button
       type={type}
-      data-slot="button"
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap disabled:pointer-events-none focus-visible:ring-2 focus-visible:ring-oak/60",
         variants[variant],
@@ -189,6 +213,26 @@ export function Button({
       )}
       {...props}
     />
+  );
+}
+
+export function BackButton({ iconSize = 18, ...props }: React.ComponentProps<typeof Button> & { iconSize?: number }) {
+  return <Button size="icon" {...props}><CaretLeftIcon size={iconSize} /></Button>;
+}
+
+export function ListRow({ className, ...props }: React.ComponentProps<typeof Button>) {
+  return <li><Button variant="row" size="none" className={cn("w-full", className)} {...props} /></li>;
+}
+
+export function Retry({ query, className, children }: {
+  query: { error: Error | null; refetch: () => unknown };
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return query.error && (
+    <Button variant="link" size="sm" className={cn("self-start px-0 text-danger", className)} onClick={() => void query.refetch()}>
+      {children}
+    </Button>
   );
 }
 
@@ -203,14 +247,9 @@ export function WordPopover({
   close: () => void;
   children: React.ReactNode;
 }) {
-  const { open, exit, content } = useExit(close);
+  const { root, content } = useExit(close);
   return (
-    <Popover.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) exit();
-      }}
-    >
+    <Popover.Root {...root}>
       <Popover.Anchor virtualRef={{ current: anchor }} />
       <Popover.Portal container={container}>
         <Popover.Content
@@ -231,26 +270,18 @@ export function WordPopover({
   );
 }
 
-export function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
-}
-
-export function DropdownMenuTrigger({
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
-}
+export const DropdownMenu = DropdownMenuPrimitive.Root;
+export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
+export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 export function DropdownMenuContent({
   className,
-  sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
-        data-slot="dropdown-menu-content"
-        sideOffset={sideOffset}
+        sideOffset={4}
         className={cn(
           "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-panel border border-ink/10 bg-raised p-1 text-ink shadow-xl duration-180 ease-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none!",
           className,
@@ -261,22 +292,11 @@ export function DropdownMenuContent({
   );
 }
 
-export function DropdownMenuItem({
-  className,
-  inset,
-  variant = "default",
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
-  inset?: boolean;
-  variant?: "default" | "destructive";
-}) {
+export function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item>) {
   return (
     <DropdownMenuPrimitive.Item
-      data-slot="dropdown-menu-item"
-      data-inset={inset}
-      data-variant={variant}
       className={cn(
-        "relative flex cursor-default items-center gap-2 rounded-inner px-2 py-1.5 text-sm outline-hidden select-none focus:bg-ink/10 focus:text-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-subtle data-[variant=destructive]:*:[svg]:text-destructive!",
+        "relative flex cursor-default items-center gap-2 rounded-inner px-2 py-1.5 text-sm outline-hidden select-none focus:bg-ink/10 focus:text-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-subtle",
         className,
       )}
       {...props}
@@ -288,15 +308,12 @@ export function DropdownMenuLabel({ className, ...props }: React.ComponentProps<
   return <DropdownMenuPrimitive.Label className={cn("px-2 py-1.5 text-xs text-subtle", className)} {...props} />;
 }
 
-export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
-
 export function DropdownMenuRadioItem({
   className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
   return (
     <DropdownMenuPrimitive.RadioItem
-      data-slot="dropdown-menu-radio-item"
       className={cn(
         "flex cursor-default items-center rounded-inner px-2 py-1.5 text-sm whitespace-nowrap outline-hidden transition-colors select-none focus:bg-ink/10 data-[state=checked]:bg-ink/8 data-[state=checked]:text-oak",
         className,
@@ -305,8 +322,6 @@ export function DropdownMenuRadioItem({
     />
   );
 }
-
-export { Panel };
 
 export function Select({
   label,
@@ -324,7 +339,6 @@ export function Select({
   return (
     <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <SelectPrimitive.Trigger
-        data-slot="select-trigger"
         aria-label={label}
         className="flex h-11 shrink-0 items-center justify-between gap-2 rounded-full bg-ink/8 pr-3 pl-4 text-sm whitespace-nowrap outline-none transition-colors hover:bg-ink/15 focus-visible:ring-2 focus-visible:ring-oak/60 disabled:opacity-50 data-[state=open]:bg-ink/15"
       >
@@ -335,7 +349,6 @@ export function Select({
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
-          data-slot="select-content"
           position="popper"
           align="start"
           sideOffset={5}
@@ -347,7 +360,6 @@ export function Select({
               <SelectPrimitive.Item
                 key={option}
                 value={option}
-                data-slot="select-item"
                 className="relative flex min-h-10 cursor-default items-center rounded-inner pr-9 pl-3 text-sm whitespace-nowrap outline-none select-none focus:bg-ink/10 data-[state=checked]:text-oak"
               >
                 <SelectPrimitive.ItemText>{option}</SelectPrimitive.ItemText>
@@ -366,7 +378,6 @@ export function Select({
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
-      data-slot="input"
       className={cn(
         "h-12 w-full min-w-0 rounded-panel border border-transparent bg-surface px-4 text-base outline-none placeholder:text-subtle focus-visible:border-oak/60 focus-visible:ring-2 focus-visible:ring-oak/20",
         className,
@@ -379,7 +390,6 @@ export function Input({ className, ...props }: React.ComponentProps<"input">) {
 export function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {
   return (
     <SwitchPrimitive.Root
-      data-slot="switch"
       className={cn(
         "inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-track p-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-oak/60 data-[state=checked]:bg-leaf",
         className,
@@ -391,29 +401,32 @@ export function Switch({ className, ...props }: React.ComponentProps<typeof Swit
   );
 }
 
-export function ToggleGroup({ className, ...props }: React.ComponentProps<typeof ToggleGroupPrimitive.Root>) {
+export function Choices({ label, value, options, className, itemClassName, onChange }: {
+  label: string;
+  value: string;
+  options: readonly (string | { id: string; word: string })[];
+  className?: string;
+  itemClassName?: string;
+  onChange: (value: string) => void;
+}) {
   return (
     <ToggleGroupPrimitive.Root
-      data-slot="toggle-group"
-      className={cn("flex items-center justify-between", className)}
-      {...props}
-    />
-  );
-}
-
-export function ToggleGroupItem({
-  className,
-  ...props
-}: React.ComponentProps<typeof ToggleGroupPrimitive.Item>) {
-  return (
-    <ToggleGroupPrimitive.Item
-      data-slot="toggle-group-item"
-      className={cn(toggle, className)}
-      {...props}
-    />
+      type="single"
+      aria-label={label}
+      value={value}
+      className={cn("flex items-center gap-1.5", className)}
+      onValueChange={(next) => {
+        if (next) onChange(next);
+      }}
+    >
+      {options.map((option) => {
+        const [id, text] = typeof option === "string" ? [option, option] : [option.id, option.word];
+        return <ToggleGroupPrimitive.Item key={id} value={id} className={cn(toggle, itemClassName)}>{text}</ToggleGroupPrimitive.Item>;
+      })}
+    </ToggleGroupPrimitive.Root>
   );
 }
 
 export function Toggle({ className, ...props }: React.ComponentProps<typeof TogglePrimitive.Root>) {
-  return <TogglePrimitive.Root data-slot="toggle" className={cn(toggle, className)} {...props} />;
+  return <TogglePrimitive.Root className={cn(toggle, className)} {...props} />;
 }

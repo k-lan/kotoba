@@ -1,8 +1,7 @@
-import type { Token } from "../../contracts.ts";
+import { japaneseText, segmenter, type Token } from "../../contracts.ts";
 import { hidden, noise, soundCue, normalize, type Word } from "./data.ts";
 
 export function annotator(words: readonly Pick<Word, "word" | "reading" | "status" | "choice">[]) {
-  const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
   const known = new Set<string>();
   const unknownTerms = new Set<string>();
   const include = new Set<string>();
@@ -45,7 +44,7 @@ export function annotator(words: readonly Pick<Word, "word" | "reading" | "statu
       if (!token) continue;
       const start = index;
       let { text, lemma } = token;
-      let unknown = token.word && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
+      let unknown = token.word && japaneseText.test(text);
       if (unknown) {
         unknown = !phraseKnown(text);
         let prefix = "";

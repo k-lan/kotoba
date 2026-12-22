@@ -51,11 +51,11 @@ test("the mining library pages through new cards, preserving source, time and un
 
 test("word list previews are bounded and read only", async (t) => {
   const post = client(t);
-  const before = await (await post(api.home)).json();
+  const before = await (await post(api.today)).json();
   const rows = await (await post(api.examples, ["朝", "雨", "unknown"])).json();
   assert.deepEqual(rows.map((row) => row.sentence).sort(), ["朝になった。", "雨が降っている。"]);
   assert.equal((await post(api.examples, Array(51).fill("朝"))).status, 400);
-  assert.deepEqual(await (await post(api.home)).json(), before);
+  assert.deepEqual(await (await post(api.today)).json(), before);
 });
 
 test("missed expressions use a separate history and retries keep one entry", async (t) => {
@@ -77,7 +77,7 @@ test("vocabulary exclusions are reversible without changing the source, schedule
   const post = client(t);
   const words = async () => (await post(api.words)).json();
   const original = await words();
-  const today = await (await post(api.home)).json();
+  const today = await (await post(api.today)).json();
   const update = choice => post(api.wordChoice,{id:"雨",choice});
   assert.equal((await update("KNOWN")).status,400);
   assert.equal((await post(api.wordChoice,{id:"missing",choice:"include"})).status,404);
@@ -85,7 +85,7 @@ test("vocabulary exclusions are reversible without changing the source, schedule
   assert.deepEqual((await words()).find(w=>w.id==="雨"),{...original.find(w=>w.id==="雨"),choice:"exclude"});
   assert.equal((await update(null)).status,200);
   assert.deepEqual(await words(),original);
-  assert.deepEqual(await (await post(api.home)).json(),today);
+  assert.deepEqual(await (await post(api.today)).json(),today);
 });
 
 test("every due image is listed, and a newly reviewed target can accumulate vocabulary evidence", async t => {

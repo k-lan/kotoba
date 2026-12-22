@@ -4,7 +4,7 @@ import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { interfaceFile } from "./desktop/interface.mjs";
 
-export function dictionaryPacks(root) {
+function dictionaryPacks(root) {
   const output = root + "/offline";
   mkdirSync(output, { recursive: true });
   const packs = [];

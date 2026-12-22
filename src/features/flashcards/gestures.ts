@@ -1,3 +1,5 @@
+export const covers = 'dialog[open],[role="dialog"],[role="menu"]';
+
 export function trackPosition(clientX: number, track: Pick<DOMRect, "left" | "width">) {
   return track.width > 0 ? Math.min(1, Math.max(0, (clientX - track.left) / track.width)) : 0;
 }
@@ -46,7 +48,7 @@ export function listenForShake(undo: () => void) {
   let last = -Infinity;
   function motion(event: DeviceMotionEvent) {
     const data = event.accelerationIncludingGravity;
-    if (!data || document.hidden || document.querySelector('dialog[open],[role="dialog"],[role="menu"]')) return;
+    if (!data || document.hidden || document.querySelector(covers)) return;
     const {x,y,z} = data;
     if (x === null || y === null || z === null) return;
     const magnitude = Math.hypot(x,y,z);

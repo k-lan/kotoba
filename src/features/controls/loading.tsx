@@ -1,9 +1,4 @@
-import type { ReactNode } from "react";
-import { Placeholder } from "../../ui.tsx";
-
-function Loading({ className, children }: { className?: string; children: ReactNode }) {
-  return <div role="status" aria-label="読み込み中…" className={className}>{children}</div>;
-}
+import { Loading, Placeholder } from "../../ui.tsx";
 
 export function RecentLoading() {
   return (

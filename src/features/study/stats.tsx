@@ -3,6 +3,18 @@ import { Crossfade, Placeholder } from "../../ui.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { statsQuery, type Day, type Today } from "./queries.ts";
 
+function summarize(days: Day[]) {
+  const sum = (key: Exclude<keyof Day, "day">) => days.reduce((n, day) => n + day[key], 0);
+  const total = sum("total");
+  return {
+    total,
+    elapsed: sum("elapsed"),
+    timed: sum("timed"),
+    accuracy: Math.round((100 * (total - sum("again"))) / total) + "%",
+    peak: Math.max(1, ...days.map((day) => day.total)),
+  };
+}
+
 export default function Stats({ card, busy, loading }: { card: Today | undefined; busy: boolean; loading: ReactNode }) {
   const { data: days, error } = useQuery({ ...statsQuery, enabled: !busy });
   if (error && !days) return <p>統計を読み込めませんでした。</p>;
@@ -10,12 +22,8 @@ export default function Stats({ card, busy, loading }: { card: Today | undefined
 }
 
 function Week({ card, days }: { card: Today | undefined; days: Day[] }) {
-  const total = days.reduce((sum, d) => sum + d.total, 0);
-  const again = days.reduce((sum, d) => sum + d.again, 0);
-  const peak = Math.max(1, ...days.map((d) => d.total));
+  const { total, elapsed, timed, accuracy, peak } = summarize(days);
   const today = days.at(-1);
-  const elapsed = days.reduce((sum, d) => sum + d.elapsed, 0);
-  const timed = days.reduce((sum, d) => sum + d.timed, 0);
   const average = (ms: number, count: number) => (count ? (ms / count / 1000).toFixed(1) + "秒/枚" : "—");
   return (
     <>
@@ -37,7 +45,7 @@ function Week({ card, days }: { card: Today | undefined; days: Day[] }) {
             </div>
           ))}
         </section>
-        直近7日間 · {total}回{total ? " · 正答率 " + Math.round((100 * (total - again)) / total) + "%" : ""}
+        直近7日間 · {total}回{total ? " · 正答率 " + accuracy : ""}
         {days.map((day) => (
           <div key={day.day}>
             {day.day}

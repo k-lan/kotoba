@@ -1,81 +1,42 @@
-import { shown } from "./daily.ts";
+import { z } from "zod";
+import { practiced, shown } from "./daily.ts";
+import { empty, oversized } from "./reply.ts";
 
-function key(value: unknown): value is string {
-  return typeof value === "string" && !!value.trim() && value.length <= 512;
-}
-
-function token(value: unknown) {
-  return (
-    typeof value === "string" ||
-    (Array.isArray(value) && key(value[0]) && value.every((part) => typeof part === "string"))
-  );
-}
-
-function invalid() {
-  return new Response(null, { status: 400 });
-}
+const key = z.string().max(512).regex(/\S/);
+const text = z.string().optional();
+const token = z.union([z.string(), z.tuple([key], z.string())]);
+const row = z.union([
+  z.object({
+    id: key, kind: z.literal("context"), source: key, sentence: z.string().regex(/\S/), tokens: z.array(token).max(512),
+    audio: text, image: text, target: text, targetReading: text, targetAccent: text,
+  }),
+  z.object({ id: key, kind: key.refine((kind) => kind !== "context"), session: key, at: z.int().min(0) }),
+]);
+const batch = z.array(row).min(1).max(50);
+const word = z.object({ term: key, reading: z.string().max(512), exclude: z.string().nullish() });
 
 export async function ingest(db: D1Database, request: Request) {
-  if (Number(request.headers.get("content-length")) > 65536) return new Response(null, { status: 413 });
+  if (oversized(request, 65536)) return empty(413);
   const body = await request.text();
-  if (new TextEncoder().encode(body).length > 65536) return new Response(null, { status: 413 });
-  const rows: unknown = JSON.parse(body);
-  if (!Array.isArray(rows) || !rows.length || rows.length > 50) return invalid();
-  const statements: D1PreparedStatement[] = [];
-  for (const row of rows) {
-    if (!row || !key(row.id) || !key(row.kind)) return invalid();
-    const raw = JSON.stringify(row);
-    if (row.kind === "context") {
-      if (
-        !key(row.source) ||
-        typeof row.sentence !== "string" ||
-        !row.sentence.trim() ||
-        !Array.isArray(row.tokens) ||
-        row.tokens.length > 512 ||
-        !row.tokens.every(token) ||
-        ![row.audio, row.image, row.target, row.targetReading, row.targetAccent].every(
-          (v) => v === undefined || typeof v === "string",
-        )
-      )
-        return invalid();
-      statements.push(
-        db
-          .prepare(
-            `INSERT INTO contexts(id,source,sentence,target,audio,image,raw)
-        VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
-          )
-          .bind(
-            "source:" + row.id,
-            row.source,
-            row.sentence,
-            row.target ?? null,
-            row.audio ?? null,
-            row.image ?? null,
-            raw,
-          ),
-      );
-    } else {
-      if (!key(row.session) || !Number.isSafeInteger(row.at) || row.at < 0) return invalid();
-      statements.push(
-        db
-          .prepare(
-            "INSERT INTO observations(id,session,kind,at_ms,payload) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
-          )
-          .bind(row.id, row.session, row.kind, row.at, raw),
-      );
-    }
-  }
-  const result = await db.batch(statements);
+  if (new TextEncoder().encode(body).length > 65536) return empty(413);
+  const rows: unknown[] = JSON.parse(body);
+  const parsed = batch.safeParse(rows);
+  if (!parsed.success) return empty(400);
+  const result = await db.batch(parsed.data.map((row, i) => {
+    const raw = JSON.stringify(rows[i]);
+    return "tokens" in row
+      ? db.prepare("INSERT INTO contexts(id,source,sentence,target,audio,image,raw) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING")
+        .bind("source:" + row.id, row.source, row.sentence, row.target ?? null, row.audio ?? null, row.image ?? null, raw)
+      : db.prepare("INSERT INTO observations(id,session,kind,at_ms,payload) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING")
+        .bind(row.id, row.session, row.kind, row.at, raw);
+  }));
   return Response.json({ inserted: result.reduce((sum, r) => sum + r.meta.changes, 0) });
 }
 
 export async function insight(db: D1Database, request: Request) {
-  const { term, reading, exclude } = await request.json<{
-    term: string;
-    reading: string;
-    exclude?: string;
-  }>();
-  if (!key(term) || typeof reading !== "string" || reading.length > 512) return invalid();
+  const parsed = word.safeParse(await request.json());
+  if (!parsed.success) return empty(400);
+  const { term, reading, exclude } = parsed.data;
   const matches = await db
     .prepare("SELECT id FROM vocabulary WHERE term=? AND (?='' OR reading=?) LIMIT 2")
     .bind(term, reading, reading)
@@ -93,8 +54,7 @@ export async function insight(db: D1Database, request: Request) {
       .bind(id, exclude ?? ""),
     db
       .prepare(
-        `SELECT CASE event_json->>'$.evidence.prompt' WHEN 'text' THEN 'reading' WHEN 'audio' THEN 'listening'
-          ELSE skill END skill,count(*) total,sum(rating>1) passed FROM word_reviews WHERE word_id=? GROUP BY 1`,
+        `SELECT ${practiced("", "")},count(*) total,sum(rating>1) passed FROM word_reviews WHERE word_id=? GROUP BY 1`,
       )
       .bind(id),
   ]);

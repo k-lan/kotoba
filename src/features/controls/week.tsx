@@ -1,15 +1,13 @@
-import { Placeholder } from "../../ui.tsx";
+import { Placeholder, weekday } from "../../ui.tsx";
 
 type Day = { total: number; again: number; elapsed: number; timed: number };
 
-const weekday = new Intl.DateTimeFormat("ja-JP", { weekday: "short", timeZone: "Asia/Tokyo" });
 const strong = "font-semibold text-ink";
 
 export function Week({ days, failed }: { days: Day[] | undefined; failed: boolean }) {
   const sum = (key: keyof Day) => days?.reduce((total, day) => total + day[key], 0) ?? 0;
   const [total, again, elapsed, timed] = [sum("total"), sum("again"), sum("elapsed"), sum("timed")];
   const peak = Math.max(1, ...(days?.map((day) => day.total) ?? []));
-  const now = Date.now();
   return (
     <div id="week" className="w-51 text-xs text-subtle">
       <div className="flex items-end gap-5">
@@ -23,7 +21,7 @@ export function Week({ days, failed }: { days: Day[] | undefined; failed: boolea
                   style={{ height: Math.max(6, ((days?.[i]?.total ?? 0) / peak) * 64), transitionDelay: i * 40 + "ms" }}
                 />
               </span>
-              <span className={last ? strong : ""}>{weekday.format(now - (6 - i) * 86400000)}</span>
+              <span className={last ? strong : ""}>{weekday(6 - i)}</span>
             </div>
           );
         })}

@@ -7,6 +7,12 @@ const limit = 50000;
 const version = 1;
 const hash = question => createHash("sha256").update(version + JSON.stringify(question)).digest("base64url").slice(0, 22);
 
+export async function saveJson(path, data) {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await writeFile(path + ".tmp", JSON.stringify(data), { mode: 0o600 });
+  await rename(path + ".tmp", path);
+}
+
 async function load(path) {
   try {
     return new Map(Object.entries(JSON.parse(await readFile(path, "utf8"))));
@@ -22,9 +28,7 @@ export function senseCache({ path, send, pause = 15000 }) {
   function save(cache) {
     writing = writing.then(async () => {
       while (cache.size > limit) cache.delete(cache.keys().next().value);
-      await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-      await writeFile(path + ".tmp", JSON.stringify(Object.fromEntries(cache)), { mode: 0o600 });
-      await rename(path + ".tmp", path);
+      await saveJson(path, Object.fromEntries(cache));
     }).catch(() => undefined);
     return writing;
   }

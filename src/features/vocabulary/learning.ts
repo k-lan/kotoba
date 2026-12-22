@@ -1,4 +1,4 @@
-import { api, type StudyPath } from "../../contracts.ts";
+import { api, type Insight, type StudyPath } from "../../contracts.ts";
 import { queryOptions } from "@tanstack/react-query";
 import type { Word } from "./data.ts";
 
@@ -84,4 +84,5 @@ export function detail(word: Word): string[] {
 export function seconds(ms: number | null) {
   return ms === null ? "—" : (ms / 1000).toFixed(1) + "秒";
 }
-export const skill = (value: string) => (value === "listening" ? "聞き取り" : "読解");
+export const shortDate = new Intl.DateTimeFormat("ja-JP", { month: "short", day: "numeric" });
+export const lookupHistory = (word: { term: string; reading: string; exclude?: string | undefined }) => post<Insight>(api.word, word);
