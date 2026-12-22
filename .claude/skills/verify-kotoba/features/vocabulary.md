@@ -9,7 +9,7 @@ Search and browse known words, look words up in the dictionary and keep missed e
 - `words-search` filters from the header on any page. 単語帳のみ hides dictionary words that you don't have.
 - `words-pages` moves through the list 50 words at a time.
 - `dictionary` finds entries by Japanese, romaji or English.
-- `expressions` saves something you couldn't say.
+- `expressions` saves something you couldn't say. The 単語 and 言えなかった表現 switch above the list moves between the two.
 
 ## How to get to it (user POV)
 
@@ -26,7 +26,7 @@ Preconditions: any session. The library knows 朝 and 雨.
 - **Search.** On `/words`, focus the header search and `type "umbrella"`. `wait "単語帳にはありません"`, then `click "辞書も検索"` lists 傘. Typed from `/`, the dictionary is included from the start.
 - **Pages.** The sample has two words, so no page controls show. Add over 50 with `eval` posting to `/api/words/choice`, reload, then `click "次のページ"`.
 - **Dictionary.** `go "/words?tab=dictionary"`, click the search field shown by `snapshot`, then `type "taberu"` and `wait "食べる"`.
-- **Expressions.** `go "/words?tab=expressions"`. `snapshot` shows the form.
+- **Expressions.** On `/words`, `click "言えなかった表現"`. The switch stays in place and the form shows, because the list is empty. Fill in the English and `click "保存のみ"` to open the saved note, then `click "リストに戻る"`. `click "単語"` returns to the words, with no expressions above them. Switching to 言えなかった表現 clears a header search.
 - **Proof.** `shot words` and `shot dictionary`.
 
 ## Gotchas

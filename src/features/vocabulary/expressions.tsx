@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BackButton, Button, Crossfade, Input, ListRow, smoothly, wordButton } from "../../ui.tsx";
 import { key, label, normalize, wordsQuery } from "./data.ts";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { FileArrowUpIcon } from "@phosphor-icons/react/FileArrowUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -13,7 +12,6 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { directory, expressionsQuery, post, type Entry } from "./directory.ts";
 import { shortDate } from "./learning.ts";
 import { ExpressionsLoading, TermText } from "./loading.tsx";
-import { readSentence } from "./lexicon.ts";
 
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
 
@@ -87,7 +85,7 @@ function Composer({ busy, save }: { busy: boolean; save: (form: HTMLFormElement,
 const suggest = <><SparkleIcon size={17} />提案を見る</>;
 
 function Sentence({ text, lookup }: { text: string; lookup: Lookup }) {
-  const parts = useQuery({ queryKey: ["sentence", text], queryFn: () => readSentence(text), staleTime: Infinity });
+  const parts = useQuery({ queryKey: ["sentence", text], queryFn: async () => (await import("./lexicon.ts")).readSentence(text), staleTime: Infinity });
   return (parts.data ?? [{ text, detail: undefined }]).map(({ text, detail }, i) =>
     detail ? (
       <button key={i} className={"inline " + wordButton} onClick={(event) => lookup(detail, event.currentTarget)}>
@@ -99,7 +97,7 @@ function Sentence({ text, lookup }: { text: string; lookup: Lookup }) {
   );
 }
 
-export default function Expressions({ leave, lookup }: { leave: () => void; lookup: Lookup }) {
+export function Expressions({ lookup }: { lookup: Lookup }) {
   const client = useQueryClient();
   const history = useQuery(expressionsQuery);
   const vocabulary = useQuery(wordsQuery);
@@ -201,15 +199,6 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
       <section aria-label="言えなかった表現" className="flex h-full flex-col">
         <div className="flex items-center gap-3 pb-3">
           <BackButton aria-label="リストに戻る" onClick={() => show("")} />
-          <nav aria-label="現在地" className="flex min-w-0 items-center gap-1.5 text-sm text-subtle">
-            <button className="rounded-inner px-1 hover:text-ink" onClick={leave}>
-              単語帳
-            </button>
-            <CaretRightIcon size={12} />
-            <button className="rounded-inner px-1 hover:text-ink" onClick={() => show("")}>
-              言えなかった表現
-            </button>
-          </nav>
           <Button
             aria-label="メモを削除"
             disabled={busy}
@@ -293,26 +282,6 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
 
   return (
     <section aria-label="言えなかった表現" className="flex h-full flex-col">
-      <div className="flex items-center gap-3 pb-3">
-        <BackButton aria-label="単語帳に戻る" onClick={leave} />
-        <h1 className="text-lg leading-5.5 font-semibold">言えなかった表現</h1>
-        {!!entries.length && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto gap-1 text-oak"
-            aria-expanded={composing}
-            onClick={() => smoothly(() => {
-              setPractice(false);
-              setComposing(!composing);
-              panel.current?.scrollTo(0, 0);
-            })}
-          >
-            {composing ? <XIcon /> : <PlusIcon />}
-            {composing ? "閉じる" : "追加"}
-          </Button>
-        )}
-      </div>
       {!!entries.length && (
         <div className="flex items-center gap-1 pb-3">
           {["リスト", "練習候補"].map((title, i) => (
@@ -328,6 +297,20 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
               <span className="ml-1.5 text-subtle">{i ? candidates.length : entries.length}</span>
             </Button>
           ))}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto gap-1 text-oak"
+            aria-expanded={composing}
+            onClick={() => smoothly(() => {
+              setPractice(false);
+              setComposing(!composing);
+              panel.current?.scrollTo(0, 0);
+            })}
+          >
+            {composing ? <XIcon /> : <PlusIcon />}
+            {composing ? "閉じる" : "追加"}
+          </Button>
         </div>
       )}
       {status}
