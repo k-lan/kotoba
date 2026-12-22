@@ -38,6 +38,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
   const [generated, setGenerated] = useState<Cue[]>();
   const [generating, setGenerating] = useState(false);
   const [localGrouping, setLocalGrouping] = useState(false);
+  const [options, setOptions] = useState(false);
   const stage = useQuery({
     queryKey: ["generation", id], enabled: generating && open, gcTime: 0, refetchInterval: 1000, retry: false,
     queryFn: async () => {
@@ -45,12 +46,18 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
       return "stage" in reply ? reply.stage : "";
     },
   });
+  const price = useQuery({
+    queryKey: ["price", id, !!generated], enabled: options && !generating && active() && Number.isFinite(video.duration), gcTime: 0,
+    queryFn: async () => {
+      const reply = await generate("price");
+      return "refresh" in reply ? reply : null;
+    },
+  });
   const [line, show] = useState<Cue>();
   const [previous, remember] = useState<Cue>();
   const meaning = useMeaning<Cue>(lookup, markWord);
   const settings = useSubtitleSettings(meaning.clear);
   const hidden = !settings.visible;
-  const [options, setOptions] = useState(false);
   const { group, ungroup, mark, take } = useGroup(report, () => { if (!panel.transcript) command("transcript"); });
   const file = useRef<HTMLInputElement>(null);
   const live = useRef(liveCaptions());
@@ -207,9 +214,9 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
   const source = generated ? "generated" : external ? "external" : "youtube";
   const choices: SubtitleOption[] = [
     { id: "youtube", label: "YouTube", disabled: generating },
-    { id: "generated", label: "AI字幕", note: generating ? (stage.data || "準備中") + "・中止" : generated ? "" : "生成", disabled: busy && !generating },
-    ...(generated && !generating ? [{ id: "refresh", label: "再生成", disabled: busy }] : []),
-    ...(generated && localGrouping && !generating ? [{ id: "regroup", label: "区切りを再試行", disabled: busy }] : []),
+    { id: "generated", label: "AI字幕", note: generating ? (stage.data || "準備中") + "・中止" : generated ? "" : price.data ? price.data.load || "保存済み" : "", disabled: busy && !generating },
+    ...(generated && !generating ? [{ id: "refresh", label: "再生成", note: price.data?.refresh ?? "", disabled: busy }] : []),
+    ...(generated && localGrouping && !generating ? [{ id: "regroup", label: "区切りを再試行", note: price.data?.regroup ?? "", disabled: busy }] : []),
     ...(external ? [{ id: "external", label: "追加した字幕" }] : []),
     { id: "add", label: "ファイルを追加", disabled: busy || generating },
   ];
@@ -228,7 +235,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
   }
   const hint = words.error?.message ||
     (!line && !lines?.length && (subs.isFetching ? "日本語字幕を取得中…" : subs.error?.message));
-  const notice = cardNotice || (open && hint);
+  const notice = cardNotice || (open && !options && !panel.transcript && hint);
   return <div ref={workspace} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onKeyUp={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
     <input type="file" ref={file} hidden accept=".srt,.vtt,.ass,.ssa" onChange={e => void subtitles(e.currentTarget)} />
@@ -248,7 +255,7 @@ export function Overlay({ host, video, player, id, active, connect, split, refin
       {notice && <div id="notice" role="status" onClick={() => report("")}>{notice}</div>}
       {panel.transcript && <div id="browser">
         <Transcript lines={rows} current={index} group={group} colour={!!words.data && settings.colour} busy={busy}
-          empty={subs.error?.message ?? ""}
+          empty={subs.error?.message ?? (subs.isFetching ? "日本語字幕を取得中…" : "時刻付きの日本語字幕はありません。")}
           jump={at => jump(rows[at])} mark={mark}
           inspect={(at, anchor) => { const cue = lines?.[at]; if (cue) meaning.inspect(cue, anchor, video); }}
           add={(at, preview) => void select(lines?.[at], "", preview)} />

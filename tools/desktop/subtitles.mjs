@@ -4,6 +4,10 @@ import { groupWords, writeLines } from "../mining/group.mjs";
 import { azureWords, youtubeAudio } from "../mining/speech.mjs";
 import { saveJson } from "./senses.mjs";
 
+const speechRate = 0.10;
+const linesRate = 0.45;
+const price = (duration, rate) => "約 $" + (duration / 3600 * rate).toFixed(2);
+
 async function cached(path, duration) {
   try {
     const data = JSON.parse(await readFile(path, "utf8"));
@@ -17,7 +21,7 @@ function localCues(data, duration) {
   return { cues: groupWords(data.words, duration, undefined, data.pauses), localGrouping: true };
 }
 
-export function subtitleService({ temp, cache, available, confirm, suggest, extract = youtubeAudio, recognize, parse = azureWords, log = () => {} }) {
+export function subtitleService({ temp, cache, available, suggest, extract = youtubeAudio, recognize, parse = azureWords, log = () => {} }) {
   let job;
   function timed({ reply, pauses }, duration) {
     const words = parse(reply);
@@ -47,8 +51,6 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
     if (!data) {
       if (action === "regroup") return { error: "保存した文字起こしが見つかりません。AI字幕を開き直してください。" };
       if (!await available(signal)) return { error: "字幕生成サーバーを確認してください。Cloudflare に Azure Speech の設定が必要です。" };
-      signal.throwIfAborted();
-      if (!await confirm(duration)) return { error: "生成を中止しました。" };
       signal.throwIfAborted();
       state.stage = "音声を取得中";
       const { audio, pauses } = await extract(id, temp, duration, signal);
@@ -96,8 +98,14 @@ export function subtitleService({ temp, cache, available, confirm, suggest, extr
       if (action === "cancel") cancel();
       return { stage: job.stage };
     }
-    if (!["load", "regroup", "refresh"].includes(action) || !Number.isFinite(duration) || duration <= 0 || duration > 7140)
+    if (!["load", "regroup", "refresh", "price"].includes(action) || !Number.isFinite(duration) || duration <= 0 || duration > 7140)
       return { error: "119分以内の通常動画を選択してください。" };
+    if (action === "price") {
+      const saved = await cached(join(cache, id + ".ja.mai25.json"), duration);
+      const received = !saved && await recover(join(cache, id + ".received.json"), id, duration);
+      return { load: saved ? "" : received ? price(duration, linesRate) : price(duration, speechRate + linesRate),
+        refresh: price(duration, speechRate + linesRate), regroup: price(duration, linesRate) };
+    }
     if (job) return { error: "字幕を生成中です。" };
     job = { id, controller: new AbortController(), stage: "準備中" };
     try {

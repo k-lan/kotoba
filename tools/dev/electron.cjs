@@ -4,7 +4,9 @@ const { appendFileSync } = require("node:fs");
 const { join } = require("node:path");
 
 const { app, session } = electron;
-const { library, path, live, hidden, site, phone, errors } = JSON.parse(process.env.KOTOBA_DEV);
+const { library, path, live, hidden, site, phone, size, errors } = JSON.parse(process.env.KOTOBA_DEV);
+const [width, height] = size?.split("x").map(Number) ?? [];
+const bounds = size && { width, height };
 let { BrowserWindow } = electron;
 let window;
 
@@ -24,7 +26,7 @@ function hide() {
   app.setActivationPolicy("accessory");
   BrowserWindow = class extends BrowserWindow {
     constructor(options) {
-      super({ ...options, show: false, focusable: false, opacity: 0, skipTaskbar: true });
+      super({ ...options, ...bounds, show: false, focusable: false, opacity: 0, skipTaskbar: true });
       this.setIgnoreMouseEvents(true);
       this.setHiddenInMissionControl(true);
       super.showInactive();
@@ -56,7 +58,7 @@ app.whenReady().then(() => {
   redirect("persist:study", "");
   if (!live) redirect("persist:youtube", "/youtube");
   if (!site) return;
-  window = new BrowserWindow(phone ? { width: 390, height: 844 } : { width: 1230, height: 810 });
+  window = new BrowserWindow(bounds ?? (phone ? { width: 390, height: 844 } : { width: 1230, height: 810 }));
   void window.loadURL(site);
 });
 if (!site) {

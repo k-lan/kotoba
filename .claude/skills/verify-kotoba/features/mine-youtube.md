@@ -12,7 +12,7 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 ## How to get to it (user POV)
 
 - Press ⌘2, or choose YouTube in 採集.
-- Paste a link in the top bar.
+- Find the video with YouTube's own search or history. The top bar has no address field.
 
 ## Driving it with control
 
@@ -31,4 +31,4 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - With no caption on screen, `q` opens the editor on the last five seconds instead of saving.
 - The stand-in page has no YouTube controls, ads or navigation. Use `--live` for those, and say so in the report.
 - Captions come from a fake yt-dlp unless `--live` is set.
-- AI字幕 needs a paid provider and can't be tested here.
+- AI字幕 and 再生成 upload audio and cost money as soon as they are chosen. Never choose them. The estimate beside them is safe to check.

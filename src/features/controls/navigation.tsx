@@ -8,6 +8,20 @@ const destinations = [
   { to: "/mine", label: "採集", id: "mine" },
   { to: "/words", label: "単語帳", id: "language" },
 ];
+const destinationStyle =
+  "flex min-h-10 items-center rounded-full px-3 text-[15px] whitespace-nowrap text-subtle transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-oak aria-[current=page]:font-semibold aria-[current=page]:text-ink";
+
+export function Destinations({ current, go }: { current: string; go: (to: string) => void }) {
+  return (
+    <div className="-ml-3 flex h-11 items-center gap-1">
+      {destinations.map(({ to, label }) => (
+        <button key={to} type="button" className={destinationStyle} aria-current={to === current ? "page" : undefined} onClick={() => go(to)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function Navigation({
   text,
@@ -37,7 +51,7 @@ export function Navigation({
                   id={id}
                   onClick={leave}
                   activeOptions={{ exact: true, includeSearch: false }}
-                  className="flex min-h-10 items-center rounded-full px-3 text-[15px] whitespace-nowrap text-subtle transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-oak aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                  className={destinationStyle}
                 >
                   {label}
                 </Link>

@@ -18,7 +18,7 @@ const video = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Sampl
 
 const { values, positionals: [kind = "app"] } = parseArgs({
   allowPositionals: true,
-  options: { live: { type: "boolean" }, hidden: { type: "boolean" }, phone: { type: "boolean" } },
+  options: { live: { type: "boolean" }, hidden: { type: "boolean" }, phone: { type: "boolean" }, size: { type: "string" } },
 });
 const dir = await mkdtemp(join(tmpdir(), "kotoba-app-"));
 const state = resolve(".build/control");
