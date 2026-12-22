@@ -20,7 +20,7 @@ export function TermText({ word, reading, meaning, className = "" }: { word: str
 
 export function WordsLoading() {
   return (
-    <Loading className="divide-y divide-ink/10">
+    <Loading>
       {["確認", "食べる", "準備", "暖かい", "経験", "説明", "届く", "厚い"].map((word) => (
         <div key={word} className="flex items-center">
           <div className={"flex " + wordRow}>
@@ -41,13 +41,9 @@ export function WordsLoading() {
 export function ExpressionsLoading() {
   return (
     <Loading>
-      <div className="flex items-center gap-1 pb-3 text-sm text-subtle">
-        {["リスト", "練習候補"].map((title) => (
-          <span key={title} className="flex min-h-9 items-center gap-1.5 px-3.5">{title} <Placeholder text="0" /></span>
-        ))}
-      </div>
+      <div className="flex min-h-10 items-center gap-1.5 pb-3 text-sm font-medium text-subtle">練習候補 <Placeholder text="0" /></div>
       <div className="mb-2 h-11 rounded-full bg-surface" />
-      <div className="divide-y divide-ink/10">
+      <div>
         {["It might rain later today.", "I was about to leave.", "That reminds me of home.", "I should have told you."].map((text) => (
           <div key={text}>
             <div className="flex items-start gap-4 px-2 py-3.5">

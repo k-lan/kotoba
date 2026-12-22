@@ -60,7 +60,7 @@ export function Results({
 }) {
   const observe = useViews(hits, query, source, trackViews ? record : undefined, offset);
   return (
-    <ul className="divide-y divide-ink/8" ref={observe}>
+    <ul ref={observe}>
       {hits.map((hit, i) => {
         const { word, path } = hit;
         return (

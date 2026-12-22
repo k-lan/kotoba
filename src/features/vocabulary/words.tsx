@@ -196,15 +196,15 @@ export function Words({
         />
       </div>}
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2 px-1 text-xs text-subtle">
-        {([["語彙", counts.estimate], ["聞き取り", counts.heard]] satisfies [string, number][]).map(([name, n]) => (
+        {external === undefined && ([["語彙", counts.estimate], ["聞き取り", counts.heard]] satisfies [string, number][]).map(([name, n]) => (
           <span key={name} className="flex items-baseline gap-2">
-            <strong className={"font-card font-normal leading-none text-oak tabular-nums " + (external === undefined ? "text-3xl" : "text-5xl sm:text-6xl")}>
+            <strong className={"font-card text-3xl leading-none font-normal text-oak tabular-nums"}>
               <RollingNumber value={ready ? n : undefined} reserve="0,000" failed={!ready && !waiting} />
             </strong>
             {name}
           </span>
         ))}
-        <span id="matches" className="ml-auto min-w-13 self-center text-right tabular-nums">
+        <span id="matches" className={"min-w-13 self-center tabular-nums " + (external === undefined ? "ml-auto text-right" : "mr-auto")}>
           {error ? "取得失敗" : (
             <Placeholder text="0,000件" pending={waiting || (terms.isFetching && !hits.length)}>{count.toLocaleString()}件</Placeholder>
           )}
@@ -311,7 +311,7 @@ export function Words({
           </div>
         )}
         {shown.extra.length > 0 && (
-          <ul aria-label="言えなかった表現の単語" className="divide-y divide-ink/10">
+          <ul aria-label="言えなかった表現の単語">
             {shown.extra.map(term => (
               <ListRow key={key(term)} className="min-h-16 px-1 py-2 wrap-anywhere"
                 onClick={event => access.lookup([term.word,term.reading],event.currentTarget)}>
@@ -362,7 +362,7 @@ export function Words({
           </div>
         )}
         <Crossfade pending={waiting} loading={<WordsLoading />}>
-        <ul key={group + sort} className="divide-y divide-ink/10">
+        <ul key={group + sort}>
           <WordRows words={shown.hits} access={access} status={status} />
         </ul>
         </Crossfade>

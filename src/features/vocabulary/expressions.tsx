@@ -1,9 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BackButton, Button, Crossfade, Input, ListRow, smoothly, wordButton } from "../../ui.tsx";
+import { BackButton, Button, Crossfade, Input, ListRow, smoothly, Toggle, wordButton } from "../../ui.tsx";
 import { key, label, normalize, wordsQuery } from "./data.ts";
 import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
-import { FileArrowUpIcon } from "@phosphor-icons/react/FileArrowUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
@@ -17,8 +16,6 @@ type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
 
 const styleLabels = { casual: "タメ口", polite: "丁寧語", alternative: "別の言い方" };
 const field = "w-full rounded-panel bg-canvas p-3 text-base outline-oak placeholder:text-subtle";
-const tab =
-  "min-h-9 rounded-full px-3.5 text-sm text-subtle hover:text-ink aria-pressed:bg-surface aria-pressed:text-ink";
 const heading = "mb-1 text-xs font-medium text-oak";
 
 function matches(entry: Entry, query: string) {
@@ -118,7 +115,6 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const [opened, open] = useState("");
-  const file = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const { terms, candidates } = useMemo(
     () => directory(vocabulary.data?.bySpelling ?? new Map(), entries),
@@ -163,19 +159,6 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
       show(draft.id);
       if (generating) await generate(draft.id);
     });
-  }
-
-  async function importFile(source: File) {
-    if (source.size > 131000) throw new Error("ファイルが大きすぎます。");
-    let records: unknown;
-    try {
-      records = JSON.parse(await source.text());
-    } catch {
-      throw new Error("JSON ファイルを確認してください。");
-    }
-    const { added }: { added: number } = await (await post("save", { entries: records })).json();
-    show("");
-    note(added + "件を追加しました。");
   }
 
   async function remove(id: string) {
@@ -245,7 +228,7 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
                 ))}
               </div>
               <h2 className={heading + " mt-10"}>単語・文型</h2>
-              <ul className="divide-y divide-ink/10">
+              <ul>
                 {suggestions.terms.map((term, i) => (
                   <li key={i} className="flex items-center gap-3 py-2.5">
                     <button
@@ -284,19 +267,10 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
     <section aria-label="言えなかった表現" className="flex h-full flex-col">
       {!!entries.length && (
         <div className="flex items-center gap-1 pb-3">
-          {["リスト", "練習候補"].map((title, i) => (
-            <Button
-              key={title}
-              aria-pressed={practice === !!i}
-              variant="row"
-              size="none"
-              className={tab}
-              onClick={() => show("", !!i)}
-            >
-              {title}
-              <span className="ml-1.5 text-subtle">{i ? candidates.length : entries.length}</span>
-            </Button>
-          ))}
+          <Toggle className="-ml-3" pressed={practice} onPressedChange={(on) => show("", on)}>
+            練習候補
+            <span className="font-normal text-subtle">{candidates.length}</span>
+          </Toggle>
           <Button
             variant="ghost"
             size="sm"
@@ -324,7 +298,7 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
         {practice ? (
           <>
             {!candidates.length && <p className="py-6 text-center text-sm text-subtle">練習候補はまだありません。</p>}
-            <ul className="divide-y divide-ink/10">
+            <ul>
               {candidates.map((term) => (
                 <ListRow
                   key={key(term)}
@@ -362,7 +336,7 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
                 </label>
               )
             )}
-            <ul className="divide-y divide-ink/10">
+            <ul>
               {visible.map((item) => (
                 <ListRow key={item.id} className="items-start gap-4 px-2 py-3.5 wrap-anywhere" onClick={() => show(item.id)}>
                   <span className="min-w-0 flex-1">
@@ -380,27 +354,6 @@ export function Expressions({ lookup }: { lookup: Lookup }) {
             {!visible.length && !!entries.length && (
               <p className="my-6 text-center text-sm text-subtle">{busy ? "読み込み中…" : "該当するメモはありません。"}</p>
             )}
-            <input
-              type="file"
-              hidden
-              ref={file}
-              accept=".json,application/json"
-              onChange={(e) => {
-                const source = e.target.files?.[0];
-                e.target.value = "";
-                if (source) void run(() => importFile(source));
-              }}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mx-auto mt-4 flex w-fit text-subtle"
-              disabled={busy}
-              onClick={() => file.current?.click()}
-            >
-              <FileArrowUpIcon size={18} />
-              JSON を読み込む
-            </Button>
           </>
         )}
       </div>

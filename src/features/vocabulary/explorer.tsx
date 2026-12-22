@@ -136,7 +136,7 @@ export function Entry({
             {message}
           </p>
           <div
-            className="-mx-1 max-h-[40dvh] divide-y divide-ink/10 scroll-fade overflow-y-auto overscroll-contain px-1"
+            className="-mx-1 max-h-[40dvh] scroll-fade overflow-y-auto overscroll-contain px-1"
             key={tab}
           >
             {tab === "用例" ? (

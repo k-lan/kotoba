@@ -378,7 +378,7 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
                 </div>
               </div>
             ) : (
-              <ul className="divide-y divide-ink/8">
+              <ul>
                 {recent
                   ? searches.slice(0, limit).map((s) => (
                       <ListRow key={s.query} className="min-h-15 gap-3 px-1" onClick={() => submit(s.query, "history")}>
