@@ -3,11 +3,12 @@ import { resolve } from "node:path";
 import { previews } from "../../../previews.ts";
 import { studyFixture } from "../study.mjs";
 
-const cf = (...args) => {
-  const { status, stdout } = spawnSync(resolve("node_modules/.bin/cf"), args, { stdio: ["inherit", "pipe", "inherit"], encoding: "utf8" });
+const run = (output, args) => {
+  const { status, stdout } = spawnSync(resolve("node_modules/.bin/cf"), args, { stdio: ["inherit", output, "inherit"], encoding: "utf8" });
   if (status !== 0) throw new Error("cf " + args.slice(0, 3).join(" ") + " failed");
   return stdout;
 };
+const cf = (...args) => run("pipe", args);
 const quote = value => typeof value === "number" ? String(value) : value === null ? "NULL" : "'" + value.replaceAll("'", "''") + "'";
 
 export function sampleRows() {
@@ -24,7 +25,7 @@ export function sampleRows() {
 if (import.meta.main) {
   const id = previews.database;
   if (JSON.parse(cf("d1", "get", id)).name !== "kotoba-preview") throw new Error("Expected kotoba-preview");
-  console.log(cf("d1", "migrations", "apply", id));
+  run("inherit", ["d1", "migrations", "apply", id]);
   const [{ results }] = [JSON.parse(cf("d1", "query", id, "--sql", "SELECT count(*) n FROM cards"))].flat();
   if (results[0].n === 0) {
     cf("d1", "query", id, "--sql", sampleRows().join(";"));
