@@ -8,6 +8,7 @@ Grade due cards one at a time until none are left. The next card appears at once
 - `grade` records もう一度, 難しい, 正解 or 簡単 and moves on.
 - `undo` returns the last card.
 - `finish` shows 復習完了 when the queue is empty.
+- `return` puts a card that becomes due next in line, behind the card on screen.
 - `edit` changes the sentence, target or definition of the current card.
 - `delete` hides the current card for good, until it is restored from 削除したカード.
 - `popup` shows a word's reading, meaning, history and examples. Choose any word in the sentence, target or definition, or select text.
@@ -27,6 +28,7 @@ Preconditions: a new session. The home page shows 5 cards due.
 - **Grade.** `press Space` again for 正解, or `press 1` to `press 4`. The count at the top drops by one.
 - **Undo.** `press Mod+z`. The count goes back up and the same card returns.
 - **Finish.** `press Space`, then `press 4`, once per card, until `wait "復習完了"` succeeds. Always run this step after changing review code: an empty queue has no card and has crashed before.
+- **Return.** `press Space`, then `press 1`, and note the card. Stay on the next card for just over a minute. The count goes up by one and the card on screen, revealed or not, doesn't change. Grade it and the noted card appears next.
 - **Edit.** On an answer, `click "メニュー"`, `click "カードを編集"`, `click "語義" --role textbox`, `type "テスト"`, then `click "完了"`. The answer shows テスト. `go /review` and reveal again to confirm it was saved.
 - **Delete.** On an answer, `click "メニュー"`, then `click "カードを削除"`. The next card appears, the count drops by one and the reviews done today don't change. `press Mod+z` brings the same card back. Delete it again, `go /review` and check it stays gone. See [Menu](menu.md) to restore it.
 - **Pop-up.** On the 朝 answer, `click "朝" --role button --nth 1`. The dialog 単語の読み shows あさ and its meaning. `click "なった" --role button` shows なる, "to become": words beside the card's own word are read with the whole sentence. `click "用例・履歴"` loads its history, which is 記録なし in a new session. `press Escape` closes it.

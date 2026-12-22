@@ -176,6 +176,15 @@ test("new cards are spread through reviews and the order holds while grading", a
   }
 });
 
+test("a card that comes back is ranked ahead of new cards", async t => {
+  const { queue, mined } = setup(t);
+  mined("new");
+  mined("again", { state: 1, reps: 1, last_review: new Date(Date.now() - 61000) });
+  mined("seen", review);
+  const current = await queue();
+  assert.deepEqual([current, ...current.upcoming].map(card => card.id), ["again", "new", "seen"]);
+});
+
 test("known and reject remove one card, bring in another, and undo exactly", async t => {
   const { DB, env, act, queue, one } = setup(t);
   await make(env, 15);
