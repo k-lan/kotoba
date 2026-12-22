@@ -8,7 +8,7 @@ export function Dialog({
   children,
   close,
 }: {
-  id: "statistics" | "words" | "dictionary";
+  id: "statistics" | "words" | "dictionary" | "generated";
   title: string;
   children: ReactNode;
   close: () => void;
@@ -35,7 +35,7 @@ export function Dialog({
         >
           <Panel.Close asChild>
             <Button
-              id={id === "words" ? "exitWords" : id === "dictionary" ? "closeDictionary" : "closeStats"}
+              id={id === "words" ? "exitWords" : id === "dictionary" ? "closeDictionary" : id === "generated" ? "closeGenerated" : "closeStats"}
               aria-label="閉じる"
               variant="ghost"
               size="icon"

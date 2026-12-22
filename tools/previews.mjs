@@ -10,8 +10,8 @@ const { status } = spawnSync(resolve("node_modules/.bin/cf"), ["build", "--mode"
 });
 assert.equal(status, 0);
 assert.equal(read("config.json").buildContext.isPreview, true);
-const { env, previewUrls, workersDev } = read("workers/default/worker.config.json");
-assert.deepEqual([previewUrls, workersDev], [false, false]);
+const { env, previewUrls, workersDev, triggers = [] } = read("workers/default/worker.config.json");
+assert.deepEqual([previewUrls, workersDev, triggers], [false, false, []]);
 assert.deepEqual(Object.fromEntries(Object.entries(env).map(([name, value]) => [name, value.secretName ?? value.type])), {
   ASSETS: "assets",
   ANTHROPIC_KEY: "ANTHROPIC_API_KEY",

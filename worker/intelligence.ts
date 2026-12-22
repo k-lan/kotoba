@@ -1,3 +1,5 @@
+import { shown } from "./daily.ts";
+
 function key(value: unknown): value is string {
   return typeof value === "string" && !!value.trim() && value.length <= 512;
 }
@@ -85,7 +87,7 @@ export async function insight(db: D1Database, request: Request) {
       .prepare(
         `SELECT DISTINCT c.sentence FROM word_contexts w JOIN contexts c ON c.id=w.context_id
       WHERE w.word_id=? AND (c.card_id IS NULL OR (c.card_id<>? AND c.id=(
-        SELECT id FROM contexts x WHERE x.card_id=c.card_id ORDER BY first_seq DESC,rowid DESC LIMIT 1)))
+        SELECT id FROM contexts x WHERE x.card_id=c.card_id ORDER BY first_seq DESC,rowid DESC LIMIT 1) AND ${shown("c.card_id")}))
       ORDER BY c.sentence LIMIT 5`,
       )
       .bind(id, exclude ?? ""),

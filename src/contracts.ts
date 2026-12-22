@@ -10,6 +10,7 @@ export const api = Object.freeze({
   words: "/api/words",
   wordChoice: "/api/words/choice",
   word: "/api/word",
+  generated: "/api/generated",
   examples: "/api/examples",
   expressions: "/api/expressions",
   translate: "/api/translate",
@@ -29,6 +30,14 @@ export const api = Object.freeze({
 export const wordStates = Object.freeze(["UNKNOWN", "DECK", "KNOWN", "IGNORED"] satisfies ("UNKNOWN" | "DECK" | "KNOWN" | "IGNORED")[]);
 export type WordMark = { word: string; reading: string; status: (typeof wordStates)[number] };
 export type MarkWord = (mark: WordMark) => Promise<void>;
+
+export type GeneratedAction =
+  | { action: "state" | "make" | "celebrated" }
+  | { action: "switch"; on: boolean }
+  | { action: "known" | "reject"; id: string }
+  | { action: "restore"; eventId: string };
+export type GeneratedCard = { id: string; ja: string; target: string; definition: string; audio: string };
+export type GeneratedState = { on: boolean; ready: GeneratedCard[] };
 
 export type StudyPath = (typeof api)[keyof typeof api];
 export const maxCardBytes = 8 * 1024 ** 2;

@@ -31,6 +31,8 @@ interface Props {
   canEdit: boolean;
   observe: (kind: string, data: object) => void;
   grade: (index: number, elapsed: number, evidence: object) => void;
+  remove: ((action: "known" | "reject") => void) | undefined;
+  fresh: boolean;
   undo: () => void;
   back: () => void;
   edit: (after: Fields) => Promise<void>;
@@ -81,6 +83,8 @@ export function Review({
   canUndo,
   observe,
   grade,
+  remove,
+  fresh,
   undo,
   back,
   edit,
@@ -217,7 +221,7 @@ export function Review({
           size="icon"
           onClick={undo}
           disabled={!canUndo}
-          aria-label="直前の評価を取り消す"
+          aria-label="直前の操作を取り消す"
         >
           <ArrowUUpLeftIcon size={22} weight="bold" />
         </Button>
@@ -381,7 +385,15 @@ export function Review({
         )}
       </article>
       {shown && !draft && (
-        <footer className="ui-enter flex w-full shrink-0 items-center justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <footer className="ui-enter flex w-full shrink-0 flex-col items-center gap-2 px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+          {remove && (
+            <div id="generatedActions" className="flex gap-1">
+              {fresh && (
+                <Button variant="ghost" size="sm" disabled={saving} onClick={() => remove("known")}>知っている</Button>
+              )}
+              <Button variant="ghost" size="sm" disabled={saving} onClick={() => remove("reject")}>却下</Button>
+            </div>
+          )}
           <div
             id="ratings"
             className="flex w-full max-w-120 gap-1.5 max-[360px]:text-sm [&_small]:block [&_small]:font-normal [&_small]:opacity-80"

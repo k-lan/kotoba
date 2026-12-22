@@ -5,6 +5,7 @@ import type * as React from "react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import {
+  Switch as SwitchPrimitive,
   Toggle as TogglePrimitive,
   ToggleGroup as ToggleGroupPrimitive,
   Dialog as Panel,
@@ -284,6 +285,21 @@ export function Input({ className, ...props }: React.ComponentProps<"input">) {
       )}
       {...props}
     />
+  );
+}
+
+export function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {
+  return (
+    <SwitchPrimitive.Root
+      data-slot="switch"
+      className={cn(
+        "inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-track p-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-oak/60 data-[state=checked]:bg-leaf",
+        className,
+      )}
+      {...props}
+    >
+      <SwitchPrimitive.Thumb className="size-6 rounded-full bg-white transition-transform data-[state=checked]:translate-x-5" />
+    </SwitchPrimitive.Root>
   );
 }
 

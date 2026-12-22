@@ -176,14 +176,26 @@ Full videos and subtitles from local files stay on this computer. Saving sends t
 
 The mining model uses seconds for cues, clip bounds and frame times. A source supplies a duration and a cancellable capture function. The desktop app prepares MKVs for playback and capture. YouTube link parsing lives in the mining feature. Caption retrieval and conversion live in `tools/mining/youtube.mjs`. The desktop YouTube player in `src/youtube` uses the same editor, vocabulary annotator and card creation API. Its preload communicates with the main process through Electron IPC. The app entry point connects Vocabulary, Mining and Study. The Worker stores a card's media in one pack using the existing range reader. The initial card context uses the existing trigger from migration 0007.
 
+## Generated cards
+
+Kotoba can write listening cards for common words that aren't in the deck yet. This is off until **メニュー → 自動作成カード → 復習に加える** is turned on.
+
+- **Words** come from the 10,000 most frequent words, most frequent first. The build writes the list to `assets/frequency.json` using `tools/frequency.mjs`. `tools/skipped-words.txt` lists names, places and fragments to leave out. Known, ignored and mined words are skipped when a card is made.
+- **Cards** are ordinary rows with IDs starting `gen-`. Claude writes the sentence, the meaning comes from the dictionary and Azure reads it aloud. `worker/sentence.ts` rejects a sentence if any word other than the target isn't known. After three rejected attempts the word waits a day. After three such days it is dropped.
+- **Timer:** while the switch is on, the production Worker checks every hour and keeps 30 cards ready, making at most 15 per run to stay under the Azure limit of 20 requests a minute. **5枚作成** makes cards at any time, including while the switch is off.
+- **Daily limit:** 15 new cards a day from 4 a.m. in Japan. Mined cards count first and are never held back. Generated cards pause while more than 150 reviews are due.
+- **知っている** marks the word known. **却下** removes the card. Both can be undone. A rejected word gets one different sentence, then is dropped.
+
+Turning the switch off hides every generated card and stops the timer's work. Turning it back on restores the cards with their progress. Review history and words marked known stay as they are. No migration is needed. The switch, rejections and failures are rows in `observations`.
+
 ## Provider keys
 
 Every provider key lives in one place: **Cloudflare dashboard → Secrets Store**, in the account that owns the **kotoba** Worker. Secrets Store never shows a value again after saving. Keep the originals with each provider or in a password manager. Never put a value in the repository, a chat, a command or a log.
 
 | Secret name | Worker binding | Used for |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | `ANTHROPIC_KEY` | Missed expressions and sample sentences |
-| `AZURE_SPEECH_KEY` | `AZURE_KEY` | Generated subtitles and sample audio |
+| `ANTHROPIC_API_KEY` | `ANTHROPIC_KEY` | Missed expressions, generated cards and sample sentences |
+| `AZURE_SPEECH_KEY` | `AZURE_KEY` | Generated subtitles, generated cards and sample audio |
 | `GEMINI_API_KEY` | `GEMINI_KEY` | Reserved for subtitle word splitting |
 
 `cloudflare.config.ts` holds the store ID and the bindings. Neither is secret. `AZURE_SPEECH_REGION` is a plain text binding there. Worker code reads keys only through `readKey` in `worker/keys.ts`.
@@ -191,7 +203,7 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 ### How each environment gets a key
 
 - **Production** reads Secrets Store through its bindings.
-- **Local tools** never receive a key. `pnpm samples` starts a helper on `127.0.0.1:8788` that calls the `Samples` export of the deployed Worker through a remote binding. The binding needs a Cloudflare sign-in for this account. `Samples` has no public route. It accepts one standard Japanese voice with up to 120 characters, or one word to write a sentence for.
+- **Local tools** never receive a key. `pnpm samples` starts a helper on `127.0.0.1:8788` that calls the `Samples` export of the deployed Worker through a remote binding. The binding needs a Cloudflare sign-in for this account. `Samples` has no public route. It accepts up to 120 characters to speak, or one word to write a sentence for. Each clip uses Keita, Daichi or Naoki at random.
 - **`pnpm dev`, tests and GitHub Actions** use no real keys. Tests use the value `synthetic`.
 - **Previews** bind the same three secrets from the same store. See [Previews](#previews).
 - **Mac app** calls the production Worker with its Kotoba session.
@@ -234,7 +246,7 @@ Anthropic and Azure must never bill separately. The account settings enforce thi
 - **Live check:** with `pnpm samples` running, this uses a few characters of the free Azure allowance and saves the audio. An error is saved as JSON.
 
 ```sh
-curl -H 'Content-Type: application/json' -d '{"text":"こんにちは。","voice":"ja-JP-NanamiNeural"}' -o private/voice.mp3 http://127.0.0.1:8788/
+curl -H 'Content-Type: application/json' -d '{"text":"こんにちは。"}' -o private/voice.mp3 http://127.0.0.1:8788/
 ```
 
 ## Hosting

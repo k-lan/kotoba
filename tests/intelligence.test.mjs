@@ -10,7 +10,7 @@ const migration = (name) => readFileSync("migrations/" + name + ".sql", "utf8");
 function setup() {
   const db = database();
   const sql = db.sql;
-  sql.exec(migration("0001_study") + migration("0005_lookup"));
+  sql.exec(migration("0001_study") + migration("0003_fsrs") + migration("0005_lookup"));
   sql.exec(`INSERT INTO vocabulary VALUES ('a','雨','あめ',''),('b','人気','にんき',''),('c','人気','ひとけ','');
     INSERT INTO cards(id,sentence,target,created_ms) VALUES ('1','雨です','雨',0),('2','人気がない','人気',0);
     INSERT INTO lookup_details VALUES ('1','[[["雨","あめ"],"です"],[["雨","あめ"]]]');

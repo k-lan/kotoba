@@ -30,19 +30,23 @@ test("saved expressions still load when the store is unavailable", async t => {
   assert.deepEqual(await response.json(), []);
 });
 
-test("speech accepts only short text and a standard Japanese voice", async () => {
+test("speech accepts only short text and randomizes between the chosen voices", async t => {
   let call;
   const send = async (url, options) => { call = { url, options }; return new Response("audio"); };
-  assert.equal(new TextDecoder().decode(await speak(config, "猫 & <犬>", "ja-JP-NanamiNeural", send)), "audio");
+  assert.equal(new TextDecoder().decode((await speak(config, "猫 & <犬>", send)).audio), "audio");
   assert.equal(call.url, "https://westus2.tts.speech.microsoft.com/cognitiveservices/v1");
   assert.equal(call.options.headers["Ocp-Apim-Subscription-Key"], "synthetic");
   assert.match(call.options.body, /猫 &amp; &lt;犬&gt;/);
-  for (const [text, voice] of [["", "ja-JP-NanamiNeural"], ["あ".repeat(121), "ja-JP-NanamiNeural"],
-    ["猫", "en-US-AvaNeural"], ["猫", 'ja-JP-Nanami"/>'], ["猫", "ja-JP-Nanami:DragonHDLatestNeural"], ["猫", "ja-JP-Sakura:MAI"], [null, "ja-JP-NanamiNeural"]])
-    await assert.rejects(speak(config, text, voice, assert.fail));
-  await assert.rejects(speak({}, "猫", "ja-JP-NanamiNeural", assert.fail), /not configured/);
-  await assert.rejects(speak({ ...config, AZURE_SPEECH_REGION: "evil.test/" }, "猫", "ja-JP-NanamiNeural", assert.fail), /not configured/);
-  await assert.rejects(speak(config, "猫", "ja-JP-NanamiNeural", async () => new Response("detail", { status: 401 })), /^Error: Speech request failed \(401\)$/);
+  const random = t.mock.method(Math, "random");
+  for (const [value, voice] of [[0, "Keita"], [0.34, "Daichi"], [0.999, "Naoki"]]) {
+    random.mock.mockImplementation(() => value);
+    assert.equal((await speak(config, "猫", send)).voice, "ja-JP-" + voice + "Neural");
+    assert.ok(call.options.body.includes('<voice name="ja-JP-' + voice + 'Neural">'));
+  }
+  for (const text of ["", "あ".repeat(121), null]) await assert.rejects(speak(config, text, assert.fail));
+  await assert.rejects(speak({}, "猫", assert.fail), /not configured/);
+  await assert.rejects(speak({ ...config, AZURE_SPEECH_REGION: "evil.test/" }, "猫", assert.fail), /not configured/);
+  await assert.rejects(speak(config, "猫", async () => new Response("detail", { status: 401 })), /^Error: Speech request failed \(401\)$/);
 });
 
 test("sentence requests reject oversized input before calling Claude", async () => {
@@ -57,7 +61,7 @@ test("the local helper refuses web pages and other hosts", async () => {
     samples.fetch(new Request(url, { method: "POST", headers, body }), env);
   const json = { "Content-Type": "application/json" };
   assert.equal((await send("http://localhost:8787/", json)).status, 200);
-  assert.equal((await send("http://localhost:8787/", json, '{"text":"猫","voice":"ja-JP-NanamiNeural"}')).headers.get("Content-Type"), "audio/mpeg");
+  assert.equal((await send("http://localhost:8787/", json, '{"text":"猫"}')).headers.get("Content-Type"), "audio/mpeg");
   assert.equal((await send("http://localhost:8787/", { ...json, Origin: "https://example.com" })).status, 403);
   assert.equal((await send("http://example.com/", json)).status, 403);
   assert.equal((await send("http://localhost:8787/", { "Content-Type": "text/plain" })).status, 405);

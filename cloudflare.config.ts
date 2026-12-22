@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./.build/worker/index.mjs" with { type: "cf-worker" };
 
 const storeId = "7016387a4d884e99862f72cd739027c2";
@@ -29,5 +29,6 @@ export default defineConfig(({ isPreview }) => ({
     domains: ["fluffest.com"],
     assets: { runWorkerFirst: true, htmlHandling: "none" },
     env: isPreview ? shared : production,
+    triggers: isPreview ? [] : [triggers.scheduled({ schedule: "17 * * * *" })],
   },
 }));

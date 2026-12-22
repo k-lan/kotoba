@@ -15,7 +15,7 @@ import {
 } from "@tanstack/react-router";
 import { DesktopBar } from "./features/desktop/index.ts";
 import { LoadingRows } from "./ui.tsx";
-import { Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";
+import { Celebration, Dialog, HomePanel, Login, Lookup, Menu, Navigation } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
@@ -23,6 +23,7 @@ import {
   interval,
   mediaQuery,
   loadRecentCards,
+  loadGenerated,
   loadStats,
   statsQuery,
   useStudy,
@@ -53,6 +54,7 @@ const home = createRoute({ getParentRoute: () => root, path: "/", component: Hom
 const review = createRoute({ getParentRoute: () => root, path: "/review", component: Study });
 const Stats = lazy(loadStats);
 const Week = lazy(loadWeek);
+const GeneratedCards = lazy(loadGenerated);
 const Dictionary = lazy(loadDictionary);
 const RecentCards = lazy(loadRecentCards);
 const Mining = lazy(() => import("./features/mining/index.ts"));
@@ -81,7 +83,7 @@ const session = crypto.randomUUID();
 function useShell() {
   const reviewing = useRouterState({ select: (s) => s.location.pathname === "/review" });
   const study = useStudy(reviewing);
-  const [dialog, open] = useState<"words" | "statistics">();
+  const [dialog, open] = useState<"words" | "statistics" | "generated">();
   const [search, setSearch] = useState("");
   const [dictionary, showDictionary] = useState<{ term: string; hit?: Hit }>();
   const [word, select] = useState<{ detail: readonly string[]; anchor: HTMLElement }>();
@@ -169,6 +171,7 @@ function useShell() {
       showDictionary({ term });
     },
     stats: () => open("statistics"),
+    generated: () => open("generated"),
     refresh: study.refresh,
     logout: study.logout,
     requestShake,
@@ -247,10 +250,14 @@ function Shell() {
         <Outlet />
       </main>
       {dialog && (
-        <Dialog id={dialog} title={dialog === "statistics" ? "統計" : "単語帳"} close={close}>
+        <Dialog id={dialog} title={dialog === "statistics" ? "統計" : dialog === "generated" ? "自動作成カード" : "単語帳"} close={close}>
           {dialog === "statistics" ? (
             <Suspense fallback={<LoadingRows />}>
               <Stats card={study.card} busy={study.busy} />
+            </Suspense>
+          ) : dialog === "generated" ? (
+            <Suspense fallback={<LoadingRows rows={4} />}>
+              <GeneratedCards play={actions.pronounce} refresh={study.refresh} />
             </Suspense>
           ) : (
             <Vocabulary />
@@ -365,7 +372,7 @@ function Mine() {
 
 function Home() {
   const {
-    study: { card, refresh, busy, error },
+    study: { card, refresh, busy, error, celebrated },
   } = usePage();
   function start() {
     if (card?.due === 0) {
@@ -392,6 +399,7 @@ function Home() {
       <Suspense fallback={null}>
         <RecentCards />
       </Suspense>
+      {card?.celebrate && <Celebration close={() => void celebrated()} />}
     </HomePanel>
   );
 }
@@ -423,6 +431,8 @@ function Study() {
       canUndo={!!last}
       observe={observe}
       grade={(index, ms, data) => study.grade(index, ms, { ...data, session })}
+      remove={card?.note && card.id.startsWith("gen-") ? study.remove : undefined}
+      fresh={card?.revision === 0}
       undo={undo}
       back={back}
       edit={study.edit}

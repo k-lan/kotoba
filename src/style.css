@@ -138,3 +138,13 @@
 @keyframes grade-fade { from, 28% { opacity: .65; } to { opacity: 0; } }
 
 .grade-feedback.correct { left: 88%; }
+
+.confetti {
+  opacity: 0;
+  @media (prefers-reduced-motion: no-preference) { animation: confetti 3s linear 3 both; }
+}
+@keyframes confetti {
+  from { opacity: 1; transform: translateY(0) rotate(0); }
+  80% { opacity: 1; }
+  to { opacity: 0; transform: translateY(28rem) rotate(720deg); }
+}
