@@ -11,8 +11,8 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 
 ## How to get to it (user POV)
 
-- Press ⌘2, or choose YouTube in 採集.
-- Find the video with YouTube's own search or history. The top bar has no address field.
+- Choose YouTube in 採集. After that, 採集 or ⌘2 returns to it until 動画ファイル in the top bar closes it.
+- Find the video with YouTube's own search or history. The top bar's search is for words, and typing in it leaves YouTube for 単語帳.
 
 ## Driving it with control
 

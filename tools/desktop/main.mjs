@@ -36,7 +36,7 @@ async function start() {
   const settings = { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true };
   const win = new BrowserWindow({
     title: "復習", width: 1230, height: 810, minWidth: 780, minHeight: 560,
-    backgroundColor: "#000000", titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 20 },
+    backgroundColor: "#000000", titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 27 },
     webPreferences: { ...settings, preload: join(__dirname, "local.cjs") },
   });
   const local = win.webContents;
@@ -203,8 +203,9 @@ async function start() {
     { label: "ファイル", submenu: [{ role: "close" }] },
     { role: "editMenu" },
     { label: "表示", submenu: [
-      { label: "学習", accelerator: "CmdOrCtrl+1", click: () => navigate("study") },
-      { label: "YouTube", accelerator: "CmdOrCtrl+2", click: () => navigate("youtube") },
+      ...[["今日", "/"], ["採集", "/mine"], ["単語帳", "/words"]].map(([label, to], i) => ({
+        label, accelerator: "CmdOrCtrl+" + (i + 1), click: () => { if (!login) local.send("tab", to); },
+      })),
       { role: "togglefullscreen" },
     ] },
     { role: "windowMenu" },

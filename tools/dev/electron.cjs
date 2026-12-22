@@ -46,6 +46,9 @@ function record(text) {
 
 app.on("web-contents-created", (_, contents) => {
   contents.on("console-message", ({ level, message, sourceId }) => {
+    const item = message.startsWith("kotoba-menu:") && message.slice(12);
+    if (item) electron.Menu.getApplicationMenu().items.flatMap(({ submenu }) => submenu?.items ?? [])
+      .find(({ label, accelerator }) => item === label || item === accelerator)?.click();
     if (level !== "error" || !sourceId || sourceId.endsWith("/api/word-senses")) return;
     if (!/Error: Transition was (skipped|aborted)/.test(message)) record(message + " " + sourceId);
   });
