@@ -10,7 +10,7 @@ import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
 import { silence } from "./audio.ts";
 import { Button, fadeCopies, Loading, Placeholder, smoothly, useWindowKey } from "../../ui.tsx";
-import { Japanese, WordLink } from "../../words.tsx";
+import { Japanese } from "../../words.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
 interface Props {
@@ -41,9 +41,9 @@ interface Props {
 }
 
 function Sentence({ text, tokens }: { text: string; tokens: (string | string[])[] | undefined }) {
-  return alignWords(cleanText(text), tokens).map((part, i) =>
-    typeof part === "string" ? <Japanese key={i} text={part} /> : <WordLink key={i} detail={part}>{part[0]}</WordLink>,
-  );
+  const clean = cleanText(text);
+  const known = alignWords(clean, tokens).map((part) => typeof part === "string" ? { text: part } : { text: part[0] ?? "", detail: part });
+  return <Japanese text={clean} known={known} />;
 }
 
 const card = "article:not([data-copy]), footer:not([data-copy])";

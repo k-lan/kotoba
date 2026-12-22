@@ -1,4 +1,4 @@
-import { api, loadAsset, type SplitLines, type WordQuestion } from "../../contracts.ts";
+import { api, japaneseText, loadAsset, type SplitLines, type WordPiece, type WordQuestion } from "../../contracts.ts";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { annotator } from "./annotate.ts";
@@ -41,9 +41,15 @@ export const splitLines = lazily(async () => {
   return createSplitter(stems);
 });
 
-const lexicon = () => import("./lexicon.ts");
-export const readSentence = async (text: string) => (await lexicon()).readSentence(text);
-export const findWord = async (text: string, reading?: string) => (await lexicon()).findWord(text, reading);
+export async function readSentence(text: string, split: SplitLines = splitLines): Promise<WordPiece[]> {
+  const lines = await split(text.split(/(?<=\n)/), []);
+  return lines.flat().map(({ text, word, lemma = "" }) => ({
+    text,
+    detail: /\p{Script=Han}/u.test(text) || word && japaneseText.test(text) && !/^[ぁ-ゖ]$/.test(text)
+      ? [text, "", "", "", "", lemma] : undefined,
+  }));
+}
+export const findWord = async (text: string, reading?: string) => (await import("./lexicon.ts")).findWord(text, reading);
 
 const askSenses = (questions: WordQuestion[]) => post<(number | null)[]>(api.wordSenses, questions);
 

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { arrange, japaneseText, type Furigana, type WordDetail, type WordPiece } from "./contracts.ts";
+import { arrange, japaneseText, overlay, type Furigana, type WordDetail, type WordPiece } from "./contracts.ts";
 import { wordButton } from "./ui.tsx";
 
 type Meaning = { written: string; reading: string; meaning: string };
@@ -107,7 +107,7 @@ export function WordLink({ detail, children }: { detail: WordDetail; children: R
   );
 }
 
-export function Japanese({ text }: { text: string | readonly Furigana[] }) {
+export function Japanese({ text, known }: { text: string | readonly Furigana[]; known?: readonly WordPiece[] }) {
   const words = useContext(WordContext);
   const furigana = typeof text === "string" ? [{ text }] : text;
   const plain = furigana.map((part) => part.text).join("");
@@ -118,7 +118,7 @@ export function Japanese({ text }: { text: string | readonly Furigana[] }) {
     staleTime: Infinity,
     networkMode: "always",
   });
-  return arrange(plain, data, furigana).map(({ detail, parts }, i) => {
+  return arrange(plain, known ? overlay(data ?? [], known) : data, furigana).map(({ detail, parts }, i) => {
     const content = parts.map((part, j) => part.reading ? <ruby key={j}>{part.text}<rt>{part.reading}</rt></ruby> : part.text);
     return detail ? <WordLink key={i} detail={detail}>{content}</WordLink> : content;
   });

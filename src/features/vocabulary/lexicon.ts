@@ -56,27 +56,28 @@ async function readPart(text: string): Promise<Hit[]> {
   return tokens.flatMap(({ word, text, path }) => (word ? [{ word, path, surface: text }] : []));
 }
 
-export async function readSentence(text: string) {
-  const { tokens } = await readText(text, options);
-  return tokens.map(({ text, word, alternatives }) => {
-    if (!word || /^[ぁ-ゖ]$/.test(text)) return { text, detail: !word && /\p{Script=Han}/u.test(text) ? [text, ""] : undefined };
-    const certain = alternatives.every((other) => other.word.reading === word.reading);
-    return { text, detail: [text, certain ? word.reading : "", "", "", "", word.written === text ? "" : word.written] };
-  });
-}
-
-async function usualReading(text: string) {
+async function everyday(text: string) {
   const page = await loadAsset<{ words: Record<string, [string, string]> }>("dict/" + (text.charCodeAt(0) % 128)).catch(() => undefined);
-  return page && Object.hasOwn(page.words, text) ? page.words[text]?.[0] : undefined;
+  return page && Object.hasOwn(page.words, text) ? page.words[text] : undefined;
 }
 
-export async function findWord(text: string, reading = "") {
+export async function findWord(text: string, reading = ""): Promise<Pick<Word, "written" | "reading" | "meaning"> | null> {
   const query = text.normalize("NFKC").trim();
   const hits = query ? await exact(query) : [];
-  const first = hits[0]?.word;
+  const words = hits.map(({ word }) => word);
+  const [first] = words;
   if (!first) return null;
-  const known = reading || (hits.some(({ word }) => word.reading !== first.reading) && await usualReading(first.written)) || first.reading;
-  return hits.find(({ word }) => foldKana(word.reading) === foldKana(known))?.word ?? first;
+  const spoken = words.filter((word) => foldKana(word.reading) === foldKana(reading));
+  if (spoken.length === 1 || words.length === 1 || (!reading && first.kinds.includes("k"))) return spoken[0] ?? first;
+  const term = hits[0]?.path.length ? first.written : query;
+  const usual = await everyday(term);
+  if (!usual) return spoken[0] ?? first;
+  const [sound, meaning] = usual;
+  if (reading && foldKana(sound) !== foldKana(reading)) return spoken[0] ?? first;
+  const [gloss = ""] = meaning.split(";");
+  const match = words.find((word) => foldKana(word.reading) === foldKana(sound) && word.meaning.startsWith(gloss));
+  if (!match) return { written: term, reading: sound, meaning };
+  return first.common && !match.common ? first : match;
 }
 
 export async function search(text: string): Promise<Hit[]> {

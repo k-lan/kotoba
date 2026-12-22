@@ -56,6 +56,36 @@ export type WordDetail = readonly string[];
 export type WordPiece = { text: string; detail?: WordDetail | undefined };
 export type Furigana = { text: string; reading?: string | undefined };
 
+export function overlay(pieces: readonly WordPiece[], known: readonly WordPiece[]) {
+  const starts = new Map<number, WordPiece>();
+  let at = 0;
+  for (const piece of pieces) {
+    starts.set(at, piece);
+    at += piece.text.length;
+  }
+  const result: WordPiece[] = [];
+  at = 0;
+  for (const part of known) {
+    const end = at + part.text.length;
+    if (part.detail) result.push(part);
+    else {
+      let rest = "";
+      for (let i = at; i < end;) {
+        const piece = starts.get(i);
+        if (piece && piece.text.length && i + piece.text.length <= end) {
+          if (rest) result.push({ text: rest });
+          rest = "";
+          result.push(piece);
+          i += piece.text.length;
+        } else rest += part.text[i++ - at] ?? "";
+      }
+      if (rest) result.push({ text: rest });
+    }
+    at = end;
+  }
+  return result;
+}
+
 export function arrange(text: string, pieces: readonly WordPiece[] | undefined, furigana: readonly Furigana[]) {
   const spans: { start: number; end: number; reading: string }[] = [];
   let end = 0;
