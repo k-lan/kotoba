@@ -63,17 +63,17 @@ async function vocabulary(db: D1Database, words: Entry[]) {
   return { known, unknown, rejected, left, open: left.filter(([word]) => !waiting.has(word)) };
 }
 
-async function save(env: Env, entry: Entry, attempt: number, written: { ja: string; en: string }, clip: { audio: ArrayBuffer; voice: string }) {
+async function save(env: Env, entry: Entry, attempt: number, ja: string, clip: { audio: ArrayBuffer; voice: string }) {
   const [word, reading, meaning] = entry;
   const { DB, MEDIA } = env;
   const id = "gen-" + await digest(word + "\n" + attempt);
   const token = crypto.randomUUID();
   const pack = "mining/" + token;
-  const definition = (reading === word ? "" : reading + "\n") + meaning + "\n\n" + written.en.trim();
+  const definition = (reading === word ? "" : reading + "\n") + meaning;
   await MEDIA.put("v1/" + pack, clip.audio);
   try {
     await DB.batch([
-      ...cardRows(DB, id, { ja: written.ja, target: word, definition, audio: id + ".mp3" }, "listening", "generated",
+      ...cardRows(DB, id, { ja, target: word, definition, audio: id + ".mp3" }, "listening", "generated",
         { token, voice: clip.voice, targetReading: reading }, 1),
       DB.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,0,?)").bind(id + ".mp3", pack, clip.audio.byteLength),
     ]);
@@ -125,7 +125,7 @@ export async function make(env: Env, limit = perRun) {
       try {
         const { written, reason } = await compose(entry);
         if (written) {
-          await save(env, entry, rejected.get(word)?.length ?? 0, written, await speak(voice, written.ja));
+          await save(env, entry, rejected.get(word)?.length ?? 0, written.ja, await speak(voice, written.ja));
           result.made++;
         } else {
           await event(DB, crypto.randomUUID(), "generatedFailed", { word, reason }).run();

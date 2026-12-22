@@ -193,12 +193,14 @@ The Mac app stores answers in `word-senses.json` in its data folder, keyed by a 
 Kotoba can write listening cards for common words that aren't in the deck yet. This is off until **メニュー → 自動作成カード → 復習に加える** is turned on.
 
 - **Words** come from the 10,000 most frequent words, most frequent first. The build writes the list to `assets/frequency.json` using `tools/frequency.mjs`. `tools/skipped-words.txt` lists names, places and fragments to leave out. Known, ignored and mined words are skipped when a card is made.
-- **Cards** are ordinary rows with IDs starting `gen-`. Claude writes the sentence, the meaning comes from the dictionary and Azure reads it aloud. `worker/sentence.ts` rejects a sentence if any word other than the target isn't known. After three rejected attempts the word waits a day. After three such days it is dropped.
+- **Cards** are ordinary rows with IDs starting `gen-`. Claude writes the sentence, the meaning comes from the dictionary and Azure reads it aloud. The card shows the target's reading and meaning, with no translation of the sentence, because the target is the only unknown word. `worker/sentence.ts` rejects a sentence if any word other than the target isn't known. After three rejected attempts the word waits a day. After three such days it is dropped.
 - **Timer:** while the switch is on, the production Worker checks every hour and keeps 30 cards ready, making at most 15 per run to stay under the Azure limit of 20 requests a minute. **5枚作成** makes cards at any time, including while the switch is off.
 - **Daily limit:** 15 new cards a day from 4 a.m. in Japan. Mined cards count first and are never held back. Generated cards pause while more than 150 reviews are due.
 - **知っている** marks the word known. **却下** removes the card. Both can be undone. A rejected word gets one different sentence, then is dropped.
 
-Turning the switch off hides every generated card and stops the timer's work. Turning it back on restores the cards with their progress. Review history and words marked known stay as they are. No migration is needed. The switch, rejections and failures are rows in `observations`.
+Turning the switch off hides every generated card and stops the timer's work. Turning it back on restores the cards with their progress. Review history and words marked known stay as they are. The switch, rejections and failures are rows in `observations`.
+
+`migrations/0014_generated_translation.sql` removes the sentence translation from cards made before this change. Apply it to the live database after deploying, so no card made in between keeps one. It leaves edited meanings alone and can be run again safely.
 
 ## Provider keys
 
