@@ -33,3 +33,4 @@ Preconditions: any session. The library knows 朝 and 雨.
 
 - Translation and phrase suggestions need a provider key and show an error here.
 - `go` reloads the page. Use `click` to test moving between pages.
+- `open web` serves styles before they are minified, and minifying has broken a fade before. After changing `src/scroll-fade.css` or a scroll animation, run `./run check`, then load `.build/web/assets/index-*.css` into the page with `eval` and look at the list at rest and scrolled.

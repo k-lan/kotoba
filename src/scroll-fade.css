@@ -1,19 +1,19 @@
 .scroll-fade, .scroll-fade-end {
-  mask-image: linear-gradient(transparent, #000 40px), linear-gradient(#000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(transparent, #000 24px), linear-gradient(#000 calc(100% - 24px), transparent);
   mask-repeat: no-repeat;
   mask-composite: intersect;
-  mask-position: 0 -40px, 0 0;
-  mask-size: 100% calc(100% + 40px);
+  mask-position: 0 -24px, 0 0;
+  mask-size: 100% calc(100% + 24px);
 }
 
 @supports (animation-timeline: scroll()) {
   .scroll-fade, .scroll-fade-end {
-    animation: fade-start linear both, fade-end linear both;
+    animation: fade-start 1ms linear both, fade-end 1ms linear both;
     animation-timeline: scroll(self);
-    animation-range: 0 40px, calc(100% - 40px) 100%;
+    animation-range: 0 24px, calc(100% - 24px) 100%;
   }
   .scroll-fade-end { animation-name: none, fade-end; }
 }
 
 @keyframes fade-start { to { mask-position: 0 0, 0 0; } }
-@keyframes fade-end { from { mask-size: 100% calc(100% + 40px), 100% 100%; } }
+@keyframes fade-end { from { mask-size: 100% calc(100% + 24px), 100% 100%; } }

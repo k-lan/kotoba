@@ -142,13 +142,13 @@
   @apply sticky top-0 z-10;
   &::after {
     content: "";
-    @apply pointer-events-none absolute inset-x-0 top-full h-8;
+    @apply pointer-events-none absolute inset-x-0 top-full h-6;
     background-color: inherit;
     mask-image: linear-gradient(#000, transparent);
     @supports (animation-timeline: scroll()) {
-      animation: fade-under linear both;
+      animation: fade-under 1ms linear both;
       animation-timeline: scroll();
-      animation-range: 0 2rem;
+      animation-range: 0 24px;
     }
   }
 }
