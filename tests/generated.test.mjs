@@ -243,6 +243,27 @@ test("unused and rejected sentences never appear as examples, and mining the sam
   assert.ok(word);
 });
 
+test("each hourly run logs what it did", async t => {
+  const lines = [];
+  for (const level of ["log", "error"]) t.mock.method(console, level, line => lines.push(line));
+  const { env, behavior, act } = setup(t);
+  const run = async () => { lines.length = 0; await refill(env); return [...lines]; };
+  assert.deepEqual(await run(), ["Hourly cards: switched off"]);
+  await act({ action: "switch", on: true });
+  const { sentence } = behavior;
+  const skipped = words[3][0];
+  behavior.sentence = word => word === skipped ? written("公園を見た。", "公園 を 見た/見る") : sentence(word);
+  assert.deepEqual(await run(), [`No generated card for ${skipped}: length or characters`, "Hourly cards: 14 made, 1 failed, 14 of 30 waiting"]);
+  await run();
+  assert.deepEqual(await run(), ["Hourly cards: 1 made, 0 failed, 30 of 30 waiting"]);
+  assert.deepEqual(await run(), ["Hourly cards: 0 made, 0 failed, 30 of 30 waiting"]);
+  env.DB.sql.exec("UPDATE schedules SET revision=1");
+  env.AZURE_KEY = undefined;
+  lines.length = 0;
+  await assert.rejects(refill(env));
+  assert.equal(lines.at(-1), "Hourly cards stopped: Provider keys are not configured");
+});
+
 test("bad sentences are retried with the problem word, then skipped for the day", async t => {
   const { env, calls, behavior, one, packs } = setup(t, [["の", "の", "particle", []], words[0]]);
   behavior.sentence = word => written("校長が" + word + "を見た。", "校長 が " + word + " を 見た/見る");

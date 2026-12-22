@@ -83,11 +83,14 @@ async function save(env: Env, entry: Entry, attempt: number, ja: string, clip: {
   }
 }
 
+async function waiting(db: D1Database) {
+  return await db.prepare(`SELECT count(*) n FROM cards c JOIN schedules s ON s.card_id=c.id WHERE ${usable}`).first<number>("n") ?? 0;
+}
+
 export async function make(env: Env, limit = perRun) {
   const { DB } = env;
   const result = { made: 0, failed: 0 };
-  const spare = await DB.prepare(`SELECT count(*) n FROM cards c JOIN schedules s ON s.card_id=c.id WHERE ${usable}`).first<number>("n") ?? 0;
-  const count = Math.min(limit, ready - spare);
+  const count = Math.min(limit, ready - await waiting(DB));
   if (count <= 0) return result;
   const response = await env.ASSETS.fetch(new URL("https://assets.local/assets/frequency.json"));
   if (!response.ok) throw new Error("Word list unavailable");
@@ -129,6 +132,7 @@ export async function make(env: Env, limit = perRun) {
           result.made++;
         } else {
           await event(DB, crypto.randomUUID(), "generatedFailed", { word, reason }).run();
+          console.log(`No generated card for ${word}: ${reason}`);
           result.failed++;
         }
       } catch (error) {
@@ -143,7 +147,14 @@ export async function make(env: Env, limit = perRun) {
 }
 
 export async function refill(env: Env) {
-  if (await enabled(env.DB)) await make(env);
+  try {
+    if (!await enabled(env.DB)) return console.log("Hourly cards: switched off");
+    const { made, failed } = await make(env);
+    console.log(`Hourly cards: ${made} made, ${failed} failed, ${await waiting(env.DB)} of ${ready} waiting`);
+  } catch (error) {
+    console.error("Hourly cards stopped: " + (error instanceof Error ? error.message : "unknown"));
+    throw error;
+  }
 }
 
 async function state(db: D1Database) {
