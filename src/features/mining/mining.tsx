@@ -9,6 +9,7 @@ import type { Annotate, Save, UndoCreation } from "./model.ts";
 
 interface Props {
   markWord: MarkWord;
+  dictionary: (term: string) => void;
   annotate: Annotate | undefined;
   split: SplitLines;
   refine: SplitLines;
@@ -17,7 +18,7 @@ interface Props {
   children: ReactNode;
 }
 
-export function Mining({ markWord, annotate, split, refine, save, undo, children }: Props) {
+export function Mining({ markWord, dictionary, annotate, split, refine, save, undo, children }: Props) {
   const [movie, setMovie] = useState<LocalVideo>();
   const [external, setExternal] = useState<{ id: string; file: File }>();
   function attach(file?: File) {
@@ -115,6 +116,7 @@ export function Mining({ markWord, annotate, split, refine, save, undo, children
             split={split}
             refine={refine}
             markWord={markWord}
+            dictionary={dictionary}
             busy={busy}
             close={reset}
             report={report}

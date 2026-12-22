@@ -82,7 +82,11 @@ async function start() {
       },
     },
     senses: join(app.getPath("userData"), "word-senses.json"),
-    root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, notify: (event = "created") => local.send(event),
+    root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, 
+    notify(event = "created", value) {
+      if (event === "dictionary") navigate("study");
+      local.send(event, value);
+    },
   });
   app.once("will-quit", () => {
     service.subtitles.cancel();

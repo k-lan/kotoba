@@ -42,6 +42,9 @@ export function useYoutube(opened: () => void) {
     visit(to: string) {
       window.kotoba?.navigate(to === "/mine" && watching.current ? "youtube" : "study");
     },
+    resume() {
+      window.kotoba?.navigate("youtube");
+    },
     leave() {
       watching.current = false;
       window.kotoba?.navigate("study");

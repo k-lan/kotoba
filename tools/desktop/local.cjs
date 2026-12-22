@@ -28,4 +28,5 @@ contextBridge.exposeInMainWorld("kotoba", {
 });
 ipcRenderer.on("created", () => window.dispatchEvent(new Event("kotoba-card-created")));
 ipcRenderer.on("tab", (_, to) => window.dispatchEvent(new CustomEvent("kotoba-tab", { detail: to })));
+ipcRenderer.on("dictionary", (_, term) => window.dispatchEvent(new CustomEvent("kotoba-dictionary", { detail: term })));
 ipcRenderer.on("marked", () => window.dispatchEvent(new Event("kotoba-word-marked")));
