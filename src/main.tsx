@@ -14,8 +14,8 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
-import { DesktopBar } from "./features/desktop/index.ts";
-import { Celebration, Destinations, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
+import { useYoutube, YoutubeAccount, YoutubeTools } from "./features/desktop/index.ts";
+import { Celebration, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
@@ -83,9 +83,13 @@ function usePage() {
 }
 
 const session = crypto.randomUUID();
+const showMiner = () => {
+  if (router.state.location.pathname !== "/mine") void router.navigate({ to: "/mine" });
+};
 function useShell() {
   const reviewing = useRouterState({ select: (s) => s.location.pathname === "/review" });
   const study = useStudy(reviewing);
+  const youtube = useYoutube(showMiner);
   const [dialog, open] = useState<"words" | "statistics" | "generated">();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -139,14 +143,34 @@ function useShell() {
     return listenForShake(() => onShake());
   }, [enabled, reviewing]);
 
+  function find(text: string) {
+    setSearch(text);
+    if (!text === !query) setQuery(text);
+    else smoothly(() => setQuery(text));
+  }
+  async function go(to: string) {
+    await router.navigate({ to });
+    if (router.state.location.pathname !== to) return;
+    dismiss();
+    open(undefined);
+    showDictionary(undefined);
+    find("");
+    youtube.visit(to);
+  }
+  const onTab = useEffectEvent((event: Event) => {
+    if (event instanceof CustomEvent && typeof event.detail === "string") void go(event.detail);
+  });
   const onCreation = useEffectEvent(study.refresh);
   useEffect(function listenForStudyChanges() {
     const refresh = () => onCreation();
+    const tab = (event: Event) => onTab(event);
     window.addEventListener("kotoba-word-marked", refreshWords);
     window.addEventListener("kotoba-card-created", refresh);
+    window.addEventListener("kotoba-tab", tab);
     return () => {
       window.removeEventListener("kotoba-word-marked", refreshWords);
       window.removeEventListener("kotoba-card-created", refresh);
+      window.removeEventListener("kotoba-tab", tab);
     };
   }, []);
 
@@ -184,11 +208,9 @@ function useShell() {
   return {
     search,
     query,
-    find: (text: string) => {
-      setSearch(text);
-      if (!text === !query) setQuery(text);
-      else smoothly(() => setQuery(text));
-    },
+    find,
+    youtube,
+    go,
     dictionary,
     showDictionary,
     observe,
@@ -206,7 +228,7 @@ function useShell() {
 
 function Shell() {
   const page = useShell();
-  const { dialog, open, word, dismiss, release, actions, study, reviewing } = page;
+  const { dialog, open, word, dismiss, release, actions, study, reviewing, youtube } = page;
   const listing = useRouterState({ select: ({ location }) => location.pathname === "/words" && !location.search.tab });
   useBlocker({
     shouldBlockFn: () =>
@@ -219,13 +241,7 @@ function Shell() {
   };
   return (
     <StudyContext.Provider value={page}>
-      {canMine && <DesktopBar>
-        <Destinations current="/mine" go={(to) => {
-          page.find("");
-          void router.navigate({ to });
-          window.kotoba?.navigate("study");
-        }} />
-      </DesktopBar>}
+      {youtube.marker}
       <main
         className={
           "relative mx-auto flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] " +
@@ -246,14 +262,19 @@ function Shell() {
             text={page.search}
             mining={canMine}
             placeholder={listing ? "単語帳を検索" : "単語・文"}
-            leave={() => page.find("")}
+            leave={(to) => {
+              page.find("");
+              youtube.visit(to);
+            }}
+            center={youtube.page?.account ? <YoutubeAccount page={youtube.page} /> : undefined}
             search={(text) => {
               page.find(text);
+              if (youtube.page) youtube.visit("/words");
               if (router.state.location.pathname !== "/words" || router.state.location.search.tab)
                 void router.navigate({ to: "/words", search: { tab: undefined } });
             }}
           >
-            <Menu actions={actions} />
+            {youtube.page ? <YoutubeTools page={youtube.page} leave={youtube.leave} /> : <Menu actions={actions} />}
           </Navigation>
         )}
         <Outlet />
@@ -373,12 +394,13 @@ function Mine() {
 
 function Home() {
   const {
+    go,
     study: { card, refresh, busy, error, celebrated },
   } = usePage();
   const week = useQuery(statsQuery);
   function start() {
     if (card?.due === 0) {
-      if (canMine) void router.navigate({ to: "/mine" });
+      if (canMine) void go("/mine");
       else refresh();
     } else {
       prepareAudio();
