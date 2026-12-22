@@ -107,7 +107,7 @@
   max-width: 88%;
   transform: translateX(-50%);
   color: #fff;
-  font: 600 clamp(20px, 2.6vw, 40px)/1.45 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif;
+  font: 600 clamp(20px, 2.6vw, 40px)/1.45 system-ui, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
   text-align: center;
   text-shadow: 0 2px 12px #000000cc, 0 0 2px #000000;
   text-wrap: balance;
@@ -232,7 +232,7 @@
   gap: 12px;
   min-width: 0;
   padding: 12px 4px 12px 16px;
-  font: 400 17px/1.5 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif;
+  font: 400 17px/1.5 system-ui, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
   text-align: left;
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -358,7 +358,7 @@
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
-.mining-meaning ruby { font: 600 24px/1.5 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif; }
+.mining-meaning ruby { font: 600 24px/1.5 system-ui, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif; }
 .mining-meaning rt { color: var(--oak); font: 13px/1.4 system-ui, sans-serif; }
 .mining-meaning div { margin-top: 4px; color: var(--subtle); }
 .mining-meaning .mining-marks { display: flex; gap: 5px; margin-top: 12px; }
