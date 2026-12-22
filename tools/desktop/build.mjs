@@ -15,15 +15,11 @@ const pieces = {
 };
 await rm(dir, { force: true, recursive: true });
 await mkdir(dir, { recursive: true });
-await build({ ...shared, entryPoints: ["tools/desktop/main.mjs"], outfile: dir + "/main.cjs", plugins: [pieces] });
-const overlayCSS = [
-  await readFile("src/scroll-fade.css", "utf8"),
-  await readFile("src/words.css", "utf8"),
-  await readFile("src/features/mining/mining.css", "utf8"),
-  await readFile("src/youtube/overlay.css", "utf8"),
-].join("\n");
-await build({
-  ...shared, entryPoints: ["tools/desktop/youtube.mjs"], outfile: dir + "/youtube.cjs",
+const main = await build({ ...shared, metafile: true, entryPoints: ["tools/desktop/main.mjs"], outfile: dir + "/main.cjs", plugins: [pieces] });
+const styles = ["src/scroll-fade.css", "src/words.css", "src/features/mining/mining.css", "src/youtube/overlay.css"];
+const overlayCSS = (await Promise.all(styles.map(file => readFile(file, "utf8")))).join("\n");
+const overlay = await build({
+  ...shared, metafile: true, entryPoints: ["tools/desktop/youtube.mjs"], outfile: dir + "/youtube.cjs",
   platform: "browser", minify: true, define: { OVERLAY_CSS: JSON.stringify(overlayCSS) },
 });
 if ((await stat(dir + "/youtube.cjs")).size > 1024 * 1024) throw new Error("Check YouTube preload for bundled dictionary data");
@@ -33,3 +29,9 @@ await cp(".build/web", dir + "/ui", { recursive: true, filter: path => !path.end
 await writeFile(dir + "/package.json", JSON.stringify({
   name: "kotoba", productName: "復習", version: "0.3.1", main: "main.cjs",
 }));
+const bundled = [main, overlay].flatMap(({ metafile }) => Object.values(metafile.outputs))
+  .flatMap(({ inputs }) => Object.keys(inputs).filter(file => inputs[file].bytesInOutput && /^(src|tools|worker)\//.test(file)));
+await writeFile(".build/desktop/sources.json", JSON.stringify([...new Set([
+  ...bundled, ...styles, "src/youtube/player.css", "tools/desktop/local.cjs", "tools/desktop/icon.svg", "tools/desktop/build.mjs", "tools/desktop/package.mjs",
+  "tools/dictionary.mjs", "tools/headwords.mjs", "tools/frequency.mjs", "tools/skipped-words.txt", "pnpm-lock.yaml",
+])].sort()));

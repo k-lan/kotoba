@@ -49,6 +49,14 @@ Open **~/Applications/復習.app**. A packaged launch requests a compatible inte
 
 Run `./run app` for local development with sample data, or `./run desktop` to use the live library. For changes to Electron, its bridge, the YouTube overlay or packaged dictionary, quit the app and run `pnpm desktop:build` on macOS. It packages and ad-hoc signs the native shell for the current CPU, verifies it, installs it in ~/Applications and sends the previous copy to Trash. This personal build has no Developer ID or notarization.
 
+### Updating from inside the app
+
+The installed app checks `main` on GitHub when it opens, when you return to it and every 15 minutes. **アップデート** appears in the top bar when a file inside the Mac app has changed. Website-only changes don't show it, because they arrive the next time the app opens. Choose it to build the new version in the background while you keep working. When the build is ready, **再起動して更新** closes the app, installs the new version, sends the old one to Trash and opens it again. Nothing is installed until then. **再試行** means the build failed and the current app is unchanged. Details are in `update.log` in the app's data folder.
+
+The app builds from its own copy of the repository in `~/Library/Application Support/Kotoba/source`, using this Mac's Git sign-in. It never touches your checkout. An app built from uncommitted or unmerged work never offers an update, since updating would remove that work from it. Run `./run desktop:build` from an up-to-date `main` to turn updates on again.
+
+### Building by hand
+
 Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker outputs, the local dictionary cache under `.build/`, and generated Cloudflare output and types. This leaves dependencies, local extensions, private data and the installed app in place. Run `pnpm check` again before a prebuilt deployment.
 
 `./run desktop` and the packaged app use the live library at `https://fluffest.com`. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.

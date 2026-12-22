@@ -1,6 +1,5 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { packager } from "@electron/packager";
 import { Resvg } from "@resvg/resvg-js";
@@ -19,6 +18,11 @@ for (const size of [16, 32, 128, 256, 512]) {
   }
 }
 execFileSync("iconutil", ["-c", "icns", iconset, "-o", icon]);
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+await writeFile(join(output, "stage/build.json"), JSON.stringify({
+  commit: git("rev-parse", "HEAD"), clean: !git("status", "--porcelain", "--untracked-files=no"),
+  remote: git("config", "--default", "", "--get", "remote.origin.url"), files: JSON.parse(await readFile(join(output, "sources.json"), "utf8")),
+}));
 const { version } = JSON.parse(await readFile("node_modules/electron/package.json", "utf8"));
 const [folder] = await packager({
   name: productName, appBundleId: "com.fluffest.kotoba", dir: join(output, "stage"), out: output,
@@ -27,24 +31,4 @@ const [folder] = await packager({
 const bundle = join(folder, productName + ".app");
 execFileSync("codesign", ["--force", "--deep", "--sign", "-", bundle]);
 execFileSync("codesign", ["--verify", "--deep", "--strict", bundle]);
-const applications = join(homedir(), "Applications");
-await mkdir(applications, { recursive: true });
-const installed = join(applications, productName + ".app");
-const previous = join(folder, "previous.bundle");
-const existing = await lstat(installed).catch(error => {
-  if (error.code !== "ENOENT") throw error;
-});
-if (existing) {
-  const identifier = execFileSync("plutil", ["-extract", "CFBundleIdentifier", "raw", "-o", "-", join(installed, "Contents/Info.plist")], { encoding: "utf8" });
-  if (!existing.isDirectory() || identifier.trim() !== "com.fluffest.kotoba") throw new Error("Unexpected app at " + installed);
-  if (spawnSync("pgrep", ["-x", productName]).status !== 1) throw new Error("Quit " + productName + " before rebuilding.");
-  await rename(installed, previous);
-}
-try {
-  await rename(bundle, installed);
-} catch (error) {
-  if (existing) await rename(previous, installed);
-  throw error;
-}
-if (existing) execFileSync("/usr/bin/trash", [previous]);
-console.log(installed);
+console.log(bundle);

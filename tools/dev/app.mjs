@@ -12,6 +12,7 @@ import { fileResponse } from "../desktop/media.mjs";
 import { answer } from "./http.mjs";
 import { sampleMedia } from "./media.mjs";
 import { sampleLibrary } from "./study.mjs";
+import { sampleUpdate } from "./update.mjs";
 
 const video = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Sample video</title>
 <body style="margin:0;background:#0f0f0f"><div id="movie_player" class="html5-video-player" style="position:relative;width:100vw;height:100vh">
@@ -19,7 +20,7 @@ const video = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Sampl
 
 const { values, positionals: [kind = "app"] } = parseArgs({
   allowPositionals: true,
-  options: { live: { type: "boolean" }, hidden: { type: "boolean" }, phone: { type: "boolean" }, size: { type: "string" }, slow: { type: "boolean" } },
+  options: { live: { type: "boolean" }, hidden: { type: "boolean" }, phone: { type: "boolean" }, size: { type: "string" }, slow: { type: "boolean" }, update: { type: "boolean" } },
 });
 const dir = await mkdtemp(join(tmpdir(), "kotoba-app-"));
 const state = resolve(".build/control");
@@ -60,6 +61,11 @@ async function web() {
 const { origin, close } = await (kind === "app" ? desktop : web)();
 await rm(state, { recursive: true, force: true });
 await mkdir(state, { recursive: true });
+if (values.update) {
+  const { build, commit } = await sampleUpdate(join(dir, "update"), join(state, "updated.log"), 2);
+  await commit({ "main.mjs": "2" });
+  await writeFile(".build/desktop/stage/build.json", JSON.stringify(build));
+}
 const linux = process.platform === "linux";
 const [program, ...before] = linux && !process.env.DISPLAY ? ["xvfb-run", "-a", electron] : [electron];
 const child = spawn(program, [

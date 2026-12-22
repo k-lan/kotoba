@@ -11,12 +11,15 @@ import { SubtitlesIcon } from "@phosphor-icons/react/Subtitles";
 type State = { visible: boolean; account: string; url: string; back: boolean; forward: boolean; loading: boolean };
 type Action = "open" | "study" | "youtube" | "back" | "forward" | "reload" | "toggle" | "external";
 
+type Update = "none" | "available" | "preparing" | "ready" | "failed";
+
 declare global {
   interface Desktop {
     login: () => Promise<boolean>;
     onLogin: (listener: () => void) => () => void;
     navigate: (action: Action, value?: string) => void;
     listen: (update: (state: State) => void) => () => void;
+    updates?: { prepare: () => void; restart: () => void; listen: (update: (state: Update) => void) => () => void };
   }
   interface Window {
     kotoba?: Desktop;
