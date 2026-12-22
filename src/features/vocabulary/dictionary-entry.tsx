@@ -52,22 +52,24 @@ export function Results({
   choose,
   extra,
   trackViews = true,
+  offset = 0,
 }: ListProps & {
   trackViews?: boolean;
+  offset?: number;
   extra?: (hit: Hit) => ReactNode;
 }) {
-  const observe = useViews(hits, query, source, trackViews ? record : undefined);
+  const observe = useViews(hits, query, source, trackViews ? record : undefined, offset);
   return (
     <ul className="divide-y divide-ink/8" ref={observe}>
       {hits.map((hit, i) => {
         const { word, path } = hit;
         return (
-          <li key={word.id + "/" + word.reading} data-rank={i + 1} className={"flex items-center " + rowHighlight}>
+          <li key={word.id + "/" + word.reading} data-rank={offset + i + 1} className={"flex items-center " + rowHighlight}>
             <Button
               variant="row"
               size="none"
               className="min-w-0 flex-1 px-1 py-3"
-              onClick={() => choose(hit, source, i + 1)}
+              onClick={() => choose(hit, source, offset + i + 1)}
             >
               <span className="min-w-0 flex-1 wrap-anywhere">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
