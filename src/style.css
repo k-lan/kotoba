@@ -9,7 +9,7 @@
 @theme inline {
   --default-transition-duration: 180ms;
   --default-transition-timing-function: var(--ease-out);
-  --font-card: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "MS PMincho", Georgia, serif;
+  --font-card: system-ui, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
