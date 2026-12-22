@@ -1,4 +1,4 @@
-import { api, type CardFields, type CardDraft, type SaveResult } from "../../contracts.ts";
+import { api, type CardFields, type CardDraft, type GeneratedAction, type SaveResult } from "../../contracts.ts";
 import { cardForm } from "./card.ts";
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,6 +6,7 @@ import { post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "
 
 export { mediaQuery, statsQuery, type Today };
 export const loadRecentCards = () => import("./recent.tsx");
+export const loadGenerated = () => import("./generated.tsx");
 export const loadStats = () => import("./stats.tsx");
 export const loadWeek = async () => ({ default: (await import("./stats.tsx")).Week });
 
@@ -16,7 +17,7 @@ export function interval(ms: number) {
 }
 
 type RecordGrade = { eventId: string; next?: Today };
-type Undo = { rating: number; before: Today; eventId?: string; at: number };
+type Undo = { rating?: number; before: Today; eventId?: string; at: number };
 
 export function preview(before: Today): Today {
   const [note, ...upcoming] = before.upcoming ?? [];
@@ -149,9 +150,36 @@ export function useStudy(reviewing: boolean) {
       return result.next;
     });
   }
+  function remove(action: "known" | "reject") {
+    const current = client.getQueryData(queue.queryKey);
+    if (!card?.note || editing.isPending || card.id !== current?.id || card.revision !== current.revision) return;
+    const receipt: Undo = { before: current, at: performance.now() };
+    setLast(receipt);
+    change({ ...preview(current), reviewed: current.reviewed }, async () => {
+      const response = await post(api.generated, JSON.stringify({ action, id: card.id } satisfies GeneratedAction));
+      const result: { eventId: string } = await response.json();
+      receipt.eventId = result.eventId;
+      if (action === "known") void client.invalidateQueries({ queryKey: ["words"] });
+      return undefined;
+    });
+  }
+  async function celebrated() {
+    const current = client.getQueryData(queue.queryKey);
+    if (current) client.setQueryData(queue.queryKey, { ...current, celebrate: false });
+    await post(api.generated, JSON.stringify({ action: "celebrated" } satisfies GeneratedAction)).catch(() => undefined);
+  }
   function undo() {
     if (!last || editing.isPending) return;
     setLast(undefined);
+    if (last.rating === undefined) {
+      change(last.before, async () => {
+        if (!last.eventId) throw new Error("操作を取り消せませんでした。");
+        await post(api.generated, JSON.stringify({ action: "restore", eventId: last.eventId } satisfies GeneratedAction));
+        void client.invalidateQueries({ queryKey: ["words"] });
+        return undefined;
+      });
+      return;
+    }
     change(restored(last.before), async () => {
       if (!last.eventId) throw new Error("評価を取り消せませんでした。");
       await post(api.undo, JSON.stringify({ eventId: last.eventId }));
@@ -184,6 +212,8 @@ export function useStudy(reviewing: boolean) {
   return {
     card,
     grade,
+    remove,
+    celebrated,
     undo,
     edit,
     logout,

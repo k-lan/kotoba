@@ -12,6 +12,7 @@ import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { XIcon } from "@phosphor-icons/react/X";
 import { directory, expressionsQuery, key, post, type Entry, type Term } from "./directory.ts";
+import { ExpressionsLoading } from "./loading.tsx";
 import { readSentence } from "./lexicon.ts";
 
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
@@ -194,7 +195,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
     show("");
   }
 
-  if (history.isPending) return <p role="status">読み込み中…</p>;
+  if (history.isPending) return <ExpressionsLoading />;
   if (history.isError && !history.data)
     return <Button onClick={() => void history.refetch()}>表現を再読み込み</Button>;
 
@@ -309,7 +310,7 @@ export default function Expressions({ leave, lookup }: { leave: () => void; look
         <Button size="icon" aria-label="単語帳に戻る" onClick={leave}>
           <CaretLeftIcon size={18} />
         </Button>
-        <h1 className="text-lg font-semibold">言えなかった表現</h1>
+        <h1 className="text-lg leading-5.5 font-semibold">言えなかった表現</h1>
         {!!entries.length && (
           <Button
             variant="ghost"

@@ -1,5 +1,6 @@
 import { maxCardBytes, maxClipMs, undoWindowMs, type Creation, type SaveResult, type SavedCard, type CardPage } from "../src/contracts.ts";
 import { createEmptyCard } from "ts-fsrs";
+import { active } from "./daily.ts";
 
 const types = new Map([
   ["audio/mpeg", "mp3"], ["audio/webm", "webm"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
@@ -64,7 +65,7 @@ async function existingTarget(db: D1Database, target: string, assets: Fetcher, u
   if (!siblings.length) spellings.add(reading);
   return db.prepare(`SELECT o.lemma FROM occurrences o JOIN live_contexts c ON c.id=o.context_id
     JOIN schedules s ON s.card_id=c.card_id
-    WHERE o.position=-1 AND s.suspended=0 AND o.lemma IN (SELECT value FROM json_each(?))
+    WHERE o.position=-1 AND ${active("s")} AND NOT (s.card_id GLOB 'gen-*' AND s.revision=0) AND o.lemma IN (SELECT value FROM json_each(?))
       AND (o.reading='' OR o.reading=?) LIMIT 1`).bind(JSON.stringify([...spellings]),reading).first<string>("lemma");
 }
 

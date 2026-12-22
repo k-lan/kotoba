@@ -1,3 +1,4 @@
+import { shown } from "./daily.ts";
 import { forecasts } from "./study.ts";
 const metrics = `WITH ranked AS (
   SELECT a.word_id,a.rating,a.at_ms,case when a.reveal_ms between 1 and 60000 then a.reveal_ms end ms,
@@ -73,6 +74,18 @@ export async function progress(db: D1Database) {
   return Response.json({ reviews: results });
 }
 
+export async function learned(db: D1Database) {
+  const { results } = await db.prepare(metrics)
+    .all<{ id: string; recent: number; misses: number; hard: number; assisted: number; listeningDays: number }>();
+  const steady = new Set<string>();
+  const struggling = new Set<string>();
+  for (const { id, recent, misses, hard, assisted, listeningDays } of results) {
+    if (listeningDays >= 2 || (recent >= 5 && !misses && !hard && assisted < 2)) steady.add(id);
+    else if (misses || hard) struggling.add(id);
+  }
+  return { steady, struggling };
+}
+
 export async function profile(db: D1Database, request: Request) {
   const { id } = await request.json<{ id: string }>();
   if (typeof id !== "string" || !id || id.length > 512) return new Response(null, { status: 400 });
@@ -86,7 +99,7 @@ export async function profile(db: D1Database, request: Request) {
     SELECT c.id,c.sentence,c.audio,coalesce(c.raw->>'$.title',c.source) source,c.card_id card,r.target,r.mentioned,
       c.raw->>'$.startMs' start,c.raw->>'$.speaker' speaker,
       (SELECT count(*) FROM observations WHERE kind='exposure' AND json_extract(payload,'$.context')=coalesce(c.raw->>'$.id',c.id)) exposures
-    FROM related r JOIN live_contexts c ON c.id=r.context_id
+    FROM related r JOIN live_contexts c ON c.id=r.context_id WHERE ${shown("c.card_id")}
     ORDER BY r.target DESC,r.mentioned DESC,length(c.sentence),c.id LIMIT 100`,
       )
       .bind(id),
@@ -128,7 +141,7 @@ export async function examples(db: D1Database, request: Request) {
       coalesce(c.raw->>'$.title',c.source) source
     FROM json_each(?) ids JOIN contexts c ON c.id=(
       SELECT x.id FROM word_contexts w JOIN live_contexts x ON x.id=w.context_id
-      WHERE w.word_id=ids.value ORDER BY w.position<0 DESC,x.recorded_ms DESC LIMIT 1
+      WHERE w.word_id=ids.value AND ${shown("x.card_id")} ORDER BY w.position<0 DESC,x.recorded_ms DESC LIMIT 1
     )`).bind(JSON.stringify(ids)).all();
   return Response.json(results);
 }

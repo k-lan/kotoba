@@ -17,13 +17,14 @@ export interface Today {
   due: number;
   reviewed: number;
   wake: number | null;
+  celebrate?: boolean;
 }
 
 export async function post(path: StudyPath, body?: string | FormData, priority: RequestPriority = "auto", query = "") {
   const response = await fetch(path + query, {
     method: "POST",
     priority,
-    keepalive: path === api.rate || path === api.undo || path === api.edit,
+    keepalive: path === api.rate || path === api.undo || path === api.edit || path === api.generated,
     body: body ?? null,
   }).catch(() => {
     throw new Error("通信できませんでした。もう一度お試しください。");

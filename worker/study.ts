@@ -1,4 +1,5 @@
 import { fsrs, type Card, type Grade } from "ts-fsrs";
+import { active, dayStart, settle } from "./daily.ts";
 
 interface Row {
   card_id: string;
@@ -22,35 +23,55 @@ async function model(db: D1Database) {
 }
 
 function summaryQuery(db: D1Database, now:number, countDue:boolean) {
-  const start = Math.floor((now+18000000)/86400000)*86400000-18000000;
+  const start = dayStart(now);
   return db.prepare(`SELECT
-    (SELECT min(due_ms) FROM schedules WHERE suspended=0 AND due_ms>?) wake,
+    (SELECT min(due_ms) FROM schedules WHERE ${active()} AND due_ms>?) wake,
     (SELECT count(*) FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL) reviewed
-    ${countDue ? ", (SELECT count(*) FROM schedules WHERE suspended=0 AND due_ms<=?) due" : ""}`)
+    ${countDue ? ", (SELECT count(*) FROM schedules WHERE " + active() + " AND due_ms<=?) due" : ""}`)
     .bind(now,start,...(countDue ? [now] : []));
 }
 
 export async function home(db: D1Database) {
-  return Response.json(await summaryQuery(db, Date.now(), true).first());
+  const now = Date.now();
+  const { wake } = await settle(db, now);
+  const summary = await summaryQuery(db, now, true).first<{ wake: number | null }>();
+  return Response.json({ ...summary, wake: earlier(summary?.wake ?? null, wake) });
+}
+
+function earlier(first: number | null, second: number | null) {
+  return first && second ? Math.min(first, second) : first ?? second;
+}
+
+function spread<T extends { row: Row; fresh: boolean }>(ranked: T[], from: number) {
+  const fresh = ranked.filter(item => item.fresh).values();
+  const others = ranked.filter(item => !item.fresh).values();
+  return ranked.flatMap((_, i) => {
+    const [first, second] = (from + i) % 4 === 3 ? [fresh, others] : [others, fresh];
+    const next = first.next();
+    const { value } = next.done ? second.next() : next;
+    return value ? [value] : [];
+  });
 }
 
 async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>>) {
   const now = new Date();
+  const { slots, wake, celebrate } = await settle(db, +now);
   const [rows, totals] = await db.batch<Row | {wake:number|null;reviewed:number}>([
-    db.prepare("SELECT * FROM schedules WHERE suspended=0 AND due_ms<=? ORDER BY due_ms,card_id").bind(+now),
+    db.prepare("SELECT * FROM schedules WHERE " + active() + " AND due_ms<=? ORDER BY due_ms,card_id").bind(+now),
     summaryQuery(db,+now,false),
   ]);
   const summary = totals?.results[0];
   if (!summary || !("reviewed" in summary)) throw new Error("Missing totals");
-  const ranked: {row:Row;score:number}[] = [];
+  const scored: {row:Row;score:number;fresh:boolean}[] = [];
   for (const row of rows?.results ?? []) {
     if (!("card_id" in row)) continue;
     const card = state(row);
     const score = card.state === 2 ? scheduler.get_retrievability(card, now, false) : -1;
-    ranked.push({ row, score });
+    scored.push({ row, score, fresh: card.state === 0 && row.card_id.startsWith("gen-") });
   }
-  ranked.sort((a,b) => a.score - b.score);
-  const stats = { ...summary, due: ranked.length };
+  scored.sort((a,b) => a.score - b.score);
+  const ranked = spread(scored, summary.reviewed + slots);
+  const stats = { ...summary, due: ranked.length, wake: earlier(summary.wake, wake), ...(celebrate ? { celebrate } : {}) };
   const first = ranked[0]?.row;
   if (!first) return stats;
   const window = ranked.slice(0, 24);
@@ -100,7 +121,7 @@ export async function rate(db: D1Database, request: Request) {
     return new Response(null,{status:400});
   if (![1,2,3,4].includes(rating) || !Number.isInteger(revision)) return new Response(null,{status:400});
   const now = new Date();
-  const row = await db.prepare("SELECT * FROM schedules WHERE card_id=? AND revision=? AND suspended=0 AND due_ms<=?")
+  const row = await db.prepare("SELECT * FROM schedules WHERE card_id=? AND revision=? AND " + active() + " AND due_ms<=?")
     .bind(id,revision,+now).first<Row>();
   if (!row) return new Response(null,{status:409});
   const scheduler = await model(db);
@@ -169,7 +190,7 @@ export async function media(db: D1Database, bucket: R2Bucket, name: string) {
 export async function forecasts(db:D1Database,wordId:string){
   const {results}=await db.prepare(`SELECT s.* FROM word_contexts w
     JOIN live_contexts c ON c.id=w.context_id JOIN schedules s ON s.card_id=c.card_id
-    WHERE w.word_id=? AND w.position=-1 AND s.suspended=0 ORDER BY s.due_ms LIMIT 10`).bind(wordId).all<Row>();
+    WHERE w.word_id=? AND w.position=-1 AND ${active("s")} ORDER BY s.due_ms LIMIT 10`).bind(wordId).all<Row>();
   if(!results.length)return [];
   const scheduler=await model(db);
   const now=new Date();

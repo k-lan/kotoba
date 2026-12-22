@@ -1,5 +1,7 @@
 import { api, pagePaths } from "../src/contracts.ts";
 import { readKey, type StoredKeys } from "./keys.ts";
+import { active } from "./daily.ts";
+import { generated } from "./generated.ts";
 import { quickTranslation, translationModel } from "./translate.ts";
 import { subtitleBreaks, transcribe } from "./subtitles.ts";
 import { chooseWords } from "./words.ts";
@@ -67,11 +69,12 @@ async function route(request: Request, env: Env) {
     if (path === api.word) return insight(DB,request);
     if (path === api.progress) return progress(DB);
     if (path === api.profile) return profile(DB,request);
+    if (path === api.generated) return generated(env, request);
     if (path === api.home) return home(DB);
     if (path === api.stats) return stats(DB);
     if (path === api.today && url.searchParams.has("images")) {
       const { results } = await DB.prepare(`SELECT c.image_key name FROM schedules s JOIN cards c ON c.id=s.card_id
-        WHERE s.suspended=0 AND s.due_ms<=? AND c.image_key<>'' ORDER BY s.due_ms,s.card_id`)
+        WHERE ${active("s")} AND s.due_ms<=? AND c.image_key<>'' ORDER BY s.due_ms,s.card_id`)
         .bind(Date.now()).all<{ name: string }>();
       return Response.json(results.map(r => r.name));
     }

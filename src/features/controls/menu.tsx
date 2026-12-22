@@ -6,6 +6,7 @@ import { ChartBarIcon } from "@phosphor-icons/react/ChartBar";
 import { EqualsIcon } from "@phosphor-icons/react/Equals";
 import { DeviceMobileIcon } from "@phosphor-icons/react/DeviceMobile";
 import { SignOutIcon } from "@phosphor-icons/react/SignOut";
+import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
 import { useRef, useState } from "react";
 import {
@@ -23,6 +24,7 @@ interface Actions {
   wordFirst: boolean;
   switchPrompt: () => void;
   stats: () => void;
+  generated: () => void;
   refresh: () => void;
   logout: () => void;
   requestShake: (() => Promise<boolean>) | undefined;
@@ -90,6 +92,10 @@ export function Menu({ actions, review }: { actions: Actions; review?: ReviewToo
         <DropdownMenuItem id="statsButton" onSelect={actions.stats}>
           <ChartBarIcon />
           統計
+        </DropdownMenuItem>
+        <DropdownMenuItem id="generatedButton" onSelect={actions.generated}>
+          <SparkleIcon />
+          自動作成カード
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={actions.refresh}>
           <ArrowClockwiseIcon />

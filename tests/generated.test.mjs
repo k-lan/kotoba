@@ -1,0 +1,282 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { createEmptyCard, generatorParameters } from "ts-fsrs";
+import { api } from "../src/contracts.ts";
+import { memoryD1 } from "../tools/dev/d1.mjs";
+import { dayStart } from "../worker/daily.ts";
+import { generated, make, refill } from "../worker/generated.ts";
+import { check, normalize } from "../worker/sentence.ts";
+import { create } from "../worker/create.ts";
+import { insight } from "../worker/intelligence.ts";
+import { home, rate, today, undo } from "../worker/study.ts";
+
+const set = (...words) => new Set(words.map(normalize));
+const known = set("毎日", "公園", "友達", "行く", "見る", "食べる", "今", "とても", "楽しい", "人", "多い");
+const unknown = set("開催", "推進", "今朝", "向上");
+const parts = text => text.split(" ").map(part => { const [surface, base] = part.split("/"); return { text: surface, base: base ?? surface }; });
+const written = (ja, words) => ({ ja, en: "A translation.", words: parts(words) });
+const verdict = (ja, words, target = ["祭り"]) => check(written(ja, words), target, known, unknown);
+
+test("a sentence passes only when the target is its one unknown word", () => {
+  assert.deepEqual(verdict("公園の祭りはとても楽しかったです。", "公園 の 祭り は とても 楽しかった/楽しい です"), { ok: true });
+  assert.deepEqual(verdict("友達と祭りに行って食べた。", "友達 と 祭り に 行って/行く 食べた/食べる"), { ok: true });
+  for (const [ja, words] of [
+    ["公園で祭りを開催した。", "公園 で 祭り を 開催 し/する た"],
+    ["今朝は祭りに行った。", "今朝/今 は 祭り に 行った/行く"],
+    ["公園で祭りを見るのは楽しい。", "公園 で 祭り を 見る は 楽しい"],
+    ["公園はとても楽しいです。", "公園 は とても 楽しい です"],
+    ["祭りの祭りは楽しいです。", "祭り の 祭り は 楽しい です"],
+    ["祭りで校長を見たんです。", "祭り で 校長 を 見た/見る ん です"],
+    ["祭りでＡＢを見たんです。", "祭り で ＡＢ を 見た/見る ん です"],
+    ["祭りでとんかつを食べた。", "祭り で とんかつ/する を 食べた/食べる"],
+  ]) assert.equal(verdict(ja, words).ok, false, ja);
+  assert.deepEqual(verdict("公園で祭りを開催した。", "公園 で 祭り を 開催 し/する た").words, ["開催"]);
+});
+
+const words = Array.from({ length: 60 }, (_, i) => {
+  const word = "語" + String.fromCharCode(0x3042 + i) + "物";
+  return [word, "ご" + i, "meaning " + i, []];
+});
+
+function setup(t, list = words) {
+  const DB = memoryD1();
+  t.after(() => DB.sql.close());
+  for (const file of readdirSync("migrations").filter(name => name.endsWith(".sql")).sort())
+    DB.sql.exec(readFileSync("migrations/" + file, "utf8"));
+  DB.sql.prepare("INSERT INTO fsrs_models VALUES('sample','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
+  for (const word of ["公園", "見る"]) DB.sql.prepare("INSERT INTO vocabulary VALUES(?,?,'','KNOWN')").run(word, word);
+  const packs = new Map();
+  const env = {
+    DB, AZURE_SPEECH_REGION: "westus2",
+    ANTHROPIC_KEY: { get: async () => "synthetic" }, AZURE_KEY: { get: async () => "synthetic" },
+    MEDIA: { put: async (key, bytes) => { packs.set(key, bytes); }, delete: async key => { packs.delete(key); } },
+    ASSETS: { fetch: async () => Response.json({ words: list }) },
+  };
+  const calls = { claude: [], azure: 0 };
+  const behavior = { sentence: word => written("公園で" + word + "を見た。", "公園 で " + word + " を 見た/見る"), azure: 200 };
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).includes("tts.speech.microsoft.com")) {
+      calls.azure++;
+      return new Response("audio", { status: behavior.azure });
+    }
+    assert.match(String(url), /^https:\/\/api\.anthropic\.com\//);
+    const body = JSON.parse(options.body);
+    const input = JSON.parse(body.messages.at(-1).content[0].text);
+    calls.claude.push(input);
+    return Response.json({
+      id: "m", type: "message", role: "assistant", model: "fake", stop_reason: "end_turn", stop_sequence: null,
+      content: [{ type: "text", text: JSON.stringify(behavior.sentence(input.word, input)) }],
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+  });
+  const act = async body => {
+    const response = await generated(env, new Request("https://example.org" + api.generated, { method: "POST", body: JSON.stringify(body) }));
+    return response.headers.get("Content-Type")?.includes("json") ? response.json() : response.status;
+  };
+  const queue = async () => (await today(DB)).json();
+  const one = (sql, ...args) => Object.values(DB.sql.prepare(sql).get(...args))[0];
+  const mined = (id, state = {}, target = "") => {
+    const now = new Date(Date.now() - 1000);
+    DB.sql.prepare("INSERT INTO cards(id,sentence,target,created_ms) VALUES(?,?,?,0)").run(id, "例文" + id, target);
+    DB.sql.prepare("INSERT INTO schedules VALUES(?,'reading',0,?,?,0)").run(id, +now, JSON.stringify({ ...createEmptyCard(now), ...state }));
+  };
+  return { DB, env, packs, calls, behavior, act, queue, one, mined };
+}
+const review = { state: 2, stability: 1, difficulty: 5, reps: 1, last_review: new Date(Date.now() - 86400000) };
+
+test("nothing is made or shown until the switch is on, and off hides everything without losing progress", async t => {
+  const { DB, env, act, queue, calls } = setup(t);
+  await refill(env);
+  assert.equal(calls.claude.length, 0);
+  assert.deepEqual(await act({ action: "make" }), { made: 5, failed: 0 });
+  const { on, ready } = await act({ action: "state" });
+  assert.deepEqual([on, ready.length], [false, 5]);
+  assert.equal((await queue()).due, 0);
+  await act({ action: "switch", on: true });
+  const first = await queue();
+  assert.equal(first.due, 5);
+  assert.equal((await rate(DB, { json: () => ({ id: first.id, revision: 0, rating: 3 }) })).status, 200);
+  const saved = DB.sql.prepare("SELECT * FROM schedules ORDER BY card_id").all();
+  await act({ action: "switch", on: false });
+  assert.equal((await queue()).due, 0);
+  assert.equal((await (await home(DB)).json()).due, 0);
+  assert.equal((await rate(DB, { json: () => ({ id: first.upcoming[0].id, revision: 0, rating: 3 }) })).status, 409);
+  assert.deepEqual(DB.sql.prepare("SELECT * FROM schedules ORDER BY card_id").all(), saved);
+  await act({ action: "switch", on: true });
+  assert.equal((await queue()).due, 4);
+});
+
+test("the hourly run fills thirty cards in two runs, then does nothing", async t => {
+  const { env, calls, act, one, packs } = setup(t);
+  await act({ action: "switch", on: true });
+  await refill(env);
+  assert.equal(calls.azure, 15);
+  await refill(env);
+  await refill(env);
+  assert.equal(calls.azure, 30);
+  await refill(env);
+  assert.equal(calls.azure, 30);
+  assert.equal(packs.size, 30);
+  assert.equal(one("SELECT count(DISTINCT target) FROM cards"), 30);
+  assert.equal(one("SELECT count(*) FROM contexts WHERE source='generated' AND raw->>'$.voice' LIKE 'ja-JP-%Neural'"), 30);
+});
+
+test("mined cards come first, fifteen new a day, and a review backlog pauses generated ones", async t => {
+  const { env, act, queue, mined, one, DB } = setup(t);
+  await make(env, 15);
+  await make(env, 15);
+  for (let i = 0; i < 4; i++) mined("mine-" + i);
+  await act({ action: "switch", on: true });
+  assert.equal((await queue()).due, 15);
+  assert.equal(one("SELECT count(*) FROM schedules WHERE card_id GLOB 'gen-*' AND suspended=0"), 11);
+  for (let i = 4; i < 20; i++) mined("mine-" + i);
+  assert.equal((await queue()).due, 20);
+  assert.equal(one("SELECT count(*) FROM schedules WHERE card_id GLOB 'gen-*' AND suspended=0"), 0);
+  DB.sql.exec("UPDATE schedules SET suspended=1 WHERE card_id GLOB 'mine-*'");
+  for (let i = 0; i < 151; i++) mined("old-" + i, review);
+  assert.equal((await queue()).due, 151);
+  DB.sql.exec("UPDATE schedules SET suspended=1 WHERE card_id='old-0'");
+  assert.equal((await queue()).due, 165);
+});
+
+test("new cards are spread through reviews and the order holds while grading", async t => {
+  const { DB, env, act, queue, mined } = setup(t);
+  await make(env, 5);
+  for (let i = 0; i < 19; i++) mined("old-" + i, { ...review, stability: i + 1 });
+  await act({ action: "switch", on: true });
+  let current = await queue();
+  const order = [current, ...current.upcoming].map(card => card.id);
+  assert.deepEqual(order.flatMap((id, i) => id.startsWith("gen-") ? [i] : []), [3, 7, 11, 15, 19]);
+  for (let i = 0; i < 6; i++) {
+    const { next } = await (await rate(DB, { json: () => ({ id: current.id, revision: current.revision, rating: 4 }) })).json();
+    current = next;
+    assert.deepEqual([current, ...current.upcoming].map(card => card.id), order.slice(i + 1));
+  }
+});
+
+test("known and reject remove one card, bring in another, and undo exactly", async t => {
+  const { DB, env, act, queue, one } = setup(t);
+  await make(env, 15);
+  await make(env, 5);
+  await act({ action: "switch", on: true });
+  for (const action of ["known", "reject"]) {
+    const before = await queue();
+    const row = DB.sql.prepare("SELECT * FROM schedules WHERE card_id=?").get(before.id);
+    const { eventId } = await act({ action, id: before.id });
+    const after = await queue();
+    assert.equal(after.due, 15);
+    assert.equal(after.reviewed, 0);
+    assert.equal(after.id, before.upcoming[0].id);
+    assert.equal(one("SELECT count(*) FROM word_marks WHERE status='KNOWN'"), action === "known" ? 1 : 0);
+    assert.equal(await act({ action: "restore", eventId }), 204);
+    assert.deepEqual(DB.sql.prepare("SELECT * FROM schedules WHERE card_id=?").get(before.id), row);
+    assert.equal(one("SELECT count(*) FROM word_marks"), 0);
+    assert.deepEqual((await queue()).id, before.id);
+    assert.equal(await act({ action: "restore", eventId }), 409);
+  }
+  assert.equal(one("SELECT count(*) FROM reviews"), 0);
+});
+
+test("a rejected word gets one different sentence, and a second rejection ends it", async t => {
+  const { env, act, calls, one } = setup(t, words.slice(0, 1));
+  const [word] = words[0];
+  for (let i = 0; i < 2; i++) {
+    await make(env);
+    const { ready } = await act({ action: "state" });
+    assert.equal(ready.length, 1);
+    assert.equal(calls.claude.at(-1).previous.length, i);
+    await act({ action: "reject", id: ready[0].id });
+  }
+  await make(env);
+  assert.equal(calls.claude.length, 2);
+  assert.equal(one("SELECT count(*) FROM cards WHERE target=?", word), 2);
+});
+
+test("unused and rejected sentences never appear as examples, and mining the same word still works", async t => {
+  const { DB, env, act, queue } = setup(t);
+  await make(env, 5);
+  const [word] = words[0];
+  const example = async () => (await (await insight(DB, { json: async () => ({ term: "公園", reading: "" }) })).json()).examples;
+  DB.sql.exec(`INSERT INTO occurrences(context_id,position,surface,lemma,reading) SELECT id,0,'公園','公園','' FROM contexts WHERE source='generated'`);
+  assert.deepEqual(await example(), []);
+  await act({ action: "switch", on: true });
+  const { id } = await queue();
+  assert.equal((await example()).length, 5);
+  await act({ action: "reject", id });
+  assert.equal((await example()).length, 4);
+  await act({ action: "switch", on: false });
+  assert.deepEqual(await example(), []);
+  await act({ action: "switch", on: true });
+  const body = new FormData();
+  body.set("ja", "採集した例文");
+  body.set("target", words[1][0]);
+  body.set("checkTarget", "1");
+  const request = new Request("https://example.org/api/create", { method: "POST", body });
+  request.headers.set("Content-Length", (await request.clone().arrayBuffer()).byteLength);
+  const assets = { fetch: async () => Response.json({ entries: [[1, words[1][0], "ご", [words[1][0]]]] }) };
+  assert.equal((await (await create(DB, env.MEDIA, request, assets)).json()).added, true);
+  const cards = await queue();
+  const ids = [cards, ...cards.upcoming].map(card => card.id);
+  assert.equal(ids.filter(id => id.startsWith("mine-")).length, 1);
+  assert.equal(ids.some(id => DB.sql.prepare("SELECT 1 FROM cards WHERE id=? AND target=? AND id GLOB 'gen-*'").get(id, words[1][0])), false);
+  assert.ok(word);
+});
+
+test("bad sentences are retried with the problem word, then skipped for the day", async t => {
+  const { env, calls, behavior, one, packs } = setup(t, [["の", "の", "particle", []], words[0]]);
+  behavior.sentence = word => written("校長が" + word + "を見た。", "校長 が " + word + " を 見た/見る");
+  assert.deepEqual(await make(env), { made: 0, failed: 1 });
+  assert.deepEqual(calls.claude.map(call => call.avoid), [[], ["校長"], ["校長"]]);
+  await make(env);
+  assert.equal(calls.claude.length, 3);
+  assert.equal(calls.azure + packs.size + one("SELECT count(*) FROM cards"), 0);
+  assert.equal(one("SELECT count(*) FROM observations WHERE kind='generatedFinished'"), 0);
+});
+
+test("a provider outage stops the run and leaves nothing half made", async t => {
+  const log = t.mock.method(console, "error", () => {});
+  const { env, behavior, calls, one, packs, act } = setup(t);
+  behavior.azure = 429;
+  const { made } = await make(env);
+  assert.equal(made, 0);
+  assert.ok(calls.azure <= 7);
+  assert.equal(packs.size + one("SELECT count(*) FROM cards") + one("SELECT count(*) FROM observations"), 0);
+  assert.doesNotMatch(JSON.stringify(log.mock.calls.map(call => call.arguments)), /synthetic/);
+  env.AZURE_KEY = undefined;
+  assert.equal(await act({ action: "make" }), 503);
+});
+
+test("the celebration waits for the last new card and shows once", async t => {
+  const { DB, env, act, queue } = setup(t, words.slice(0, 1));
+  await act({ action: "switch", on: true });
+  await refill(env);
+  const card = await queue();
+  await refill(env);
+  assert.equal((await queue()).celebrate, undefined);
+  const { eventId } = await (await rate(DB, { json: () => ({ id: card.id, revision: 0, rating: 4 }) })).json();
+  assert.equal((await queue()).celebrate, true);
+  assert.equal((await undo(DB, { json: () => ({ eventId }) })).status, 204);
+  assert.equal(await act({ action: "celebrated" }), 204);
+  assert.equal((await queue()).celebrate, undefined);
+});
+
+test("a generated card problem never blocks ordinary reviews", async t => {
+  const log = t.mock.method(console, "error", () => {});
+  const { DB, env, act, queue, mined } = setup(t);
+  await make(env, 5);
+  mined("mine-1");
+  DB.sql.exec("UPDATE contexts SET raw=json_remove(raw,'$.targetReading') WHERE source='generated'");
+  await act({ action: "switch", on: true });
+  assert.equal((await queue()).due, 6);
+  DB.sql.exec("CREATE TRIGGER broken BEFORE UPDATE ON schedules BEGIN SELECT raise(ABORT,'broken'); END");
+  DB.sql.exec("DROP TABLE vocabulary_choices");
+  assert.equal((await queue()).id, "mine-1");
+  assert.equal((await (await home(DB)).json()).due, 6);
+  assert.equal(log.mock.callCount(), 2);
+});
+
+test("the study day starts at four in the morning in Japan", () => {
+  assert.equal(new Date(dayStart(Date.parse("2026-12-22T18:59:00Z"))).toISOString(), "2026-12-21T19:00:00.000Z");
+  assert.equal(new Date(dayStart(Date.parse("2026-12-22T19:00:00Z"))).toISOString(), "2026-12-22T19:00:00.000Z");
+});

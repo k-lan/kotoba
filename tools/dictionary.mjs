@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { headwords, notices } from "./headwords.mjs";
+import { frequencyFile } from "./frequency.mjs";
 import { cachedPages, dictionaryKey } from "./dictionary-cache.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 
@@ -81,6 +82,7 @@ export function dictionary() {
       console.log("Dictionary cache", hit ? "hit" : "miss", pages.size, "pages", Math.round(performance.now()-start) + "ms");
       for (const [name, source] of pages)
         this.emitFile({ type:"asset", fileName:"assets/" + name, source });
+      this.emitFile({ type:"asset", fileName:"assets/frequency.json", source:frequencyFile(pages) });
       this.emitFile({ type:"asset", fileName:"assets/heads/credits.txt", source:notices() });
     },
   };

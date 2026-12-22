@@ -10,7 +10,7 @@ import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
 import { silence } from "./audio.ts";
-import { Button } from "../../ui.tsx";
+import { Button, Placeholder } from "../../ui.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
 type Lookup = (detail: readonly string[], anchor: HTMLElement) => void;
@@ -31,6 +31,8 @@ interface Props {
   canEdit: boolean;
   observe: (kind: string, data: object) => void;
   grade: (index: number, elapsed: number, evidence: object) => void;
+  remove: ((action: "known" | "reject") => void) | undefined;
+  fresh: boolean;
   undo: () => void;
   back: () => void;
   edit: (after: Fields) => Promise<void>;
@@ -81,6 +83,8 @@ export function Review({
   canUndo,
   observe,
   grade,
+  remove,
+  fresh,
   undo,
   back,
   edit,
@@ -217,7 +221,7 @@ export function Review({
           size="icon"
           onClick={undo}
           disabled={!canUndo}
-          aria-label="直前の評価を取り消す"
+          aria-label="直前の操作を取り消す"
         >
           <ArrowUUpLeftIcon size={22} weight="bold" />
         </Button>
@@ -225,13 +229,25 @@ export function Review({
           id="count"
           className="mr-auto rounded-full px-2 py-1 whitespace-nowrap text-subtle tabular-nums max-[420px]:px-1 max-[420px]:text-xs"
         >
-          <span className="max-[420px]:sr-only">残り</span>{due}枚
+          <span className="max-[420px]:sr-only">残り</span>{loading ? <Placeholder text="000" /> : due}枚
         </span>
         {children(shown ? { begin, disabled: !canEdit } : undefined)}
       </header>
       {loading && (
-        <div className="m-auto grid w-2/3 max-w-80 justify-items-center gap-4" role="status" aria-label="読み込み中">
-          <span className="skeleton h-5 w-full" /><span className="skeleton h-5 w-2/3" />
+        <div className="flex w-full flex-1 flex-col items-center px-[min(5vw,40px)] pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]" role="status" aria-label="読み込み中…">
+          {wordFirst ? (
+            <span className="my-auto font-card text-[clamp(30px,10vw,54px)] leading-snug"><Placeholder text="確認する" /></span>
+          ) : (
+            <>
+              <div className="my-auto grid justify-items-center gap-2">
+                <div className="flex h-14 items-center gap-[5px] text-oak/40">
+                  {Array.from({ length: 6 }, (_, i) => <span key={i} className="size-[3px] rounded-full bg-current" />)}
+                </div>
+                <div className="grid h-11 w-[min(16rem,68vw)] items-center"><span className="skeleton h-1.5" /></div>
+              </div>
+              <span className="grid size-11 place-items-center"><span className="skeleton size-6" /></span>
+            </>
+          )}
         </div>
       )}
       <article
@@ -381,7 +397,15 @@ export function Review({
         )}
       </article>
       {shown && !draft && (
-        <footer className="ui-enter flex w-full shrink-0 items-center justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <footer className="ui-enter flex w-full shrink-0 flex-col items-center gap-2 px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+          {remove && (
+            <div id="generatedActions" className="flex gap-1">
+              {fresh && (
+                <Button variant="ghost" size="sm" disabled={saving} onClick={() => remove("known")}>知っている</Button>
+              )}
+              <Button variant="ghost" size="sm" disabled={saving} onClick={() => remove("reject")}>却下</Button>
+            </div>
+          )}
           <div
             id="ratings"
             className="flex w-full max-w-120 gap-1.5 max-[360px]:text-sm [&_small]:block [&_small]:font-normal [&_small]:opacity-80"

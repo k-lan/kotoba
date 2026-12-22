@@ -18,6 +18,19 @@ function examples(db) {
   }
 }
 
+function waiting(db) {
+  for (const [i, [ja, target, definition]] of [
+    ["この本はとても厚いです。", "厚い", "あつい\nthick\n\nThis book is very thick."],
+    ["みんなで部屋を暖かく保つ。", "保つ", "たもつ\nto keep; to maintain\n\nWe all keep the room warm."],
+    ["駅の付近に店が多い。", "付近", "ふきん\nneighbourhood; vicinity\n\nThere are many shops near the station."],
+  ].entries()) {
+    const id = "gen-sample" + i;
+    db.sql.prepare("INSERT INTO cards(id,sentence,target,definition,created_ms) VALUES(?,?,?,?,?)").run(id, ja, target, definition, i);
+    db.sql.prepare("INSERT INTO schedules VALUES(?,'listening',0,1,?,1)").run(id, JSON.stringify(createEmptyCard(new Date(1))));
+    db.sql.prepare("UPDATE contexts SET source='generated' WHERE id=?").run(id);
+  }
+}
+
 export function studyFixture({ sample = false, modelConfig = {} } = {}) {
   const bindings = Object.fromEntries(Object.entries(modelConfig).map(([name, value]) =>
     name in stored ? [stored[name], { get: async () => value }] : [name, value]));
@@ -38,6 +51,7 @@ export function studyFixture({ sample = false, modelConfig = {} } = {}) {
       if (sample && file === "0007_intelligence.sql") examples(DB);
       DB.sql.exec(readFileSync("migrations/" + file, "utf8"));
     }
+    if (sample) waiting(DB);
     DB.sql.prepare("INSERT INTO fsrs_models VALUES('sample','FSRS-6',?,'{}')").run(JSON.stringify(generatorParameters().w));
     DB.sql.exec("INSERT INTO owner VALUES(1,'sample','sample',0)");
     DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)")
