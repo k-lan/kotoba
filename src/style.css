@@ -124,6 +124,14 @@
   }
 }
 
+@utility digit {
+  height: 1.5lh;
+  margin-block: -.25lh;
+  overflow-y: clip;
+  mask-image: linear-gradient(transparent, #000 24%, #000 84%, transparent);
+  > * { line-height: 1.5lh; }
+}
+
 @utility roll {
   @media (prefers-reduced-motion: no-preference) {
     animation: roll 700ms cubic-bezier(.2, .8, .2, 1) backwards;

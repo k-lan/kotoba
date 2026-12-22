@@ -55,7 +55,7 @@ export function Placeholder({ text }: { text: string }) {
 function Digits({ text, roll = false }: { text: string; roll?: boolean }) {
   return Array.from(text, (character, i) =>
     /\d/.test(character) ? (
-      <span key={text.length - i} className="h-[1lh] overflow-y-clip">
+      <span key={text.length - i} className="digit">
         <span
           className={"block " + (roll ? "roll" : "")}
           style={{ translate: "0 -" + character + "0%", animationDelay: (text.length - i - 1) * 60 + "ms" }}
