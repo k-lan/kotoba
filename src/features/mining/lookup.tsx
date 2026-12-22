@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { wordStates, type MarkWord, type WordMark } from "../../contracts.ts";
 import { markable, markShortcut, statusNames } from "./marks.ts";
 import type { Lookup } from "./dictionary.ts";
@@ -20,9 +20,9 @@ function selected(anchor: HTMLElement) {
   return row?.contains(range.anchorNode) && row.contains(range.focusNode) ? range.toString().trim() : "";
 }
 
-function Meaning({ click, text, anchor, lookup, close, mark, state, pending, errorMessage }: {
+function Meaning({ click, text, anchor, lookup, close, mark, state, errorMessage }: {
   click: string; text: string; anchor: HTMLElement; lookup: Lookup; close: () => void;
-  mark: (value: WordMark) => void; state: WordMark["status"] | undefined; pending: boolean; errorMessage: string;
+  mark: (value: WordMark) => void; state: WordMark["status"] | undefined; errorMessage: string;
 }) {
   const { data, error, isPending } = useQuery({
     networkMode: "always", queryKey: ["dictionary", text, click], queryFn: () => lookup(text), staleTime: Infinity, gcTime: 0, retry: false,
@@ -53,7 +53,7 @@ function Meaning({ click, text, anchor, lookup, close, mark, state, pending, err
     <ruby>{spelling}{!/^[ぁ-ゖァ-ヺー・]+$/.test(spelling) && <rt>{data?.reading}</rt>}</ruby>
     <div>{isPending ? "…" : error ? "辞書を読み込めませんでした" : data?.meaning ?? "該当なし"}</div>
     {markable(text) && <div className="mining-marks" role="group" aria-label={text + "の状態"}>
-      {wordStates.map((status, i) => <button key={status} type="button" disabled={pending}
+      {wordStates.map((status, i) => <button key={status} type="button"
         aria-pressed={state === status} aria-keyshortcuts={String(i + 1)}
         onClick={() => mark({ word: text, reading, status })}>
         {statusNames[status]}
@@ -75,7 +75,14 @@ export function useMeaning<T>(lookup: Lookup, mark: MarkWord) {
     video?.pause();
     set({ click: crypto.randomUUID(), cue, text, anchor });
   }
-  const update = useMutation({ mutationFn: mark, retry: false, scope: { id: "word-mark" } });
+  const client = useQueryClient();
+  const mutationKey = ["word-mark"];
+  const update = useMutation({
+    mutationKey, mutationFn: mark.save, retry: false, networkMode: "always", scope: { id: "word-mark" },
+    onMutate: mark.preview,
+    onError: (_error, _change, revert) => revert?.(),
+    onSettled: () => { if (client.isMutating({ mutationKey }) === 1) mark.refresh(); },
+  });
   const change = update.variables;
   const failure = update.error?.message ?? "";
   function shortcut(event: KeyboardEvent, container: HTMLElement) {
@@ -90,12 +97,12 @@ export function useMeaning<T>(lookup: Lookup, mark: MarkWord) {
     if (!event.repeat) update.mutate({ word, reading: open?.dataset["reading"] ?? "", status });
     return true;
   }
-  const state = update.isSuccess && change?.word === picked?.text ? change?.status : undefined;
+  const state = !update.isError && change?.word === picked?.text ? change?.status : undefined;
   const popup = picked && <Meaning key={picked.click} click={picked.click} text={picked.text} anchor={picked.anchor}
-    lookup={lookup} close={clear} mark={update.mutate} state={state} pending={update.isPending}
+    lookup={lookup} close={clear} mark={update.mutate} state={state}
     errorMessage={change?.word === picked.text ? failure : ""} />;
   const feedback = !picked && change && <span key={update.submittedAt} className="mark-feedback" role="status">
-    {change.word} · {update.isPending ? "…" : failure || statusNames[change.status]}
+    {change.word} · {failure || statusNames[change.status]}
   </span>;
   return { picked, clear, inspect, popup, shortcut, feedback };
 }

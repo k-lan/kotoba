@@ -1,5 +1,5 @@
 import { queueLookups, startLookupSync } from "./lookup-queue.ts";
-import { api } from "./contracts.ts";
+import { api, type MarkWord } from "./contracts.ts";
 import { Loading, useSearchQuery } from "./ui.tsx";
 import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -33,6 +33,7 @@ import {
   LanguagePage,
   lookupHistory,
   type Hit,
+  previewMark,
   refineLines,
   splitLines,
   useCaptionAnnotator,
@@ -356,6 +357,15 @@ async function refreshWords() {
   await Promise.all([wordsQuery, progressQuery].map(query => client.invalidateQueries({ queryKey: query.queryKey })));
 }
 
+const markWord: MarkWord = {
+  preview: mark => previewMark(client, mark),
+  async save(mark) {
+    const result = await fetch(api.wordChoice, { method: "POST", body: JSON.stringify(mark) });
+    if (!result.ok) throw new Error(result.status === 409 ? "読みを確認してください。" : "保存できませんでした。");
+  },
+  refresh: () => void refreshWords(),
+};
+
 function Mine() {
   const { study } = usePage();
   const annotate = useCaptionAnnotator();
@@ -375,11 +385,7 @@ function Mine() {
         annotate={annotate}
         split={splitLines}
         refine={refineLines}
-        markWord={async mark => {
-          const result = await fetch(api.wordChoice, { method: "POST", body: JSON.stringify(mark) });
-          if (!result.ok) throw new Error(result.status === 409 ? "読みを確認してください。" : "保存できませんでした。");
-          void refreshWords();
-        }}
+        markWord={markWord}
         save={async (draft) => {
           const result = await createCard(draft);
           if (result.added) study.refresh();

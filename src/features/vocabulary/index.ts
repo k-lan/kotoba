@@ -1,7 +1,7 @@
 export type { Hit } from "./lexicon.ts";
-export { wordsQuery } from "./data.ts";
+export { applyMark, wordsQuery, type Marked } from "./data.ts";
 export { Words } from "./words.tsx";
 export { annotator } from "./annotate.ts";
 export { lookupHistory, progressQuery } from "./learning.ts";
 export { DictionaryView, LanguagePage } from "./language.tsx";
-export { refineLines, splitLines, useCaptionAnnotator } from "./queries.ts";
+export { previewMark, refineLines, splitLines, useCaptionAnnotator } from "./queries.ts";
