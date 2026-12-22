@@ -223,14 +223,15 @@ A Preview runs a branch of the app on its own `workers.dev` address. All Preview
 - **Bindings:** `cloudflare.config.ts` returns separate bindings when `isPreview` is true. A Preview gets the three provider keys, `AZURE_SPEECH_REGION`, `AI` and the web assets, plus the preview database and bucket and the preview key. It has no hourly timer. `pnpm check` builds the Preview configuration and fails if a binding is added or the live database or bucket is used.
 - **Addresses:** `previewUrls: true` also gives each production version its own address. The production Worker answers only `https://fluffest.com`, so those return 404.
 - **Shared data:** every branch and computer sees the same cards. Use synthetic data only. A migration applied for one branch affects all of them.
-- Code in a Preview can use the real keys and spends the same allowances. Upload only branches you trust.
+- Code in a Preview can use the real keys and spends the same allowances. Preview builds upload every pushed branch, and its code could reveal those keys, so give push access only to people and agents you trust.
 - A service binding always calls the deployed Worker, so `pnpm samples` reaches production and never a Preview.
 - Don't add keys to **Previews Base** in the dashboard. The bindings come from the configuration file.
 
 #### Cloud agents
 
-A cloud agent (Claude, Cursor, OpenAI or similar) needs one secret, `KOTOBA_PREVIEW_KEY`, saved in that service's own secret settings. Allow `*.workers.dev` if its network is restricted. It needs no passkey and no Cloudflare credentials. Never give an agent a Cloudflare API token for this: a D1 token covers every database in the account, including the live one.
+A cloud agent (Claude, Cursor, OpenAI or similar) needs one secret, `KOTOBA_PREVIEW_KEY`, saved in that service's own secret settings. If its network is restricted, allow only this account's addresses, `*.<account subdomain>.workers.dev`. Anyone can publish on `*.workers.dev`, so never send the key to that whole range. It needs no passkey and no Cloudflare credentials. Never give an agent a Cloudflare API token for this: a D1 token covers every database in the account, including the live one.
 
+- **Claude:** open the project's cloud environment, select **Network secrets → Add secret**, keep **Bearer**, and list only `*.<account subdomain>.workers.dev`. Claude's proxy adds the key to requests, so sessions never see it and browser tests skip the form. For `pnpm dev:shared`, also set `NODE_USE_ENV_PROXY=1` and give `KOTOBA_PREVIEW_KEY` a placeholder value.
 - **API:** `curl -X POST -H "Authorization: Bearer $KOTOBA_PREVIEW_KEY" "$KOTOBA_PREVIEW_URL/api/home"`
 - **Browser tests:** open the Preview and submit the key in the sign-in form.
 - **Local interface:** set `KOTOBA_PREVIEW_URL` to a Preview address and run `pnpm dev:shared`. The interface runs locally and API requests go to that Preview, which uses the shared database. Changes under `worker/` need a pushed branch and its own Preview, or `pnpm dev`.
