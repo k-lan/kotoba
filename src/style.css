@@ -91,7 +91,7 @@
 #desktop + main::before { content: ""; position: fixed; inset: 0 0 auto; height: 68px; pointer-events: none; }
 #desktop + main header:not(#navigation) { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); padding-block: 12px; }
 #desktop + main #navigation { padding-left: 92px; }
-#desktop[hidden] + main:has(#workspace) { padding-top: 44px; }
+#desktop[hidden] + main:has(#workspace) { padding-top: 68px; }
 #desktop:not([hidden]) + main > :not(#navigation) { visibility: hidden; }
 #desktop:not([hidden]) + main > #navigation { display: grid; }
 

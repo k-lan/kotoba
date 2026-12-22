@@ -56,6 +56,8 @@ export function YoutubeAccount({ page }: { page: State }) {
   </span>;
 }
 
+const compact = "max-lg:size-9 max-lg:min-h-0 max-lg:px-0";
+
 export function YoutubeTools({ page, leave }: { page: State; leave: () => void }) {
   const navigate = window.kotoba?.navigate;
   if (!navigate) return null;
@@ -66,10 +68,10 @@ export function YoutubeTools({ page, leave }: { page: State; leave: () => void }
     <Button variant="ghost" size="icon" className="size-9" aria-label="更新" onClick={() => navigate("reload")}><ArrowClockwiseIcon size={18} /></Button>
     {video && <Button id="overlay" variant="ghost" size="icon" className="size-9" aria-label="字幕とカード" title="字幕とカード"
       disabled={page.loading} onClick={() => navigate("toggle")}><SubtitlesIcon size={18} /></Button>}
-    {page.account && <Button size="sm" onClick={() => navigate("external")} title="ブラウザのログイン状態はアプリと共有されません">
-      ブラウザで開く<ArrowSquareOutIcon />
+    {page.account && <Button size="sm" className={compact} onClick={() => navigate("external")} title="ブラウザで開く。ログイン状態はアプリと共有されません">
+      <span className="max-lg:sr-only">ブラウザで開く</span><ArrowSquareOutIcon size={18} />
     </Button>}
-    <Button id="movies" size="sm" className="ml-1 max-lg:size-9 max-lg:min-h-0 max-lg:px-0" title="YouTube を閉じて動画ファイルを開く" onClick={leave}>
+    <Button id="movies" size="sm" className={"ml-1 " + compact} title="YouTube を閉じて動画ファイルを開く" onClick={leave}>
       <FilmStripIcon size={18} className="lg:hidden" />
       <span className="max-lg:sr-only">動画ファイル</span>
     </Button>
