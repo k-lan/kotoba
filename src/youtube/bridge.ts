@@ -5,13 +5,13 @@ type Draft = Parameters<Save>[0];
 type Attachment = { type: string; data: string };
 type Word = { word: string; reading: string; status: string; choice?: "exclude" | "include" };
 export type SubtitleAction = "load" | "regroup" | "refresh" | "cancel" | "status" | "price";
-export type Request = { kind: "subtitles"; id: string; action: SubtitleAction; duration: number } | { kind: "split" | "refine"; texts: string[]; names: readonly string[] } | { kind: "mark"; id: string; mark: WordMark } | {kind: "lookup"; text: string} | { kind: "undoCreation"; receipt: string; source: string } | { kind: "captions"; id: string } | { kind: "words" } | {
+export type Request = { kind: "subtitles"; id: string; action: SubtitleAction; duration: number } | { kind: "split" | "refine"; texts: string[]; names: readonly string[] } | { kind: "mark"; id: string; mark: WordMark } | {kind: "lookup"; text: string} | { kind: "undoCreation"; receipt: string; source: string } | { kind: "captions"; id: string } | { kind: "words" } | { kind: "common" } | {
   kind: "save";
   card: Omit<Draft, "audio" | "image">;
   audio: Attachment;
   image: Attachment;
 };
-export type Reply = { stage: string } | { load: string; refresh: string; regroup: string } | { lines: Token[][] } | { marked: true } | {entry: Entry | null} | { cues: Cue[]; localGrouping?: boolean } | { words: Word[] } | Awaited<ReturnType<Save>> | { removed: boolean } | { error: string };
+export type Reply = { stage: string } | { load: string; refresh: string; regroup: string } | { lines: Token[][] } | { marked: true } | {entry: Entry | null} | { cues: Cue[]; localGrouping?: boolean } | { words: Word[] } | { common: string[] } | Awaited<ReturnType<Save>> | { removed: boolean } | { error: string };
 
 export async function encode(file: File): Promise<Attachment> {
   const reader = new FileReader();

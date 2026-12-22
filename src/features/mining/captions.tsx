@@ -62,7 +62,7 @@ export function useGroup(report: (text: string) => void, start: () => void) {
 
 function words(parts: Parts, colour: boolean) {
   return parts.map((part, i) => (
-    <span key={i} data-term={part.lemma ?? ""} data-unknown={colour && part.unknown ? "" : undefined}>
+    <span key={i} data-term={part.lemma ?? ""} data-unknown={colour && part.unknown ? part.rare ? "rare" : "" : undefined}>
       {part.text}
     </span>
   ));

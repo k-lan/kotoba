@@ -23,7 +23,7 @@ export type Source = {
 
 export type Save = (draft: CardDraft) => Promise<SaveResult>;
 export type UndoCreation = (receipt: string, source?: string) => Promise<boolean>;
-export type Annotate = (tokens: readonly Token[]) => { text: string; unknown: boolean; lemma?: string }[];
+export type Annotate = (tokens: readonly Token[]) => { text: string; unknown: boolean; lemma?: string; rare?: true }[];
 export type Selection = { source: Source; cue: Cue; following: Cue[]; time: number; target: string };
 
 export function validate(clip: Clip, duration: number) {
