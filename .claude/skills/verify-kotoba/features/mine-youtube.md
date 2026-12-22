@@ -28,6 +28,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 
 ## Gotchas
 
+- In the transcript, a click on a word shows its meaning. Only the time beside it jumps. `click` hits the middle of the line, so to jump, click the line, `press Escape`, then `press Enter`.
 - With no caption on screen, `q` opens the editor on the last five seconds instead of saving.
 - The stand-in page has no YouTube controls, ads or navigation. Use `--live` for those, and say so in the report.
 - Captions come from a fake yt-dlp unless `--live` is set.

@@ -26,12 +26,14 @@ export function Destinations({ current, go }: { current: string; go: (to: string
 export function Navigation({
   text,
   mining,
+  placeholder,
   search,
   leave,
   children,
 }: {
   text: string;
   mining: boolean;
+  placeholder: string;
   search: (text: string) => void;
   leave: () => void;
   children: ReactNode;
@@ -71,7 +73,7 @@ export function Navigation({
           type="search"
           autoComplete="off"
           aria-label="検索"
-          placeholder="単語・文"
+          placeholder={placeholder}
           maxLength={1000}
           value={text}
           onChange={(event) => search(event.target.value)}
