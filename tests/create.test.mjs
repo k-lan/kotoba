@@ -242,6 +242,25 @@ test("quick save skips active alternate spellings and the editor can add another
   assert.equal((await add("失礼致します。","致す")).added,true);
 });
 
+test("quick save adds the dictionary reading and meaning, and other saves keep what was typed", async t => {
+  const { dictionaryAssets } = await import("../tools/dev/study.mjs");
+  const db = collection(t);
+  const assets = dictionaryAssets();
+  const add = async (fields, from = assets) => {
+    assert.equal((await (await create(db, {}, await upload(fields), from)).json()).added, true);
+    return db.sql.prepare("SELECT definition FROM cards WHERE sentence=?").get(fields.ja).definition;
+  };
+  assert.equal(await add({ ja: "後から要約を確認する。", target: "要約", checkTarget: "1" }), "ようやく\nsummary; digest");
+  assert.match(await add({ ja: "とてもきれい。", target: "とても", checkTarget: "1" }), /^[a-z(]/);
+  assert.match(await add({ ja: "テレビを見る。", target: "テレビ", checkTarget: "1" }), /^[a-z(]/i);
+  assert.equal(await add({ ja: "単語なし。", target: "", checkTarget: "1" }), "");
+  assert.equal(await add({ ja: "見つからない。", target: "ぬぬぬぬ", checkTarget: "1" }), "");
+  assert.equal(await add({ ja: "手で書いた。", target: "会話", definition: "talk", checkTarget: "1" }), "talk");
+  assert.equal(await add({ ja: "編集で保存。", target: "解説" }), "");
+  const heads = { fetch: async url => String(url).includes("/dict/") ? new Response(null, { status: 500 }) : assets.fetch(url) };
+  assert.equal(await add({ ja: "辞書が落ちた。", target: "用語", checkTarget: "1" }, heads), "");
+});
+
 test("a new card moves its word to learning, never lowers a known one, and undo restores it", async t => {
   const { studyFixture } = await import("../tools/dev/study.mjs");
   const { api } = await import("../src/contracts.ts");

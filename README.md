@@ -65,6 +65,8 @@ The miner groups conjugated forms such as 致します, 食べちゃった and �
 
 Quick save checks a selected word against active card targets when the dictionary can identify it unambiguously. If a card already covers the word, including an alternate spelling, use **E** to intentionally save another context. Vocabulary and listening totals count unambiguous variants of one JMdict entry with the same reading once. Search retains each original spelling and its review history.
 
+Quick save also puts the word's reading and first English meaning on the card, in the same layout as generated cards. The first meaning may not fit the sentence. Correct it with the pencil during review. The meaning stays blank when no word is selected or the dictionary has no entry. Cards saved from the editor keep exactly what you typed.
+
 Saving a card moves its word to **学習中** and lists it in 単語帳 straight away, before the first review. Words already **習得済み** or ignored keep their state. Undoing the save restores the earlier state. A save also lists the words of older unreviewed cards that are missing.
 
 After saving a card, click **取り消す** in the ten-second notification. In the same mining screen or YouTube video, **⌘Z** or **Ctrl+Z** also undoes recent saves, newest first, for up to five minutes per card. The shortcut leaves text editing alone. Duplicates add no undo entry. Undo removes the new card, its schedule, context and captured media. Editing or reviewing a card protects it from removal. Review undo remains separate.
@@ -381,4 +383,4 @@ Word lookups use the analysis for the matching context version. New subtitle imp
 
 ### Mining dictionary
 
-The build groups the first readings and English senses from [@langle/ja](https://www.npmjs.com/package/@langle/ja) and [@langle/ja-en](https://www.npmjs.com/package/@langle/ja-en) by spelling. These adapted data files are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each includes the source credits, including JMdict (EDRDG, Jim Breen and contributors), Wiktionary contributors and Langle's AI-assisted sense edits. The desktop app reads the files locally. Dictionary matches and inflected forms are approximate. English lookups stay in mining and are never copied onto review cards automatically.
+The build groups the first readings and English senses from [@langle/ja](https://www.npmjs.com/package/@langle/ja) and [@langle/ja-en](https://www.npmjs.com/package/@langle/ja-en) by spelling. These adapted data files are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each includes the source credits, including JMdict (EDRDG, Jim Breen and contributors), Wiktionary contributors and Langle's AI-assisted sense edits. The desktop app reads the files locally. Dictionary matches and inflected forms are approximate. Saving with **Q** copies the target's first reading and sense onto the card. Other lookups are never copied.
