@@ -110,8 +110,9 @@ p, h2 { margin: 0; }
 }
 #browser .transcript { width: 100%; height: auto; background: transparent; }
 @container (max-height: 380px) {
-  .subtitle-panel { flex-direction: row; gap: 8px; width: 480px; max-width: 100%; min-height: 0; padding: 8px; }
-  .subtitle-panel > div { flex: 1; min-width: 0; }
+  .subtitle-panel { width: 480px; max-width: 100%; min-height: 0; }
+  .panel-body { flex-direction: row; gap: 8px; padding: 8px; }
+  .panel-body > div { flex: 1; min-width: 0; }
   .subtitle-panel .panel-heading { display: none; }
   .subtitle-panel :is(.panel-option, .panel-row) { flex: none; min-height: 34px; }
 }

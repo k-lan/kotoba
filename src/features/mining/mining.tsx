@@ -81,7 +81,7 @@ export function Mining({ markWord, annotate, split, refine, save, undo, children
     <div
       id="mining"
       aria-busy={busy}
-      className="w-full min-h-0 flex-1 not-has-[#workspace]:scroll-fade overflow-auto px-4 pb-6 sm:px-6"
+      className="w-full min-h-0 flex-1 scroll-fade overflow-auto px-4 pb-6 sm:px-6"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
