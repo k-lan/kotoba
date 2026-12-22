@@ -4,6 +4,7 @@ import { PlayIcon } from "@phosphor-icons/react/Play";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { api, type GeneratedAction, type GeneratedCard, type GeneratedState } from "../../contracts.ts";
 import { Button, Switch } from "../../ui.tsx";
+import { madeMessage } from "./card.ts";
 import { post } from "./queries.ts";
 
 async function send<T>(action: GeneratedAction): Promise<T> {
@@ -65,7 +66,7 @@ export default function GeneratedCards({ play, refresh, loading }: {
     mutationFn: () => send<{ made: number; failed: number }>({ action: "make" }),
     onMutate: () => setMessage(""),
     onError: (error) => setMessage(error.message),
-    onSuccess: ({ made }) => setMessage(made ? made + "枚作成しました。" : "新しいカードはありません。"),
+    onSuccess: (result) => setMessage(madeMessage(result)),
     onSettled: () => state.refetch(),
   });
   if (state.isPending) return loading;

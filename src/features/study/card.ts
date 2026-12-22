@@ -1,5 +1,10 @@
 import type { CardDraft } from "../../contracts.ts";
 
+export function madeMessage({ made, failed }: { made: number; failed: number }) {
+  if (made) return made + "枚作成しました。" + (failed ? failed + "枚は作成できませんでした。" : "");
+  return failed ? "カードを作成できませんでした。もう一度お試しください。" : "新しいカードはありません。";
+}
+
 export function cardForm(draft: CardDraft) {
   const body = new FormData();
   body.set("ja", draft.ja);
