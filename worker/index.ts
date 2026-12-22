@@ -8,7 +8,7 @@ import { subtitleLines, transcribe } from "./subtitles.ts";
 import { chooseWords } from "./words.ts";
 import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
-import { create, dictionaryTarget, savedCards, undoCreation } from "./create.ts";
+import { create, dictionaryTarget, savedCards, studying, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, media, rate, stats, today, undo } from "./study.ts";
@@ -86,7 +86,9 @@ async function route(request: Request, env: Env, guard?: Guard) {
     if (path === api.wordChoice) return chooseWord(DB, request, async term =>
       ASSETS ? (await dictionaryTarget(term, ASSETS, request.url))?.hit[2] ?? "" : "");
     if (path === api.words) {
-      const { results } = await DB.prepare(`SELECT id,term word,reading,coalesce(m.status,source_status) status,m.rowid marked,detail,choice
+      const { results } = await DB.prepare(`SELECT id,term word,reading,
+        CASE WHEN m.status IS NULL AND upper(source_status) NOT IN ('KNOWN','DECK','IGNORED') AND term IN (${studying})
+          THEN 'DECK' ELSE coalesce(m.status,source_status) END status,m.rowid marked,detail,choice
         FROM vocabulary LEFT JOIN lookup_details USING(id)
         LEFT JOIN vocabulary_choices c ON c.word_id=id LEFT JOIN word_marks m ON m.word_id=id ORDER BY term`).all();
       return Response.json(results);

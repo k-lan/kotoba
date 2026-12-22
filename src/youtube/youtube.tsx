@@ -45,10 +45,12 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
     if (!audio || !image) throw new Error("音声と画像が必要です。");
     const reply = await request({ kind: "save", card, audio: await encode(audio), image: await encode(image) });
     if (!("added" in reply)) throw new Error("保存できませんでした。");
+    if (reply.added) refreshWords();
     return reply;
   };
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const refreshWords = () => void client.invalidateQueries({ queryKey: ["words"] });
   let panel: Panel = { menu: "compact", transcript: false };
   let mounted: ReturnType<typeof mount> | undefined;
 
@@ -76,11 +78,12 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, annotat
     const markWord: MarkWord = async mark => {
       const reply = await request({ kind: "mark", id, mark });
       if (!("marked" in reply)) throw new Error("保存できませんでした。");
-      void client.invalidateQueries({ queryKey: ["words"] });
+      refreshWords();
     };
     async function undo(receipt: string) {
       const reply = await request({ kind: "undoCreation", receipt, source: "youtube:" + id });
       if (!("removed" in reply)) throw new Error("保存を取り消せませんでした。");
+      if (reply.removed) refreshWords();
       return reply.removed;
     }
     function generate(action: SubtitleAction) {

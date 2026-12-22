@@ -5,7 +5,7 @@ import { media, today, rate } from "../worker/study.ts";
 import { addModel, database } from "./database.mjs";
 
 function collection(t) {
-  const db = database("0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence", "0008_evidence", "0009_language", "0010_media_cleanup");
+  const db = database("0001_study", "0003_fsrs", "0005_lookup", "0006_review_time", "0007_intelligence", "0008_evidence", "0009_language", "0010_media_cleanup", "0012_vocabulary", "0013_word_marks");
   t.after(() => db.sql.close());
   addModel(db);
   return db;
@@ -240,4 +240,56 @@ test("quick save skips active alternate spellings and the editor can add another
   assert.equal((await add("はしです。","はし")).added,true);
   db.sql.exec("UPDATE schedules SET suspended=1");
   assert.equal((await add("失礼致します。","致す")).added,true);
+});
+
+test("a new card moves its word to learning, never lowers a known one, and undo restores it", async t => {
+  const { studyFixture } = await import("../tools/dev/study.mjs");
+  const { api } = await import("../src/contracts.ts");
+  const { captionWords } = await import("../src/features/vocabulary/coverage.ts");
+  const { summarize } = await import("../src/features/vocabulary/learning.ts");
+  const fixture = studyFixture();
+  t.after(fixture.close);
+  const { sql } = fixture.DB;
+  const send = async (path, body) => {
+    const origin = "https://fluffest.com";
+    const request = new Request(origin + path, { method: "POST", body, headers: { origin } });
+    request.headers.set("Content-Length", (await request.clone().arrayBuffer()).byteLength);
+    return fixture.handle(request);
+  };
+  const add = async target => {
+    const form = new FormData();
+    form.set("ja", target + "の例文。");
+    form.set("target", target);
+    return (await send(api.create, form)).json();
+  };
+  const undo = async ({ receipt }) => (await send(api.undoCreation, JSON.stringify({ receipt }))).status;
+  const states = async () => {
+    const words = await (await send(api.words)).json();
+    const progress = summarize(await (await send(api.progress, "{}")).json());
+    return Object.fromEntries(captionWords(words, progress).map(({ word, status }) => [word, status]));
+  };
+  const word = sql.prepare("INSERT INTO vocabulary VALUES(?,?,'',?)");
+  for (const [term, status] of [["既知", "KNOWN"], ["未知", "UNKNOWN"], ["印", "UNKNOWN"], ["覚", "UNKNOWN"]]) word.run(term, term, status);
+  sql.exec("INSERT INTO word_marks VALUES('印','UNKNOWN',4),('覚','KNOWN',0)");
+  const before = await states();
+  const saved = [];
+  for (const target of ["既知", "未知", "印", "覚", "内臓"]) saved.push(await add(target));
+  assert.deepEqual(await states(), { 既知: "KNOWN", 未知: "DECK", 印: "DECK", 覚: "KNOWN", 内臓: "DECK" });
+  assert.equal(sql.prepare("SELECT after_seq FROM word_marks WHERE word_id='印'").get().after_seq, 4);
+  await send(api.wordChoice, JSON.stringify({ word: "未知", reading: "", status: "UNKNOWN" }));
+  assert.equal((await states()).未知, "UNKNOWN");
+  sql.exec("DELETE FROM word_marks WHERE word_id='未知'");
+  for (const receipt of saved) assert.equal(await undo(receipt), 204);
+  assert.deepEqual(await states(), before);
+});
+
+test("saving a card also lists words from earlier cards that were never reviewed", async t => {
+  const db = collection(t);
+  const assets = { fetch: async () => Response.json({ entries: [[1, "内臓", "ないぞう", ["内臓"]]] }) };
+  const add = async target => (await create(db, {}, await upload({ ja: target + "だ。", target }), assets)).json();
+  assert.equal((await add("心臓")).added, true);
+  db.sql.exec("DELETE FROM vocabulary");
+  assert.equal((await add("内臓")).added, true);
+  assert.deepEqual(db.sql.prepare("SELECT term,reading FROM vocabulary ORDER BY term").all().map(row => ({ ...row })),
+    [{ term: "内臓", reading: "ないぞう" }, { term: "心臓", reading: "" }]);
 });

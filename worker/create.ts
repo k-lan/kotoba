@@ -61,6 +61,14 @@ async function existingTarget(db: D1Database, target: string, assets: Fetcher, u
       AND (o.reading='' OR o.reading=?) LIMIT 1`).bind(JSON.stringify([...spellings]),reading).first<string>("lemma");
 }
 
+export const studying = "SELECT k.target FROM cards k JOIN schedules q ON q.card_id=k.id WHERE k.id GLOB 'mine-*' AND q.suspended=0";
+
+async function targetReading(target: string, assets: Fetcher | undefined, url: string) {
+  if (!assets || !target || target.length > 100) return "";
+  const match = await dictionaryTarget(target, assets, url).catch(() => undefined);
+  return match?.hit[2] ?? "";
+}
+
 type Card = { ja: string; target: string; definition: string; audio?: string; image?: string };
 
 export function cardRows(db: D1Database, id: string, card: Card, skill: string, source: string, metadata: object, suspended = 0) {
@@ -117,6 +125,10 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
     if (existing) return Response.json({ added: false, existingTarget: existing } satisfies SaveResult);
   }
 
+  const reading = await targetReading(target, assets, request.url);
+  const { results: marked } = await db.prepare(`SELECT m.word_id id FROM word_marks m JOIN vocabulary v ON v.id=m.word_id
+    WHERE v.term=? AND m.status='UNKNOWN'`).bind(target).all<{ id: string }>();
+  const raised = marked.map(row => row.id);
   const token = crypto.randomUUID();
   const packKey = "mining/" + token;
   const names: { audio?: string; image?: string } = {};
@@ -129,12 +141,21 @@ export async function create(db: D1Database, bucket: R2Bucket, request: Request,
     offset += file.size;
     return row;
   });
-  const metadata = source ? { token, startMs: start, endMs: end, frameMs: frame } : { token };
+  const metadata = {
+    token,
+    ...(source && { startMs: start, endMs: end, frameMs: frame }),
+    ...(raised.length && { raised }),
+  };
   if (pack.byteLength) await bucket.put("v1/" + packKey, pack);
   try {
     await db.batch([
       ...cardRows(db, id, { ja, target, definition, ...names }, files.length ? "listening" : "reading", source || "card", metadata),
       ...media,
+      db.prepare(`INSERT OR IGNORE INTO vocabulary(id,term,reading,source_status)
+        SELECT DISTINCT 'mined:'||lemma,lemma,CASE lemma WHEN ? THEN ? ELSE '' END,'UNKNOWN'
+        FROM mined_terms WHERE lemma IN (${studying})`).bind(target, reading),
+      db.prepare("UPDATE word_marks SET status='DECK' WHERE status='UNKNOWN' AND word_id IN (SELECT value FROM json_each(?))")
+        .bind(JSON.stringify(raised)),
     ]);
     return Response.json({ added: true, receipt: id + "/" + token } satisfies SaveResult);
   } catch (error) {
@@ -175,6 +196,12 @@ export async function undoCreation(db: D1Database, bucket: R2Bucket, request: Re
     whenClaimed("INSERT OR IGNORE INTO pending_media_deletes SELECT pack FROM " + media, pack, id, id),
     whenClaimed("DELETE FROM " + media, pack, id, id),
     whenClaimed("DELETE FROM occurrences WHERE context_id=?", id),
+    whenClaimed(`UPDATE word_marks SET status='UNKNOWN' WHERE status='DECK' AND word_id IN (
+      SELECT r.value FROM contexts x,json_each(x.raw,'$.raised') r WHERE x.id=?)`, id),
+    whenClaimed(`DELETE FROM vocabulary WHERE id=(SELECT 'mined:'||target FROM contexts WHERE id=?)
+      AND NOT EXISTS (SELECT 1 FROM occurrences o WHERE o.lemma=term)
+      AND NOT EXISTS (SELECT 1 FROM word_marks m WHERE m.word_id=vocabulary.id)
+      AND NOT EXISTS (SELECT 1 FROM vocabulary_choices c WHERE c.word_id=vocabulary.id)`, id),
     whenClaimed("DELETE FROM schedules WHERE card_id=?", id),
     whenClaimed("DELETE FROM cards WHERE id=?", id),
     db.prepare("DELETE FROM contexts WHERE id=? AND card_id IS NULL AND raw->>'$.token'=?").bind(id, token),
