@@ -3,7 +3,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { Dialog as Panel } from "radix-ui";
 import { Button, useExit } from "../../ui.tsx";
 
-const titles = { statistics: "統計", words: "単語帳", dictionary: "辞書", generated: "自動作成カード" };
+const titles = { statistics: "統計", words: "単語帳", dictionary: "辞書", generated: "自動作成カード", deleted: "削除したカード" };
 
 export function Modal({ close, className, children, ...props }: ComponentProps<typeof Panel.Content> & { close: () => void }) {
   const { root, content } = useExit(close);
