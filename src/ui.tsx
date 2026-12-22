@@ -164,7 +164,7 @@ export function Loading({ className, children }: { className?: string; children:
 
 export function LoadingRows({ rows = 6, tall = false }: { rows?: number; tall?: boolean }) {
   return (
-    <Loading className="max-h-full divide-y divide-ink/8 overflow-hidden">
+    <Loading className="max-h-full overflow-hidden">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i}>
           <div className={"flex items-center gap-4 px-2 " + (tall ? "h-19" : "h-15")}>
@@ -410,7 +410,7 @@ export function Switch({ className, ...props }: React.ComponentProps<typeof Swit
 export function Choices({ label, value, options, className, itemClassName, onChange }: {
   label: string;
   value: string;
-  options: readonly (string | { id: string; word: string })[];
+  options: readonly (string | { id: string; word: React.ReactNode })[];
   className?: string;
   itemClassName?: string;
   onChange: (value: string) => void;

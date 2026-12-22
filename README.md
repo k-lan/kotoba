@@ -6,7 +6,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 
 - **今日** shows the cards left today, the past week and recent cards. Open a recent card to see its sentence, image and audio. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
 - **採集** appears only in the Mac app. It opens YouTube or an MKV, or a form for writing a card by hand. New video cards store the clip time and source type. MKV names and file paths stay on the device.
-- **単語帳** holds the vocabulary list, with the dictionary one tap away. The **単語** and **言えなかった表現** switch above the list moves between your words and missed expressions. The search field in the header filters it from any page. **単語帳のみ** limits results to your own words. It starts on when you search from 単語帳 and off when you search from another page. The list shows 50 words a page. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
+- **単語帳** holds the vocabulary list, with the dictionary one tap away. The large **語彙** and **言えなかった表現** counts above the list switch between your words and missed expressions. The search field in the header filters it from any page. **単語帳のみ** limits results to your own words. It starts on when you search from 単語帳 and off when you search from another page. The list shows 50 words a page. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
 - **メニュー** holds statistics, the audio-first setting, the appearance (system, light or dark) and sign-out.
 
 ## Development
@@ -36,12 +36,6 @@ The React entry point composes features through their public index files. TanSta
 Open **単語帳 → 言えなかった表現**. Enter what you wanted to say in English, optionally adding who you were talking to and any Japanese you already have. **保存のみ** saves the note privately. **提案を見る** saves first, then asks Claude for a casual phrasing (タメ口), a polite one (丁寧語) and another suited to your situation (別の言い方). Each comes with an English usage note. The entry also includes reusable words and patterns. You can request suggestions on a saved note later, including after a failed request. Only the selected entry’s English, context and Japanese notes go to Anthropic.
 
 Open an entry for its own page with the suggestions and terms. Tap a word in a Japanese sentence for its reading and dictionary entry. Bookmark a term you couldn't recall. **練習候補** ranks terms by the number of entries you marked, then by the number of distinct entries containing the term. Selecting a term shows its source notes. The directory matches spelling and reading, normalizes kana and excludes known or ignored terms from practice unless you mark them. **単語帳** also searches these terms, readings and English glosses. No imported vocabulary status or review schedule changes.
-
-**JSON を読み込む** accepts a UTF-8 JSON array of up to 50 entries (under 128 KiB). Use a stable unique ID per note. Existing IDs are skipped. Each entry needs four string fields. Separate Japanese alternatives with newlines in `notes`.
-
-```json
-[{"id":"rain-1","english":"It might rain.","context":"Texting a friend","notes":"雨かな。"}]
-```
 
 ### Translation setup
 
