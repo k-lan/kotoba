@@ -23,7 +23,6 @@ interface Props {
   due: number;
   reviewed: number;
   wake: number | null;
-  intervals: string[];
   loading: boolean;
   arriving: boolean;
   saving: boolean;
@@ -48,7 +47,6 @@ function Sentence({ text, tokens }: { text: string; tokens: (string | string[])[
 }
 
 const card = "article:not([data-copy]), footer:not([data-copy])";
-const grades = ["もう一度", "難しい", "正解", "簡単"];
 
 export function Review({
   loading,
@@ -62,7 +60,6 @@ export function Review({
   due,
   reviewed,
   wake,
-  intervals,
   saving,
   canEdit,
   canUndo,
@@ -96,7 +93,7 @@ export function Review({
     return { details, analysis, target, definition, sentence, parts: definitionParts(definition) };
   }, [note, submitted, source]);
   function rate(index: number) {
-    if (!shown || saving || draft || !intervals[index]) return;
+    if (!shown || saving || draft) return;
     fadeCopies(card);
     grade(index, timer.finish(), { ...attempt, lookups: lookups.current - earlier, ended: Date.now() });
   }
@@ -140,6 +137,7 @@ export function Review({
     }
   }
   const editing = !!draft;
+  const actions = shown && !draft ? remove : undefined;
   function turn() {
     if (shown) return;
     fadeCopies(card);
@@ -255,8 +253,8 @@ export function Review({
         hidden={loading}
         ref={mount}
         aria-label="復習カード"
-        aria-keyshortcuts="Space"
-        className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center scroll-fade overflow-y-auto overscroll-contain px-[min(5vw,40px)] py-4 [&>*]:shrink-0 ${shown ? "revealed" : "pb-[calc(1rem+env(safe-area-inset-bottom))]"} ${draft ? "editing" : ""}`}
+        aria-keyshortcuts={shown ? "Space 1 2" : "Space"}
+        className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center scroll-fade overflow-y-auto overscroll-contain px-[min(5vw,40px)] py-4 [&>*]:shrink-0 ${shown ? "revealed" : ""} ${actions ? "" : "pb-[calc(1rem+env(safe-area-inset-bottom))]"} ${draft ? "editing" : ""}`}
       >
         {!note ? (
           <div id="summary" className="ui-enter m-auto text-center leading-loose">
@@ -384,34 +382,13 @@ export function Review({
           </>
         )}
       </article>
-      {shown && !draft && (
-        <footer className="ui-enter flex w-full shrink-0 flex-col items-center gap-2 px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-          {remove && (
-            <div id="generatedActions" className="flex gap-1">
-              {fresh && (
-                <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => remove("known"))}>知っている</Button>
-              )}
-              <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => remove("reject"))}>却下</Button>
-            </div>
-          )}
-          <div
-            id="ratings"
-            className="flex w-full max-w-120 gap-1.5 max-[360px]:text-sm [&_small]:block [&_small]:font-normal [&_small]:opacity-80"
-          >
-            {intervals.map((wait, i) => (
-              <Button
-                key={i}
-                variant={i === 2 ? "default" : "secondary"}
-                size="none"
-                className={"flex-1 shrink flex-col gap-0 rounded-panel py-2" + (i ? "" : " text-danger")}
-                disabled={saving}
-                aria-keyshortcuts={String(i + 1)}
-                onClick={() => rate(i)}
-              >
-                {grades[i]}
-                <small>{wait}</small>
-              </Button>
-            ))}
+      {actions && (
+        <footer className="ui-enter flex w-full shrink-0 justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+          <div id="generatedActions" className="flex gap-1">
+            {fresh && (
+              <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => actions("known"))}>知っている</Button>
+            )}
+            <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => actions("reject"))}>却下</Button>
           </div>
         </footer>
       )}

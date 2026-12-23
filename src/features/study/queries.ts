@@ -12,8 +12,7 @@ export interface Today {
   id: string;
   revision: number;
   note?: Note;
-  upcoming?: (Note & { id: string; revision: number; intervals: number[] })[];
-  intervals?: number[];
+  upcoming?: (Note & { id: string; revision: number })[];
   due: number;
   reviewed: number;
   wake: number | null;
@@ -55,12 +54,12 @@ export const statsQuery = queryOptions({
 
 export function hold(current: Today | undefined, saved: Today): Today {
   if (!current?.note || !saved.note) return saved;
-  const { id, revision, note, intervals = [], upcoming = [] } = saved;
-  const cards = [{ ...note, id, revision, intervals }, ...upcoming];
+  const { id, revision, note, upcoming = [] } = saved;
+  const cards = [{ ...note, id, revision }, ...upcoming];
   const held = cards.find(card => card.id === current.id);
   if (!held || held.id === id) return saved;
   return {
-    ...saved, id: held.id, revision: held.revision, intervals: held.intervals, note: held,
+    ...saved, id: held.id, revision: held.revision, note: held,
     upcoming: cards.filter(card => card !== held),
   };
 }

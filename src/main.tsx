@@ -22,7 +22,6 @@ import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounc
 import {
   createCard,
   undoCreation,
-  interval,
   mediaQuery,
   loadRecentCards,
   loadGenerated,
@@ -543,7 +542,6 @@ function Study() {
       due={card?.due ?? 0}
       reviewed={card?.reviewed ?? 0}
       wake={card?.wake ?? null}
-      intervals={card?.intervals?.map(interval) ?? []}
       saving={study.saving}
       canEdit={!study.busy}
       canUndo={!!last}

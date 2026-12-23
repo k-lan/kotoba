@@ -72,8 +72,8 @@ test("preview and undo reuse media and keep the next grade on the restored revis
   const client = new QueryClient();
   const requests = t.mock.method(globalThis,"fetch",async ()=>new Response("test",{headers:{"Content-Type":"audio/mpeg"}}));
   const note = {ja:"朝",audio:"test.mp3",image:"",target:"朝",definition:""};
-  const first = {id:"a",revision:4,note,due:2,reviewed:1,intervals:[60000],
-    upcoming:[{...note,id:"b",revision:0,ja:"夜",intervals:[60000]}]};
+  const first = {id:"a",revision:4,note,due:2,reviewed:1,
+    upcoming:[{...note,id:"b",revision:0,ja:"夜"}]};
   const audio = await client.fetchQuery(mediaQuery(first.note.audio));
   const next = preview(first);
   assert.equal(next.id,"b");
@@ -88,7 +88,7 @@ test("preview and undo reuse media and keep the next grade on the restored revis
 
 test("saved grades refill the tail without replacing a later card or an undo", async () => {
   const { preview, replenish, restored } = await import("../src/features/study/index.ts");
-  const items = Array.from("abcde", id => ({ id, revision: 0, ja: id, intervals: [1,2,3,4] }));
+  const items = Array.from("abcde", id => ({ id, revision: 0, ja: id }));
   const first = { id: "a", revision: 0, note: items[0], due: 5, reviewed: 0, upcoming: items.slice(1,4) };
   const saved = { ...preview(first), upcoming: items.slice(2) };
   const current = preview(preview(first));
@@ -106,9 +106,9 @@ test("a newly due card waits behind the card on screen", async t => {
   const { QueryClient } = await import("@tanstack/react-query");
   const { hold } = await import("../src/features/study/index.ts");
   const { queue } = await import("../src/features/study/queries.ts");
-  const [a, b, c] = Array.from("abc", id => ({ id, revision: 0, ja: id, intervals: [1,2,3,4] }));
+  const [a, b, c] = Array.from("abc", id => ({ id, revision: 0, ja: id }));
   const current = { id: "a", revision: 0, note: a, due: 2, reviewed: 0, wake: 1, upcoming: [b] };
-  const saved = { id: "c", revision: 0, note: c, intervals: c.intervals, due: 3, reviewed: 1, wake: null, upcoming: [a, b] };
+  const saved = { id: "c", revision: 0, note: c, due: 3, reviewed: 1, wake: null, upcoming: [a, b] };
   const client = new QueryClient();
   t.after(() => client.clear());
   t.mock.method(globalThis, "fetch", async () => Response.json(saved));
@@ -256,11 +256,12 @@ test("review shortcuts follow the active side and leave editing and dialogs alon
   }
   press(" ");
   press(" ", { shown: true });
+  for (const key of ["1", "2", "3", "4"]) press(key, { shown: true });
   press("r");
   press("r", { editing: true });
   press("Escape", { editing: true });
   press("r", { saving: true });
   dialog = true;
   press(" ");
-  assert.deepEqual(events, ["flip", 2, "play", "cancel"]);
+  assert.deepEqual(events, ["flip", 2, 0, 2, "play", "cancel"]);
 });

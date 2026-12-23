@@ -137,7 +137,7 @@ The pinned [@johnmorrisdotca/jisho](https://www.npmjs.com/package/@johnmorrisdot
 
 ## Review
 
-Home (`/`) and review (`/review`) share an in-memory vocabulary index and review queue. Start a session from **今日**. Use the back arrow or Escape to leave without grading. Tap anywhere on the front to reveal, except on controls. On the answer, tap open space on the left half for Again or the right half for Good. Scrolling, selecting text and tapping a word leave the grade unchanged. Select a word for its reading and available pitch or audio. The pencil edits card text. Click outside to save or press Escape to cancel.
+Home (`/`) and review (`/review`) share an in-memory vocabulary index and review queue. Start a session from **今日**. Use the back arrow or Escape to leave without grading. Tap anywhere on the front to reveal, except on controls. On the answer, tap open space on the left half for Again or the right half for Good. There are no grade buttons. Older Hard and Easy grades stay in the history. Scrolling, selecting text and tapping a word leave the grade unchanged. Select a word for its reading and available pitch or audio. The pencil edits card text. Click outside to save or press Escape to cancel.
 
 Audio plays first when available. Use **メニュー → 音声付きカード** to toggle between **音声から** and **単語から** on this device. Word prompts show the target or, if empty, the sentence. Both modes use the same card schedule. The answer shows the scene and plays the sentence. Card text uses a local Mincho font where available.
 
@@ -148,7 +148,8 @@ The client buffers up to 24 cards and fetches upcoming audio. On entering review
 | Key | Action |
 | --- | --- |
 | Space | Reveal or grade Good |
-| 1–4 | もう一度, 難しい, 正解, 簡単 |
+| 1 | Grade Again |
+| 2 | Grade Good |
 | R | Replay the recording |
 | ⌘Z or Ctrl+Z | Undo the last rating |
 
