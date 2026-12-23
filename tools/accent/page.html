@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Japanese pitch and timing practice</title>
+<style>
+:root { color-scheme: light dark; --ink: light-dark(#1d2433, #e8eaf0); --soft: light-dark(#647084, #9aa4b8); --line: light-dark(#d8dde6, #353d4d); --ground: light-dark(#f7f8fa, #14181f); --want: light-dark(#8b95a7, #7d889c); --good: light-dark(#0b7a53, #4cc795); --bad: light-dark(#b3381f, #ff8b6e); }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 900px; padding: 32px 20px 64px; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, "Hiragino Sans", "Noto Sans CJK JP", sans-serif; }
+select, button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+select { width: 100%; }
+option { background: var(--ground); }
+button { cursor: pointer; }
+button:focus-visible, select:focus-visible { outline: 3px solid var(--good); outline-offset: 2px; }
+#record { background: var(--ink); color: var(--ground); border-color: var(--ink); min-width: 9em; }
+#record.on { background: var(--bad); border-color: var(--bad); }
+h1 { font-size: 30px; font-weight: 600; line-height: 1.4; margin: 28px 0 0; }
+.soft { color: var(--soft); margin: 4px 0 20px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+#status { min-height: 1.5em; margin: 16px 0; }
+#phrases { display: flex; flex-wrap: wrap; gap: 28px 20px; }
+figure { margin: 0; }
+figcaption { font-size: 14px; max-width: 260px; }
+.match { color: var(--good); } .differs { color: var(--bad); } .unclear { color: var(--soft); }
+svg { display: block; } svg text { fill: var(--ink); font-size: 17px; text-anchor: middle; }
+#lengths { padding-left: 20px; color: var(--bad); }
+.key { font-size: 14px; color: var(--soft); margin-top: 28px; }
+</style>
+<label class="soft" for="pick">Sentence</label>
+<select id="pick"></select>
+<h1 id="text" lang="ja"></h1>
+<p class="soft" id="english"></p>
+<div class="row"><button id="record">Record</button><button id="play" hidden>Play my recording</button><button id="next">Next sentence</button></div>
+<p id="status" role="status"></p>
+<div id="phrases"></div>
+<ul id="lengths"></ul>
+<p class="key" id="key" hidden>Grey steps show the standard Tokyo pattern. The coloured line is your pitch. Gaps are whispered or silent sounds.</p>
+<script>
+const $ = id => document.getElementById(id);
+const names = { long: "long vowel", "small tsu": "small っ", n: "ん", short: "short sound" };
+let sentences = [], context, stream, node, chunks = [], recording = false, clip, stopTimer;
+
+function show() {
+  const s = sentences[$("pick").selectedIndex];
+  $("text").textContent = s.text;
+  $("english").textContent = s.english;
+  $("phrases").replaceChildren();
+  $("lengths").replaceChildren();
+  $("status").textContent = "";
+  $("key").hidden = $("play").hidden = true;
+}
+
+function wav(samples, rate) {
+  const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const word = (at, s) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  word(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); word(8, "WAVEfmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  word(36, "data"); view.setUint32(40, samples.length * 2, true);
+  samples.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
+  return new Blob([view], { type: "audio/wav" });
+}
+
+async function start() {
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  context = new AudioContext();
+  const code = "registerProcessor('tap', class extends AudioWorkletProcessor { process(i) { if (i[0][0]) this.port.postMessage(i[0][0].slice()); return true; } })";
+  const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+  await context.audioWorklet.addModule(url);
+  URL.revokeObjectURL(url);
+  chunks = [];
+  node = new AudioWorkletNode(context, "tap");
+  node.port.onmessage = e => chunks.push(e.data);
+  context.createMediaStreamSource(stream).connect(node);
+  recording = true;
+  $("record").textContent = "Stop";
+  $("record").classList.add("on");
+  $("pick").disabled = $("next").disabled = true;
+  $("status").textContent = "Listening. Read the sentence, then press Stop.";
+  stopTimer = setTimeout(stop, 20000);
+}
+
+async function stop() {
+  clearTimeout(stopTimer);
+  recording = false;
+  stream.getTracks().forEach(t => t.stop());
+  const rate = context.sampleRate;
+  await context.close();
+  $("record").textContent = "Record again";
+  $("record").classList.remove("on");
+  $("pick").disabled = $("next").disabled = false;
+  const samples = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+  let at = 0;
+  for (const c of chunks) { samples.set(c, at); at += c.length; }
+  if (!samples.length) { $("status").textContent = "Nothing was recorded. Check the microphone and try again."; return; }
+  clip = wav(samples, rate);
+  $("play").hidden = false;
+  await send();
+}
+
+async function send() {
+  $("status").textContent = "Checking…";
+  $("record").disabled = $("pick").disabled = $("next").disabled = true;
+  try {
+    const answer = await fetch("/check?id=" + encodeURIComponent(sentences[$("pick").selectedIndex].id), { method: "POST", body: clip });
+    const result = await answer.json();
+    if (result.error) $("status").textContent = result.error;
+    else render(result);
+  } catch {
+    $("status").textContent = "The checker isn't running. Start it again in the terminal.";
+  } finally {
+    $("record").disabled = $("pick").disabled = $("next").disabled = false;
+  }
+}
+
+function high(i, accent) {
+  if (accent === 1) return i === 0;
+  return i > 0 && (accent === 0 || i < accent);
+}
+
+function draw(tag, attributes, parent) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
+  parent.append(el);
+  return el;
+}
+
+function figure(p) {
+  const step = 40, top = 12, tall = 84, width = p.kana.length * step + 8;
+  const box = document.createElement("figure");
+  const svg = draw("svg", { width, height: tall + 46, role: "img", "aria-label": p.kana.join("") }, box);
+  const accent = p.verdict === "match" ? p.heard : p.expected[0];
+  const want = p.kana.map((_, i) => `${i ? "L" : "M"}${i * step + 4} ${high(i, accent) ? top + 14 : top + tall - 14}h${step}`).join("");
+  draw("path", { d: want, fill: "none", stroke: "var(--want)", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+  const flat = p.levels.flatMap(l => l ?? []);
+  const low = Math.min(...flat), span = Math.max(6, Math.max(...flat) - low), pad = (span - (Math.max(...flat) - low)) / 2;
+  let line = "", pen = false;
+  p.levels.forEach((l, i) => {
+    if (!l) { pen = false; return; }
+    l.forEach((v, j) => {
+      line += `${pen ? "L" : "M"}${i * step + 4 + step * [0.15, 0.5, 0.85][j]} ${top + tall - 8 - (v - low + pad) / span * (tall - 16)}`;
+      pen = true;
+    });
+  });
+  if (line) draw("path", { d: line, fill: "none", stroke: `var(--${{ match: "good", differs: "bad", unclear: "soft" }[p.verdict]})`, "stroke-width": 3, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  p.kana.forEach((k, i) => { draw("text", { x: i * step + 4 + step / 2, y: top + tall + 26, lang: "ja" }, svg).textContent = k; });
+  const note = document.createElement("figcaption");
+  note.className = p.verdict;
+  const place = a => a ? `falls after ${p.kana[a - 1]}` : "stays flat, with no fall";
+  note.textContent = p.verdict === "match" ? "Pitch matches" : p.verdict === "unclear" ? "Not sure about this one" : `Should be: ${place(accent)}. Yours: ${place(p.heard)}.`;
+  box.append(note);
+  return box;
+}
+
+function render(r) {
+  $("phrases").replaceChildren(...r.phrases.map(figure));
+  $("lengths").replaceChildren(...r.lengths.filter(l => l.problem).map(l => {
+    const li = document.createElement("li"), p = r.phrases[l.phrase];
+    li.textContent = `The ${names[l.kind]} at ${p.kana[l.mora]} in ${p.kana.join("")} sounds ${l.problem}.`;
+    return li;
+  }));
+  const unsure = r.pitch.phrases - r.pitch.judged;
+  $("status").textContent = `Pitch matched in ${r.pitch.matched} of ${r.pitch.judged} phrases I could judge${unsure ? `, ${unsure} unclear` : ""}. Length was right in ${r.timing.right} of ${r.timing.judged} places.`;
+  $("key").hidden = false;
+}
+
+$("record").onclick = async () => {
+  if (recording) return stop();
+  try { await start(); } catch { $("status").textContent = "I can't use the microphone. Allow it for this page, then press Record."; }
+};
+$("play").onclick = () => { const url = URL.createObjectURL(clip), a = new Audio(url); a.onended = () => URL.revokeObjectURL(url); a.play(); };
+$("next").onclick = () => { $("pick").selectedIndex = ($("pick").selectedIndex + 1) % sentences.length; show(); };
+$("pick").onchange = show;
+fetch("/sentences.json").then(r => r.json()).then(list => {
+  sentences = list;
+  $("pick").replaceChildren(...list.map(s => new Option(`${s.focus}: ${s.text}`)));
+  show();
+});
+</script>
+</html>

@@ -235,6 +235,20 @@ Turning the switch off hides every generated card and stops the timer's work. Tu
 
 `migrations/0014_generated_translation.sql` removes the sentence translation from cards made before this change. Apply it to the live database after deploying, so no card made in between keeps one. It leaves edited meanings alone and can be run again safely.
 
+## Accent checker
+
+`tools/accent` listens to you read a known sentence and compares it with the standard Tokyo pattern: where the pitch falls in each phrase, and the length of long vowels, っ and ん. It works for any voice because it uses pitch relative to your own median and lengths relative to your own short sounds. It's a separate tool and isn't part of the app yet.
+
+```sh
+uv run --python 3.12 --with-requirements tools/accent/requirements.txt -m tools.accent.serve
+```
+
+Open the address it prints, choose a sentence and record. Audio is checked on this computer, in memory, and is never saved or sent. To check a file, run `tools.accent.check recording.wav "橋の端で箸を使う。"` the same way.
+
+- **Practice sentences** are in `sentences.json`. `accents` lists the accepted accents for a phrase, by phrase number, where the dictionary is wrong or natives vary. 0 means no fall.
+- **`melody.json`** holds the network that decides where the pitch falls. It sees only pitch and position, never the words, so it can't answer from the dictionary. The current one is provisional: it was trained on two synthetic voices and hasn't been tested on people. It says "not sure" when it can't tell.
+- **It doesn't rate how native you sound overall.** That needs real native and learner recordings.
+
 ## Provider keys
 
 Every provider key lives in one place: **Cloudflare dashboard → Secrets Store**, in the account that owns the **kotoba** Worker. Secrets Store never shows a value again after saving. Keep the originals with each provider or in a password manager. Never put a value in the repository, a chat, a command or a log.

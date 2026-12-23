@@ -12,7 +12,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: tools/linguistics.txt
-      - run: python -m pip install -r tools/linguistics.txt
+      - run: python -m pip install -r tools/linguistics.txt -r tools/accent/requirements.txt
       - run: python -m unittest discover -s tests -p 'test_*.py'
   verify:
     runs-on: ubuntu-latest
