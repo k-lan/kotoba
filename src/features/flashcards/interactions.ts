@@ -53,7 +53,8 @@ export function interactions({ pointer, editing, saving, shown, flip, rate, save
     else if (event.key === "Escape" && !event.defaultPrevented) back();
     else if (command && event.key.toLowerCase() === "z") undo();
     else if (command) return;
-    else if (/^[1-4]$/.test(event.key)) rate(Number(event.key) - 1);
+    else if (event.key === "1") rate(0);
+    else if (event.key === "2") rate(2);
     else if (event.key.toLowerCase() === "r") manualPlay();
     else if (event.code === "Space") {
       if (

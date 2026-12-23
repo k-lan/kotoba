@@ -10,19 +10,13 @@ export const loadGenerated = () => import("./generated.tsx");
 export const loadDeleted = () => import("./deleted.tsx");
 export const loadStats = () => import("./stats.tsx");
 
-export function interval(ms: number) {
-  if (ms < 3600000) return Math.max(1, Math.round(ms / 60000)) + "分";
-  if (ms < 86400000) return Math.round(ms / 3600000) + "時間";
-  return Math.round(ms / 86400000) + "日";
-}
-
 type Undo = { rating?: number; deleted?: boolean; before: Today; eventId?: string; at: number };
 
 export function preview(before: Today): Today {
   const [note, ...upcoming] = before.upcoming ?? [];
   const counts = { due: before.due - 1, reviewed: before.reviewed + 1, wake: before.wake };
   if (!note) return { ...counts, id: "", revision: 0 };
-  return { ...counts, id: note.id, revision: note.revision, intervals: note.intervals, note, upcoming };
+  return { ...counts, id: note.id, revision: note.revision, note, upcoming };
 }
 
 export function replenish(current: Today, saved: Today): Today {

@@ -5,7 +5,7 @@ Grade due cards one at a time until none are left. The next card appears at once
 ## Sub-features
 
 - `reveal` shows the answer.
-- `grade` records もう一度, 難しい, 正解 or 簡単 and moves on.
+- `grade` records もう一度 or 正解 and moves on. No buttons show: the left half of the answer is もう一度 and the right half is 正解.
 - `undo` returns the last card.
 - `finish` shows 復習完了 when the queue is empty.
 - `return` puts a card that becomes due next in line, behind the card on screen.
@@ -24,10 +24,11 @@ Grade due cards one at a time until none are left. The next card appears at once
 Preconditions: a new session. The home page shows 5 cards due.
 
 - **Start.** `click "復習を始める"`. The first card appears.
-- **Reveal.** `press Space`. The four grades appear with their intervals.
-- **Grade.** `press Space` again for 正解, or `press 1` to `press 4`. The count at the top drops by one.
+- **Reveal.** `press Space`. The answer appears with no grade buttons.
+- **Grade.** `press Space` again or `press 2` for 正解, or `press 1` for もう一度. A green check or red × flashes and the count at the top drops by one. `press 3` and `press 4` do nothing.
+- **Tap.** With `open web --phone`, reveal, then `tap` open space on the left half for もう一度, or the right half for 正解.
 - **Undo.** `press Mod+z`. The count goes back up and the same card returns.
-- **Finish.** `press Space`, then `press 4`, once per card, until `wait "復習完了"` succeeds. Always run this step after changing review code: an empty queue has no card and has crashed before.
+- **Finish.** `press Space`, then `press 2`, once per card, until `wait "復習完了"` succeeds. Always run this step after changing review code: an empty queue has no card and has crashed before.
 - **Return.** `press Space`, then `press 1`, and note the card. Stay on the next card for just over a minute. The count goes up by one and the card on screen, revealed or not, doesn't change. Grade it and the noted card appears next.
 - **Edit.** On an answer, `click "メニュー"`, `click "カードを編集"`, `click "語義" --role textbox`, `type "テスト"`, then `click "完了"`. The answer shows テスト. `go /review` and reveal again to confirm it was saved.
 - **Delete.** On an answer, `click "メニュー"`, then `click "カードを削除"`. The next card appears, the count drops by one and the reviews done today don't change. `press Mod+z` brings the same card back. Delete it again, `go /review` and check it stays gone. See [Menu](menu.md) to restore it.
@@ -43,6 +44,6 @@ Preconditions: a new session. The home page shows 5 cards due.
 - With nothing open, `press Escape` leaves the review for home.
 - Generated cards also show 知っている and 却下 under the answer. Turn them on from the [menu](menu.md) first.
 - Listening cards show no text before the reveal.
-- Only 簡単 clears a new card for the day. The other grades bring it back within ten minutes.
+- Either grade brings a new card back within ten minutes.
 - The last undo can't be repeated: the button is disabled until another card is graded.
 - Check phone layout with `open web --phone`.
