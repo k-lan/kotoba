@@ -107,6 +107,7 @@ test("buffer the remaining cards and undo only the latest unchanged rating once"
   assert.equal(week.at(-1).again,0);
   assert.equal(week.at(-1).timed,1);
   assert.equal(week.at(-1).elapsed,3500);
+  assert.equal(week.at(-1).watching,0);
   assert.equal(restored.due,7);
   const row = db.sql.prepare("SELECT * FROM schedules WHERE card_id='b'").get();
   assert.equal(row.due_ms,1000);

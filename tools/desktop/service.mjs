@@ -2,6 +2,7 @@ import { captionWords, variantKeys } from "../../src/features/vocabulary/coverag
 import { summarize } from "../../src/features/vocabulary/learning.ts";
 import { api, wordStates, maxCardBytes, pagePaths } from "../../src/contracts.ts";
 import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts";
+import { studyTime } from "../../src/features/mining/time.ts";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { fetchCaptions } from "../mining/youtube.mjs";
@@ -83,6 +84,13 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
       if (message.text.length <= 100)
         void post(api.events, [miningLookup(message.text, entry, "youtube:" + id)]).catch(() => undefined);
       return { entry };
+    }
+    if (message?.kind === "time") {
+      const { id: video, activity, ms } = message;
+      if (!/^[\w-]{11}$/.test(video) || !["watching", "mining"].includes(activity) || !(ms >= 1000 && ms <= 120000))
+        return { error: "時間を記録できません。" };
+      const result = await post(api.events, [studyTime(activity, ms, "youtube:" + video)]);
+      return result.ok ? { timed: true } : { error: "時間を記録できません。" };
     }
     if (message?.kind === "dictionary" && typeof message.text === "string" && message.text && message.text.length <= 100) {
       notify("dictionary", message.text);

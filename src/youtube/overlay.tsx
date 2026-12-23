@@ -1,17 +1,19 @@
 import type { MarkWord, SplitLines } from "../contracts.ts";
 import { useWindowKey } from "../ui.tsx";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   focusedLine, IconButton, locate, mineLabel, readSubtitles, recentClip, shortcut, SubtitleLine, SubtitlePanel,
-  Transcript, typing, unknownWords, useCards, useGroup, useMeaning, useSubtitleSettings, useWords,
-  type Annotate, type Cue, type Lookup, type Save, type SubtitleOption, type UndoCreation,
+  trackTime, Transcript, typing, unknownWords, useCards, useGroup, useMeaning, useSubtitleSettings, useWords,
+  type Annotate, type Cue, type Lookup, type ReportTime, type Save, type SubtitleOption, type UndoCreation,
 } from "../features/mining/index.ts";
 import type { Marked } from "../features/vocabulary/index.ts";
 import { streamingSource } from "./capture.ts";
 import { displayedCaption, liveCaptions } from "./captions.ts";
 import type { Command, Panel } from "./menu.ts";
 import type { Reply, SubtitleAction } from "./bridge.ts";
+
+const kana = /[ぁ-ゖァ-ヺ]/;
 
 type Props = {
   host: HTMLElement;
@@ -31,11 +33,12 @@ type Props = {
   generate: (action: SubtitleAction) => Promise<Reply>;
   save: Save;
   undo: UndoCreation;
+  reportTime: ReportTime;
   panel: Panel;
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, panel, command }: Props) {
+export function Overlay({ host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, reportTime, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, report, mine, chooser } = useCards(save, undo);
   const [external, attach] = useState<Cue[]>();
@@ -215,6 +218,10 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
   }
 
   const texts = useMemo(() => (lines ?? []).map(cue => cue.text), [lines]);
+  const japanese = useMemo(() => texts.some(text => kana.test(text)), [texts]);
+  const time = useCallback((node: HTMLElement) => trackTime(node, () =>
+    active() && !video.paused && !video.seeking && video.readyState > 2 &&
+      (node.dataset["japanese"] !== undefined || kana.test(document.title)), reportTime), [active, video, reportTime]);
   const wordsIn = useWords(texts, line?.text, split, refine, paint);
   const parts = line && wordsIn(line.text);
   const rows = useMemo(() => (lines ?? []).map(cue => ({ ...cue, parts: wordsIn(cue.text) })), [lines, wordsIn]);
@@ -245,6 +252,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
   const notice = cardNotice || (open && !options && !panel.transcript && hint);
   return <div ref={workspace} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
     onKeyUp={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
+    <span hidden ref={time} data-working={editor || busy ? "" : undefined} data-japanese={japanese ? "" : undefined} />
     <input type="file" ref={file} hidden accept=".srt,.vtt,.ass,.ssa" onChange={e => void subtitles(e.currentTarget)} />
     <div id="dock" data-menu={panel.menu}>
       <IconButton id="launcher" icon="captions" label="字幕とカード" aria-controls="tools" inert={panel.menu !== "compact"}

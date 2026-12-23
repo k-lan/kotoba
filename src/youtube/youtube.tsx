@@ -1,7 +1,7 @@
 import type { MarkWord, SplitLines } from "../contracts.ts";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { youtubeLink, type Save } from "../features/mining/index.ts";
+import { youtubeLink, type ReportTime, type Save } from "../features/mining/index.ts";
 import type { annotator, applyMark, Marked } from "../features/vocabulary/index.ts";
 import { encode, type Reply, type Request, type SubtitleAction } from "./bridge.ts";
 import { changePanel, type Panel, type Command } from "./menu.ts";
@@ -111,9 +111,12 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     function generate(action: SubtitleAction) {
       return request({ kind: "subtitles", id, action, duration: video.duration });
     }
+    const reportTime: ReportTime = (activity, ms) => {
+      void send({ kind: "time", id, activity, ms }).catch(() => undefined);
+    };
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, connectCommon, annotate: vocabulary.annotator, split, refine, lookup, markWord, dictionary, captions, generate, save, undo }} />
+        <Overlay {...{ player, video, host, id, active, panel, command, connect, connectCommon, annotate: vocabulary.annotator, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, reportTime }} />
       </QueryClientProvider>);
     }
     render();

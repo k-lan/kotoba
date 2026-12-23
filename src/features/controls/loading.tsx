@@ -24,6 +24,23 @@ export function RecentLoading() {
 export function StatsLoading() {
   return (
     <Loading>
+      <div className="mb-6">
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          {["今日の学習", "直近7日間の学習"].map((label) => (
+            <div key={label} className="rounded-panel bg-surface p-3 text-xs text-subtle">
+              {label}
+              <strong className="mt-1 block font-card text-lg font-medium"><Placeholder text="00分" /></strong>
+            </div>
+          ))}
+        </div>
+        {["視聴", "復習", "採集", "辞書"].map((label) => (
+          <div key={label} className="mt-3 grid grid-cols-[52px_1fr_84px] items-center gap-2 text-right tabular-nums">
+            {label}
+            <span className="h-2 rounded-full bg-track" />
+            <span><Placeholder text="00分" /></span>
+          </div>
+        ))}
+      </div>
       <div><Placeholder text="今日の復習 000回 · 残り000枚" /></div>
       <div className="mt-5">
         <div className="mb-5 grid grid-cols-2 gap-3">

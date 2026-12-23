@@ -15,6 +15,44 @@ function summarize(days: Day[]) {
   };
 }
 
+const activities: [label: string, key: "watching" | "elapsed" | "mining" | "dictionary"][] = [
+  ["視聴", "watching"], ["復習", "elapsed"], ["採集", "mining"], ["辞書", "dictionary"],
+];
+
+function duration(ms: number) {
+  const minutes = Math.round(ms / 60000);
+  const hours = Math.floor(minutes / 60);
+  return (hours ? hours + "時間" : "") + (minutes % 60 || !hours ? minutes % 60 + "分" : "");
+}
+
+function StudyTime({ days }: { days: Day[] }) {
+  const spent = (day: Day) => activities.reduce((total, [, key]) => total + day[key], 0);
+  const rows = activities.map(([label, key]) => ({ label, ms: days.reduce((total, day) => total + day[key], 0) }));
+  const longest = Math.max(1, ...rows.map(row => row.ms));
+  const today = days.at(-1);
+  return (
+    <section id="studyTime" className="mb-6" aria-label="学習時間">
+      <div className="mb-3 grid grid-cols-2 gap-3">
+        {[["今日の学習", today ? spent(today) : 0], ["直近7日間の学習", days.reduce((total, day) => total + spent(day), 0)]].map(([label, ms]) => (
+          <div key={label} className="rounded-panel bg-surface p-3 text-xs text-subtle">
+            {label}
+            <strong className="mt-1 block text-lg font-card font-medium text-oak tabular-nums">{duration(Number(ms))}</strong>
+          </div>
+        ))}
+      </div>
+      {rows.map(({ label, ms }) => (
+        <div key={label} className="mt-3 grid grid-cols-[52px_1fr_84px] items-center gap-2 text-right tabular-nums">
+          {label}
+          <span className="h-2 overflow-hidden rounded-full bg-track">
+            <span className="grow-bar block h-full rounded-full bg-oak" style={{ width: (ms / longest) * 100 + "%" }} />
+          </span>
+          {duration(ms)}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export default function Stats({ card, busy, loading }: { card: Today | undefined; busy: boolean; loading: ReactNode }) {
   const { data: days, error } = useQuery({ ...statsQuery, enabled: !busy });
   if (error && !days) return <p>統計を読み込めませんでした。</p>;
@@ -27,6 +65,7 @@ function Week({ card, days }: { card: Today | undefined; days: Day[] }) {
   const average = (ms: number, count: number) => (count ? (ms / count / 1000).toFixed(1) + "秒/枚" : "—");
   return (
     <>
+      <StudyTime days={days} />
       <div>
         <Placeholder text="今日の復習 000回 · 残り000枚" pending={!card}>今日の復習 {card?.reviewed}回 · 残り{card?.due}枚</Placeholder>
       </div>
