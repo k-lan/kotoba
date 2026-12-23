@@ -1,6 +1,7 @@
-export const ready = 30;
-const daily = 15;
-const backlog = 150;
+export const ready = 50;
+const budget = 45 * 60000;
+const most = 30;
+const typical = { review: 17000, fresh: 45000 };
 export const day = 86400000;
 
 const on = "coalesce((SELECT payload->>'$.on' FROM observations WHERE kind='generatedCards' ORDER BY rowid DESC LIMIT 1),0)";
@@ -30,6 +31,24 @@ export async function enabled(db: D1Database) {
   return await db.prepare("SELECT " + on + " value").first<number>("value") === 1;
 }
 
+async function allowance(db: D1Database, start: number) {
+  const costs = await db.prepare(`SELECT avg(CASE WHEN fresh=0 THEN ms END) review,count(CASE WHEN fresh=0 THEN 1 END) reviews,
+      avg(CASE WHEN fresh=1 THEN ms END) fresh,count(CASE WHEN fresh=1 THEN 1 END) starts
+    FROM (SELECT max(coalesce(event_json->>'$.before.state'=0,event_json->>'$.type'=0,0)) fresh,
+        sum(min(CAST(coalesce(event_json->>'$.elapsedMs',event_json->>'$.time') AS INTEGER),60000)) ms
+      FROM reviews WHERE reviewed_ms>=?1 AND reviewed_ms<?2 AND event_json->>'$.undone' IS NULL
+      GROUP BY card_id,CAST((reviewed_ms-?1)/86400000 AS INTEGER)) WHERE ms>0`)
+    .bind(start - 14 * day, start).first<{ review: number; reviews: number; fresh: number; starts: number }>();
+  const review = costs && costs.reviews >= 50 ? costs.review : typical.review;
+  const fresh = costs && costs.starts >= 20 ? costs.fresh : typical.fresh;
+  const reviews = await db.prepare(`WITH today AS (SELECT card_id,max(event_json->>'$.before.state'=0) fresh FROM reviews
+      WHERE reviewed_ms>=?1 AND event_json->>'$.undone' IS NULL GROUP BY card_id)
+    SELECT (SELECT count(*) FROM today WHERE coalesce(fresh,0)=0)
+      +(SELECT count(*) FROM schedules WHERE ${active()} AND due_ms<?2 AND state_json->>'$.state'<>0 AND card_id NOT IN (SELECT card_id FROM today)) n`)
+    .bind(start, start + day).first<number>("n") ?? 0;
+  return Math.max(0, Math.min(most, Math.floor((budget - reviews * review) / fresh)));
+}
+
 const idle = { slots: 0, wake: null, celebrate: false };
 
 export function settle(db: D1Database, now: number) {
@@ -49,11 +68,10 @@ export async function balance(db: D1Database, now = Date.now()) {
     (SELECT count(DISTINCT card_id) FROM reviews WHERE reviewed_ms>=?1 AND event_json->>'$.undone' IS NULL AND event_json->>'$.before.state'=0) started,
     (SELECT count(*) FROM observations WHERE at_ms>=?1 AND (kind='cardDeleted' OR (kind IN ('generatedKnown','generatedReject') AND payload->>'$.suspended'=0))) passed,
     (SELECT count(*) FROM schedules WHERE suspended=0 AND due_ms<=?2 AND state_json->>'$.state'=0) waiting,
-    (SELECT count(*) FROM schedules WHERE suspended=0 AND due_ms<=?2 AND state_json->>'$.state'<>0) due,
     (SELECT max(CASE kind WHEN 'generatedFinished' THEN 1 ELSE 2 END) FROM observations WHERE kind IN ('generatedFinished','generatedCelebrated')) finished`)
-    .bind(start, now).first<{ started: number; passed: number; waiting: number; due: number; finished: number | null }>();
+    .bind(start, now).first<{ started: number; passed: number; waiting: number; finished: number | null }>();
   if (!row) throw new Error("Missing totals");
-  const room = row.due > backlog ? -row.waiting : daily - row.started - row.waiting;
+  const room = await allowance(db, start) - row.started - row.waiting;
   if (room > 0) {
     const { results } = await db.prepare(`SELECT c.id,c.target,coalesce(x.raw->>'$.targetReading','') reading FROM cards c
       JOIN schedules s ON s.card_id=c.id JOIN contexts x ON x.id=c.id
@@ -77,7 +95,7 @@ export async function balance(db: D1Database, now = Date.now()) {
     .first<{ spare: number; unseen: number }>();
   return {
     slots: row.passed,
-    wake: left?.spare && row.due <= backlog ? start + day : null,
+    wake: left?.spare ? start + day : null,
     celebrate: row.finished === 1 && !left?.spare && !left?.unseen,
   };
 }

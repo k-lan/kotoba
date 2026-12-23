@@ -128,38 +128,59 @@ test("cards explain only the unknown word, and older ones lose their sentence tr
   assert.equal(one("SELECT count(*) FROM contexts"), versions);
 });
 
-test("the hourly run fills thirty cards in three runs, then does nothing", async t => {
+test("the hourly run fills fifty cards in five runs, then does nothing", async t => {
   const { env, calls, act, one, packs } = setup(t);
   await act({ action: "switch", on: true });
   await refill(env);
   assert.equal(calls.speech.length, 10);
+  for (let i = 0; i < 4; i++) await refill(env);
+  assert.equal(calls.speech.length, 50);
   await refill(env);
-  await refill(env);
-  assert.equal(calls.speech.length, 30);
-  await refill(env);
-  assert.equal(calls.speech.length, 30);
-  assert.equal(packs.size, 30);
-  assert.equal(one("SELECT count(*) FROM media WHERE name LIKE 'gen-%.wav'"), 30);
-  assert.equal(one("SELECT count(DISTINCT target) FROM cards"), 30);
-  assert.equal(one("SELECT count(*) FROM contexts WHERE source='generated' AND raw->>'$.voice' IS NOT NULL"), 30);
+  assert.equal(calls.speech.length, 50);
+  assert.equal(packs.size, 50);
+  assert.equal(one("SELECT count(*) FROM media WHERE name LIKE 'gen-%.wav'"), 50);
+  assert.equal(one("SELECT count(DISTINCT target) FROM cards"), 50);
+  assert.equal(one("SELECT count(*) FROM contexts WHERE source='generated' AND raw->>'$.voice' IS NOT NULL"), 50);
 });
 
-test("mined cards come first, fifteen new a day, and a review backlog pauses generated ones", async t => {
-  const { env, act, queue, mined, one, DB } = setup(t);
-  await make(env, 15);
-  await make(env, 15);
+test("mined cards come first and new cards fill 45 minutes a day", async t => {
+  const { env, act, queue, mined, one } = setup(t);
+  for (let i = 0; i < 4; i++) await make(env);
+  const shown = () => one("SELECT count(*) FROM schedules WHERE card_id GLOB 'gen-*' AND suspended=0");
   for (let i = 0; i < 4; i++) mined("mine-" + i);
   await act({ action: "switch", on: true });
-  assert.equal((await queue()).due, 15);
-  assert.equal(one("SELECT count(*) FROM schedules WHERE card_id GLOB 'gen-*' AND suspended=0"), 11);
-  for (let i = 4; i < 20; i++) mined("mine-" + i);
-  assert.equal((await queue()).due, 20);
-  assert.equal(one("SELECT count(*) FROM schedules WHERE card_id GLOB 'gen-*' AND suspended=0"), 0);
-  DB.sql.exec("UPDATE schedules SET suspended=1 WHERE card_id GLOB 'mine-*'");
-  for (let i = 0; i < 151; i++) mined("old-" + i, review);
-  assert.equal((await queue()).due, 151);
-  DB.sql.exec("UPDATE schedules SET suspended=1 WHERE card_id='old-0'");
-  assert.equal((await queue()).due, 165);
+  assert.equal((await queue()).due, 30);
+  assert.equal(shown(), 26);
+  for (let i = 0; i < 100; i++) mined("old-" + i, review);
+  assert.equal((await queue()).due, 122);
+  assert.equal(shown(), 18);
+  for (let i = 100; i < 160; i++) mined("old-" + i, review);
+  assert.equal((await queue()).due, 164);
+  assert.equal(shown(), 0);
+});
+
+test("the day's number of new cards follows real review times and holds while grading", async t => {
+  const { env, act, queue, mined, DB } = setup(t);
+  for (let i = 0; i < 4; i++) await make(env);
+  const add = DB.sql.prepare("INSERT INTO reviews(event_id,card_id,skill,reviewed_ms,rating,event_json) VALUES(?,?,'reading',?,3,?)");
+  const before = dayStart(Date.now()) - 86400000;
+  for (let i = 0; i < 100; i++) {
+    mined("old-" + i, review);
+    add.run("r" + i, "old-" + i, before, JSON.stringify({ elapsedMs: 20000, before: { state: 2 } }));
+  }
+  for (let i = 0; i < 20; i++) {
+    mined("gone-" + i, review);
+    for (const state of [0, 1]) add.run("n" + i + state, "gone-" + i, before, JSON.stringify({ elapsedMs: 25000, before: { state } }));
+  }
+  DB.sql.exec("UPDATE schedules SET suspended=1 WHERE card_id GLOB 'gone-*'");
+  await act({ action: "switch", on: true });
+  let current = await queue();
+  assert.equal(current.due, 114);
+  for (let i = 1; i <= 8; i++) {
+    const { next } = await (await rate(DB, { json: () => ({ id: current.id, revision: current.revision, rating: 4, elapsedMs: 5000 }) })).json();
+    current = next;
+    assert.equal(current.due, 114 - i);
+  }
 });
 
 test("new cards are spread through reviews and the order holds while grading", async t => {
@@ -188,15 +209,14 @@ test("a card that comes back is ranked ahead of new cards", async t => {
 
 test("known and reject remove one card, bring in another, and undo exactly", async t => {
   const { DB, env, act, queue, one } = setup(t);
-  await make(env, 15);
-  await make(env, 5);
+  for (let i = 0; i < 4; i++) await make(env);
   await act({ action: "switch", on: true });
   for (const action of ["known", "reject"]) {
     const before = await queue();
     const row = DB.sql.prepare("SELECT * FROM schedules WHERE card_id=?").get(before.id);
     const { eventId } = await act({ action, id: before.id });
     const after = await queue();
-    assert.equal(after.due, 15);
+    assert.equal(after.due, 30);
     assert.equal(after.reviewed, 0);
     assert.equal(after.id, before.upcoming[0].id);
     assert.equal(one("SELECT count(*) FROM word_marks WHERE status='KNOWN'"), action === "known" ? 1 : 0);
@@ -264,11 +284,10 @@ test("each hourly run logs what it did", async t => {
   const { sentence } = behavior;
   const skipped = words[3][0];
   behavior.sentence = word => word === skipped ? written("公園を見た。", "公園 を 見た/見る") : sentence(word);
-  assert.deepEqual(await run(), [`No generated card for ${skipped}: length or characters`, "Hourly cards: 9 made, 1 failed, 9 of 30 waiting"]);
-  await run();
-  await run();
-  assert.deepEqual(await run(), ["Hourly cards: 1 made, 0 failed, 30 of 30 waiting"]);
-  assert.deepEqual(await run(), ["Hourly cards: 0 made, 0 failed, 30 of 30 waiting"]);
+  assert.deepEqual(await run(), [`No generated card for ${skipped}: length or characters`, "Hourly cards: 9 made, 1 failed, 9 of 50 waiting"]);
+  for (let i = 0; i < 4; i++) await run();
+  assert.deepEqual(await run(), ["Hourly cards: 1 made, 0 failed, 50 of 50 waiting"]);
+  assert.deepEqual(await run(), ["Hourly cards: 0 made, 0 failed, 50 of 50 waiting"]);
   env.DB.sql.exec("UPDATE schedules SET revision=1");
   env.GEMINI_KEY = undefined;
   lines.length = 0;
