@@ -49,3 +49,13 @@ export function annotated(text: string, tokens: Token[] = [], analysis?: Analysi
     ];
   });
 }
+
+export function around(text: string, target: string): [before: string, word: string, after: string] {
+  for (let length = target.length; length > 0; length--) {
+    const stem = target.slice(0, length);
+    if (length < target.length && !/[一-龯々]/.test(stem)) break;
+    const start = text.indexOf(stem);
+    if (start >= 0) return [text.slice(0, start), stem, text.slice(start + length)];
+  }
+  return [text, "", ""];
+}

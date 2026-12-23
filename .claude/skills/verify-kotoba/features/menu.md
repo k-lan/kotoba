@@ -21,11 +21,11 @@ During a review the menu also has カードを編集, カードを削除, 辞書
 
 ## Driving it with control
 
-Preconditions: a new session. Three generated cards are waiting and generation is off.
+Preconditions: a new session. Four generated cards are waiting and generation is off.
 
 - **Statistics.** `click "メニュー"`, `click "統計"`, then `snapshot`. Grade a card first to see the numbers change. 学習時間 lists 視聴, 復習, 採集 and 辞書. Under a minute shows 1分未満. While YouTube is open, click 今日 first to reach メニュー. Watching and mining need the Mac app: see [Mine YouTube](mine-youtube.md). `press Escape` closes it.
 - **Reject a generated card.** `click "メニュー"`, `click "自動作成カード"`, `wait "待機中のカード"`, then `click "却下" --nth 1`. The button becomes 元に戻す and the card stays listed until the dialog closes.
-- **Use generated cards.** `click "復習に加える" --role switch`. 待機中のカード drops to 0枚. `press Escape`: home shows the waiting cards added to the count, 8 instead of 5, or 7 after one rejection.
+- **Use generated cards.** `click "復習に加える" --role switch`. 待機中のカード drops to 0枚. `press Escape`: home shows the waiting cards added to the count, 9 instead of 5, or 8 after one rejection.
 - **Deleted cards.** `click "メニュー"`, `click "削除したカード"`. A new session shows 削除したカードはありません。 Delete a card in a [review](review.md) first, then open it again: the card is listed. `click "元に戻す"` empties the list. `press Escape`: the count is back to what it was.
 - **Prompt.** `click "メニュー"`, `click "音声付きカード"`. Open the menu again: the label has changed to 単語から.
 - **Theme.** `click "メニュー"`, `click "ダーク"`. `eval "document.documentElement.dataset.theme"` is `dark`. The menu stays open, so choose システム to put it back.

@@ -66,7 +66,9 @@ export function createChecker() {
     ["worker/intelligence.ts", ["zod", "./daily.ts", "./reply.ts"]],
     ["worker/sentence.ts", ["ai", "zod", "../src/contracts.ts", "./translate.ts"]],
     ["worker/deleted.ts", ["../src/contracts.ts", "./reply.ts"]],
-    ["worker/generated.ts", ["../src/contracts.ts", "./daily.ts", "./create.ts", "./explorer.ts", "./keys.ts", "./sentence.ts", "./speak.ts", "./translate.ts", "./reply.ts"]],
+    ["worker/daily.ts", ["./order.ts"]],
+    ["worker/order.ts", ["ai", "zod", "../src/contracts.ts", "./daily.ts", "./translate.ts"]],
+    ["worker/generated.ts", ["../src/contracts.ts", "./daily.ts", "./order.ts", "./create.ts", "./explorer.ts", "./keys.ts", "./sentence.ts", "./speak.ts", "./translate.ts", "./reply.ts"]],
     ["worker/explorer.ts", ["../src/contracts.ts", "./daily.ts", "./study.ts", "./reply.ts"]],
     ["worker/login.ts", ["@simplewebauthn/browser"]],
   ]);

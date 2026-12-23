@@ -1,4 +1,4 @@
-import { annotated, type Analysis } from "./language.ts";
+import { annotated, around, type Analysis } from "./language.ts";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -14,7 +14,7 @@ import { Japanese } from "../../words.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
 interface Props {
-  note: (Fields & { detail?: string | null; analysis?: string | null }) | undefined;
+  note: (Fields & { detail?: string | null; analysis?: string | null; written?: number }) | undefined;
   audio: File | null | undefined;
   image: File | null | undefined;
   imagePending: boolean;
@@ -77,7 +77,7 @@ export function Review({
   const [submitted, setSubmitted] = useState<{ source: Fields; values: Fields }>();
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
   const pointer = useRef<PointerEvent | undefined>(undefined);
-  const listening = !wordFirst && !!(audio || audioPending);
+  const listening = !wordFirst && !source?.written && !!(audio || audioPending);
   const { wave, slider, progress, seek, timer, attempt, shown, status, mount, manualPlay, flip } =
     useAttempt(!!note, audio, listening, observe);
   const [earlier] = useState(() => lookups.current);
@@ -136,6 +136,7 @@ export function Review({
       setError(reason instanceof Error ? reason.message : "保存できませんでした。");
     }
   }
+  const [before, word, after] = around(cleanText(note?.ja ?? ""), cleanText(target));
   const editing = !!draft;
   const actions = shown && !draft ? remove : undefined;
   function turn() {
@@ -275,7 +276,21 @@ export function Review({
                 <ArrowClockwiseIcon size={24} />
               </Button>
             )}
-            {!shown && !listening && (
+            {!shown && !!note.written && (
+              <div className="ui-enter my-auto w-full max-w-[34rem] rounded-panel bg-surface px-[clamp(20px,6vw,48px)] pt-5 pb-[clamp(32px,8vw,56px)]">
+                <p className="mb-[clamp(24px,6vw,40px)] border-b border-oak-soft pb-3 text-sm text-subtle">書き言葉</p>
+                <h1 id="passage" className="font-written text-[clamp(24px,6vw,36px)] leading-loose whitespace-pre-line wrap-anywhere">
+                  {wordFirst && target ? cleanText(target) : (
+                    <>
+                      {before}
+                      {word && <span className="underline decoration-oak decoration-2 underline-offset-8">{word}</span>}
+                      {after}
+                    </>
+                  )}
+                </h1>
+              </div>
+            )}
+            {!shown && !listening && !note.written && (
               <h1
                 id="passage"
                 className="ui-enter my-auto max-w-[24em] text-center font-card text-[clamp(30px,10vw,54px)] leading-snug whitespace-pre-line wrap-anywhere"

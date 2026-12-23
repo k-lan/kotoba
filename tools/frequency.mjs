@@ -1,14 +1,16 @@
 import { readFileSync, readdirSync } from "node:fs";
 
 const read = path => JSON.parse(readFileSync(path, "utf8"));
-const affixes = new Set(["suf", "pref", "ctr", "num", "n-suf", "n-pref"]);
-const numeric = /^[0-9０-９一二三四五六七八九十百千万]/;
-const japanese = /^[ぁ-ゖァ-ヺー一-龯々]+$/;
+export const affixes = new Set(["suf", "pref", "ctr", "num", "n-suf", "n-pref"]);
+export const numeric = /^[0-9０-９一二三四五六七八九十百千万]/;
+export const japanese = /^[ぁ-ゖァ-ヺー一-龯々]+$/;
+
+export const skippedWords = () => new Set(readFileSync("tools/skipped-words.txt", "utf8").split(/\s+/));
 
 export function frequency(pages, limit = 10000) {
   const folder = "node_modules/@langle/ja/";
   const tags = Object.assign(Object.create(null), ...readdirSync(folder + "entries").map(name => read(folder + "entries/" + name)));
-  const skipped = new Set(readFileSync("tools/skipped-words.txt", "utf8").split(/\s+/));
+  const skipped = skippedWords();
   const entries = new Map();
   for (const page of pages) {
     for (const entry of page.entries) {

@@ -54,11 +54,11 @@ function setup(t, list = words) {
   const env = {
     DB,
     ANTHROPIC_KEY: { get: async () => "synthetic" }, GEMINI_KEY: { get: async () => "synthetic" },
-    MEDIA: { put: async (key, bytes) => { packs.set(key, bytes); }, delete: async key => { packs.delete(key); } },
+    MEDIA: { put: async (key, bytes) => { packs.set(key, bytes); }, delete: async key => { packs.delete(key); }, get: async () => null },
     ASSETS: { fetch: async () => Response.json({ words: list }) },
   };
-  const calls = { claude: [], speech: [] };
-  const behavior = { sentence: word => written("公園で" + word + "を見た。", "公園 で " + word + " を 見た/見る"), speech: 200 };
+  const calls = { claude: [], similar: [], speech: [] };
+  const behavior = { sentence: word => written("公園で" + word + "を見た。", "公園 で " + word + " を 見た/見る"), speech: 200, pairs: [] };
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (String(url).includes("gemini-3.8-flash-tts")) {
       calls.speech.push(JSON.parse(options.body));
@@ -67,10 +67,11 @@ function setup(t, list = words) {
     assert.match(String(url), /^https:\/\/api\.anthropic\.com\//);
     const body = JSON.parse(options.body);
     const input = JSON.parse(body.messages.at(-1).content[0].text);
-    calls.claude.push(input);
+    if (input.fresh) calls.similar.push(input);
+    else calls.claude.push(input);
     return Response.json({
       id: "m", type: "message", role: "assistant", model: "fake", stop_reason: "end_turn", stop_sequence: null,
-      content: [{ type: "text", text: JSON.stringify(behavior.sentence(input.word, input)) }],
+      content: [{ type: "text", text: JSON.stringify(input.fresh ? { pairs: behavior.pairs } : behavior.sentence(input.word, input)) }],
       usage: { input_tokens: 1, output_tokens: 1 },
     });
   });
@@ -207,6 +208,66 @@ test("a remembered card comes back at an 85% chance of recall", async t => {
   const recall = fsrs({ w: JSON.parse(DB.sql.prepare("SELECT weights FROM fsrs_models").get().weights) })
     .get_retrievability({ ...JSON.parse(row.state_json), due: new Date(row.due_ms) }, new Date(row.due_ms), false);
   assert.ok(Math.abs(recall - 0.85) < 0.005, String(recall));
+});
+
+test("spoken words come first, similar words start a week apart and requested cards lead", async t => {
+  const { DB, env, behavior, act, queue, calls } = setup(t);
+  await make(env);
+  const [first, second, third] = words.map(([word]) => word);
+  behavior.pairs = [{ word: second, other: first }, { word: first, other: "知らない" }];
+  const last = words[59][0];
+  const move = (to, from) => DB.sql.prepare("UPDATE cards SET target=? WHERE target=?").run(to, from);
+  move(last, words[9][0]);
+  move("古い", words[8][0]);
+  DB.sql.prepare("UPDATE contexts SET raw=json_set(raw,'$.requested',json('true')) WHERE id IN (SELECT id FROM cards WHERE target=?)").run(words[7][0]);
+  await make(env, 0);
+  assert.deepEqual(calls.similar.at(-1).fresh.map(({ word }) => word).sort(), [last, "古い"].sort());
+  await act({ action: "switch", on: true });
+  const seen = () => DB.sql.prepare("SELECT c.target FROM cards c JOIN schedules s ON s.card_id=c.id WHERE s.suspended=0 ORDER BY s.due_ms").all().map(row => row.target);
+  await queue();
+  assert.deepEqual(seen(), [words[7][0], first, third, ...words.slice(3, 7).map(([word]) => word), last, "古い"]);
+  let current = await queue();
+  while (current.id !== DB.sql.prepare("SELECT id FROM cards WHERE target=?").get(first).id)
+    current = (await (await rate(DB, { json: () => ({ id: current.id, revision: current.revision, rating: 4 }) })).json()).next;
+  await rate(DB, { json: () => ({ id: current.id, revision: current.revision, rating: 4 }) });
+  await queue();
+  assert.equal(seen().includes(second), false);
+  DB.sql.exec("UPDATE reviews SET reviewed_ms=reviewed_ms-8*86400000");
+  await queue();
+  assert.equal(seen().includes(second), true);
+});
+
+test("the stored list replaces the built one, and words that build on known kanji come sooner", async t => {
+  const { DB, env, behavior, calls, queue, act } = setup(t);
+  const list = [
+    ["公園", "こうえん", "park", [], ["公こう", "園えん"]],
+    ["複雑", "ふくざつ", "complex", [], ["複ふく", "雑ざつ"]],
+    ["園長", "えんちょう", "head of a kindergarten", [], ["園えん", "長ちょう"]],
+    ["用いる", "もちいる", "to use", [], ["用もち"], 1],
+    ["校長", "こうちょう", "head teacher", [], ["校こう", "長ちょう"]],
+  ];
+  env.MEDIA.get = async key => key === "lists/words.json" ? Response.json({ words: list }) : null;
+  behavior.sentence = word => written("公園で" + word + "を見た。", "公園 で " + word + " を 見た/見る");
+  await make(env, 3);
+  assert.deepEqual(calls.claude.map(({ word, style }) => [word, style]), [["園長", "spoken"], ["複雑", "spoken"], ["用いる", "written"]]);
+  await act({ action: "switch", on: true });
+  const { id, note, upcoming } = await queue();
+  const shown = Object.fromEntries([{ id, ...note }, ...upcoming].map(card => [card.target, card.written]));
+  assert.deepEqual(shown, { 園長: 0, 複雑: 0, 用いる: 1 });
+});
+
+test("a similar card already shown but not studied is put back", async t => {
+  const { DB, env, behavior, act, queue } = setup(t);
+  await make(env, 2);
+  await act({ action: "switch", on: true });
+  const current = await queue();
+  await rate(DB, { json: () => ({ id: current.id, revision: current.revision, rating: 4 }) });
+  behavior.pairs = [{ word: words[0][0], other: words[1][0] }];
+  DB.sql.exec("DELETE FROM observations WHERE id='generatedOrder'");
+  await make(env, 0);
+  assert.equal(DB.sql.prepare("SELECT s.suspended FROM schedules s JOIN cards c ON c.id=s.card_id WHERE c.target=?").get(words[1][0]).suspended, 1);
+  await queue();
+  assert.equal(DB.sql.prepare("SELECT s.suspended FROM schedules s JOIN cards c ON c.id=s.card_id WHERE c.target=?").get(words[1][0]).suspended, 1);
 });
 
 test("a card that comes back is ranked ahead of new cards", async t => {

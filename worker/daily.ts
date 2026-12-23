@@ -1,3 +1,5 @@
+import { pick } from "./order.ts";
+
 export const ready = 50;
 const budget = 45 * 60000;
 const most = 30;
@@ -76,7 +78,7 @@ export async function balance(db: D1Database, now = Date.now()) {
   if (room > 0) {
     const { results } = await db.prepare(`SELECT c.id,c.target,coalesce(x.raw->>'$.targetReading','') reading FROM cards c
       JOIN schedules s ON s.card_id=c.id JOIN contexts x ON x.id=c.id
-      WHERE ${usable} ORDER BY c.created_ms,c.rowid LIMIT ?`).bind(room).all<{ id: string; target: string; reading: string }>();
+      WHERE ${usable} AND c.id IN (SELECT value FROM json_each(?1)) ORDER BY (SELECT key FROM json_each(?1) WHERE value=c.id)`).bind(JSON.stringify(await pick(db, now, room))).all<{ id: string; target: string; reading: string }>();
     if (results.length) {
       await db.batch(results.flatMap(({ id, target, reading }, i) => [
         db.prepare("UPDATE schedules SET suspended=0,due_ms=? WHERE card_id=? AND revision=0").bind(now - results.length + i, id),
