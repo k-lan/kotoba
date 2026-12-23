@@ -104,7 +104,12 @@ async function route(request: Request, env: Env, guard?: Guard) {
 }
 
 export async function serve(request: Request, env: Env, guard?: Guard) {
-  const response = await route(request,env,guard).catch(() => empty(400));
+  const response = await route(request,env,guard).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : "";
+    if (!message.startsWith("D1_ERROR")) return empty(400);
+    console.error(`Database error on ${new URL(request.url).pathname}: ${message}`);
+    return empty(503);
+  });
   response.headers.set("Cache-Control","private, no-store");
   response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   response.headers.set("Referrer-Policy","same-origin");
