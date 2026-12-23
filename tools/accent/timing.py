@@ -1,7 +1,8 @@
 """Lengths that carry meaning in Japanese: long vowels, small っ and ん.
 
 Every length is divided by the speaker's own short morae, so talking slowly is not a mistake.
-The last mora of a phrase is left out because natives stretch it too.
+The last mora of a phrase is left out because natives stretch it too, and so
+is a short mora before っ.
 A っ is measured from the vowel before it to the vowel after it, because the join between a silent っ
 and k, t or p can't be heard. Before s it can, so there only the っ is measured.
 """
@@ -64,6 +65,7 @@ def lengths(sentence: Sentence, spans: list[Span], norms: dict = NORMS) -> list[
     found = []
     for run in runs:
         nucleus = sentence.morae[run[0]].nucleus
+        before_tsu = run[-1] + 1 < len(sentence.morae) and sentence.morae[run[-1] + 1].nucleus == "cl"
         if any(i in edges for i in run):
             continue
         if len(run) == 2:
@@ -76,6 +78,6 @@ def lengths(sentence: Sentence, spans: list[Span], norms: dict = NORMS) -> list[
                 found.append(("small tsu", run[0], (spans[place + 2].start - spans[place - 1].end) / beat))
         elif len(run) == 1 and nucleus == "N":
             found.append(("n", run[0], size(run[0]) / beat))
-        elif len(run) == 1 and nucleus in "aiueo" and run[0] not in finals:
+        elif len(run) == 1 and nucleus in "aiueo" and run[0] not in finals and not before_tsu:
             found.append(("short", run[0], size(run[0]) / beat))
     return [Length(kind, mora, ratio, *norms[kind]) for kind, mora, ratio in found]
