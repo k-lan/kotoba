@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld("kotoba", {
   listen(listener) {
     const update = (_, value) => listener(value);
     ipcRenderer.on("browser", update);
+    ipcRenderer.send("navigate", "state");
     return () => ipcRenderer.removeListener("browser", update);
   },
 });

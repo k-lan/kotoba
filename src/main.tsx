@@ -2,7 +2,7 @@ import { queueLookups, startLookupSync } from "./lookup-queue.ts";
 import { api, type MarkWord, type WordDetail } from "./contracts.ts";
 import { Loading, useSearchQuery } from "./ui.tsx";
 import { WordProvider } from "./words.tsx";
-import { lazy, Suspense, useEffect, useEffectEvent, createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { Activity, lazy, Suspense, useEffect, useCallback, useEffectEvent, createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -15,6 +15,7 @@ import {
   useBlocker,
   useRouterState,
 } from "@tanstack/react-router";
+import type { Movie } from "./features/mining/index.ts";
 import { useYoutube, YoutubeAccount, UpdateButton, YoutubeTools } from "./features/desktop/index.ts";
 import { Celebration, DeletedLoading, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
@@ -64,6 +65,7 @@ const GeneratedCards = lazy(loadGenerated);
 const DeletedCards = lazy(loadDeleted);
 const RecentCards = lazy(loadRecentCards);
 const Mining = lazy(() => import("./features/mining/index.ts"));
+const Links = lazy(() => import("./features/mining/index.ts").then(({ Links }) => ({ default: Links })));
 const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
 const words = createRoute({
   getParentRoute: () => root,
@@ -100,6 +102,9 @@ function useShell() {
   const [search, setSearch] = useState("");
   const [query, ask] = useSearchQuery();
   const [dictionary, showDictionary] = useState<{ id: string; term: string; hit?: Hit; watching?: boolean | undefined }>();
+  const [movie, setMovie] = useState<Movie>();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const watching = !!movie && pathname === "/mine" && !youtube.page && !dictionary?.watching;
   const [word, select] = useState<{ id: string; detail: WordDetail; anchor: HTMLElement; range?: Range | undefined }>();
   const lookups = useRef(0);
   function observe(kind: string, data: object) {
@@ -170,7 +175,23 @@ function useShell() {
     open(undefined);
     showDictionary(undefined);
     find("");
-    youtube.visit(to);
+    youtube.leave();
+  }
+  function play(next?: Movie) {
+    if (movie && movie.file !== next?.file) movie.file.close();
+    setMovie(next);
+    if (next) void go("/mine");
+  }
+  const left = useCallback((time: number) => setMovie((current) => current && { ...current, time }), []);
+  async function save(draft: Parameters<typeof createCard>[0]) {
+    const result = await createCard(draft);
+    if (result.added) cardsChanged();
+    return result;
+  }
+  async function removeCreation(receipt: string, source?: string) {
+    const removed = await undoCreation(receipt, source);
+    if (removed) cardsChanged();
+    return removed;
   }
   const onTab = useEffectEvent((event: Event) => {
     if (event instanceof CustomEvent && typeof event.detail === "string") void go(event.detail);
@@ -182,7 +203,7 @@ function useShell() {
   });
   function closeDictionary() {
     showDictionary(undefined);
-    if (dictionary?.watching) youtube.resume();
+    if (dictionary?.watching) youtube.open();
   }
   function cardsChanged() {
     study.refresh();
@@ -249,7 +270,12 @@ function useShell() {
     closeDictionary,
     observe,
     study,
-    cardsChanged,
+    movie,
+    watching,
+    play,
+    left,
+    save,
+    removeCreation,
     dialog,
     open,
     word,
@@ -284,7 +310,7 @@ function Shell() {
           "relative mx-auto flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] " +
           (reviewing
             ? "max-w-230"
-            : "pb-[env(safe-area-inset-bottom)] has-[#workspace]:[&>#navigation]:hidden")
+            : "pb-[env(safe-area-inset-bottom)]")
         }
       >
         <p
@@ -294,28 +320,28 @@ function Shell() {
         >
           {study.error}
         </p>
-        {!reviewing && (
+        {!reviewing && !page.watching && (
           <Navigation
             text={page.search}
-            mining={canMine}
             placeholder={listing ? "単語帳を検索" : "単語・文"}
-            leave={(to) => {
+            leave={() => {
               page.find("");
-              youtube.visit(to);
+              youtube.leave();
             }}
             center={youtube.page?.account ? <YoutubeAccount page={youtube.page} /> : undefined}
             search={(text) => {
               page.find(text);
-              if (youtube.page) youtube.visit("/words");
+              if (youtube.page) youtube.leave();
               if (router.state.location.pathname !== "/words" || router.state.location.search.tab)
                 void router.navigate({ to: "/words", search: { tab: undefined } });
             }}
           >
             <UpdateButton />
-            {youtube.page ? <YoutubeTools page={youtube.page} leave={youtube.leave} /> : <Menu actions={actions} />}
+            {youtube.page ? <YoutubeTools page={youtube.page} /> : <Menu actions={actions} />}
           </Navigation>
         )}
         <Outlet />
+        {page.movie && <Watch movie={page.movie} />}
       </main>
       {dialog && (
         <Dialog id={dialog} close={close}>
@@ -405,52 +431,56 @@ const markWord: MarkWord = {
 };
 
 function Mine() {
-  const { cardsChanged, actions } = usePage();
-  const annotate = useCaptionAnnotator();
+  const { watching } = usePage();
   if (!canMine) return <Navigate to="/" replace />;
+  return watching ? null : <Home />;
+}
+
+function Watch({ movie }: { movie: Movie }) {
+  const { actions, go, left, play, removeCreation, save, watching } = usePage();
+  const annotate = useCaptionAnnotator();
   return (
-    <Suspense
-      fallback={
-        <Loading className="w-full px-4 sm:px-6">
-          <div className="mx-auto grid max-w-page gap-3 pt-6 sm:grid-cols-2 sm:gap-5 sm:pt-14">
-            <span className="skeleton min-h-28 rounded-panel sm:min-h-36" />
-            <span className="skeleton min-h-28 rounded-panel sm:min-h-36" />
-          </div>
-        </Loading>
-      }
-    >
-      <Mining
-        annotate={annotate}
-        split={splitLines}
-        refine={refineLines}
-        markWord={markWord}
-        dictionary={actions.dictionary}
-        save={async (draft) => {
-          const result = await createCard(draft);
-          if (result.added) cardsChanged();
-          return result;
-        }}
-        undo={async (receipt, source) => {
-          const removed = await undoCreation(receipt, source);
-          if (removed) cardsChanged();
-          return removed;
-        }}
-      >
-        {recentCards}
-      </Mining>
-    </Suspense>
+    <Activity mode={watching ? "visible" : "hidden"}>
+      <Suspense fallback={null}>
+        <Mining
+          key={movie.file.info.id}
+          movie={movie}
+          play={play}
+          leave={() => void go("/")}
+          left={left}
+          annotate={annotate}
+          split={splitLines}
+          refine={refineLines}
+          markWord={markWord}
+          dictionary={actions.dictionary}
+          save={save}
+          undo={removeCreation}
+        />
+      </Suspense>
+    </Activity>
   );
 }
+
+const linksLoading = (
+  <Loading className="mt-10 flex flex-wrap gap-3">
+    {["w-32", "w-40", "w-52"].map((width) => <span key={width} className={"skeleton h-11 rounded-full " + width} />)}
+  </Loading>
+);
 
 function Home() {
   const {
     go,
+    movie,
+    play,
+    save,
+    removeCreation,
+    youtube,
     study: { card, refresh, busy, error, celebrated },
   } = usePage();
   const week = useQuery(statsQuery);
   function start() {
     if (card?.due === 0) {
-      if (canMine) void go("/mine");
+      if (canMine) youtube.open();
       else refresh();
     } else {
       prepareAudio();
@@ -463,10 +493,25 @@ function Home() {
       busy={busy}
       error={error}
       start={start}
-      emptyAction={canMine ? "例文を追加" : "復習リストを更新"}
+      emptyAction={canMine ? "YouTubeを見る" : "復習リストを更新"}
       week={<Week days={week.data} failed={!week.data && week.isError} />}
     >
-      {recentCards}
+      {canMine ? (
+        <Suspense fallback={<>{linksLoading}{recentCards}</>}>
+          <Links
+            youtube={youtube.open}
+            resume={youtube.resume}
+            progress={youtube.progress}
+            movie={movie}
+            reopen={() => void go("/mine")}
+            play={play}
+            save={save}
+            undo={removeCreation}
+          >
+            {recentCards}
+          </Links>
+        </Suspense>
+      ) : recentCards}
       {card?.celebrate && <Celebration close={() => void celebrated()} />}
     </HomePanel>
   );

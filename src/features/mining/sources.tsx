@@ -1,50 +1,99 @@
-import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { useRef, type ReactNode } from "react";
 import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
+import { PlayIcon } from "@phosphor-icons/react/Play";
+import { XIcon } from "@phosphor-icons/react/X";
 import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
-import { Button } from "../../ui.tsx";
+import { clock } from "../../contracts.ts";
+import { Button, rowHighlight } from "../../ui.tsx";
+import { useCards } from "./cards.tsx";
+import type { Save, UndoCreation } from "./model.ts";
+import { useOpening, type Movie } from "./opening.ts";
 
 interface Props {
-  choose: () => void;
-  write: () => void;
+  youtube: () => void;
+  resume: () => void;
+  progress: { title: string; time: number } | undefined;
+  movie: Movie | undefined;
+  reopen: () => void;
+  play: (movie?: Movie) => void;
+  save: Save;
+  undo: UndoCreation;
+  children: ReactNode;
 }
 
-const source =
-  "group min-h-28 flex-1 flex-col items-start gap-1.5 rounded-panel bg-surface px-5 py-5 text-left hover:bg-track motion-safe:enabled:active:scale-[.99] sm:min-h-36 sm:px-7";
-const heading = "mb-2 flex w-full items-center justify-between text-oak sm:mb-4";
-const arrow = (
-  <ArrowRightIcon
-    size={22}
-    className="text-subtle transition-transform group-hover:translate-x-1 group-hover:text-oak"
-  />
-);
-
-export function Sources({ choose, write }: Props) {
+function Resume({ icon, title, time, open, close }: {
+  icon: ReactNode;
+  title: string;
+  time: number;
+  open: () => void;
+  close?: () => void;
+}) {
   return (
-    <section aria-labelledby="sourceHeading">
-      <h1 id="sourceHeading" className="sr-only">
-        例文を集める
-      </h1>
-      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
-        <Button id="watch" className={source} onClick={() => window.kotoba?.navigate("youtube")}>
-          <span className={heading}>
-            <YoutubeLogoIcon size={32} />
-            {arrow}
-          </span>
-          <span className="text-xl font-semibold">YouTube</span>
-        </Button>
-        <Button id="chooseMovie" className={source} onClick={choose}>
-          <span className={heading}>
-            <FilmStripIcon size={32} />
-            {arrow}
-          </span>
-          <span className="text-xl font-semibold">動画ファイル</span>
-        </Button>
-      </div>
-      <Button id="writeCard" variant="ghost" className="mt-3 -ml-3 px-3 text-sm text-subtle" onClick={write}>
-        <PencilSimpleIcon size={18} />
-        手入力でカードを作る
+    <li className={rowHighlight + " flex items-center"}>
+      <Button variant="row" size="none" className="min-h-14 min-w-0 flex-1 shrink gap-3 px-1 sm:gap-4" aria-label={title + " の続きを見る"} onClick={open}>
+        <span className="shrink-0 text-subtle">{icon}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
+        <span className="text-sm text-subtle tabular-nums">{clock(time)}</span>
+        <PlayIcon size={18} weight="fill" className="shrink-0 text-oak" />
       </Button>
-    </section>
+      {close && <Button variant="ghost" size="icon" aria-label={title + " を閉じる"} onClick={close}><XIcon size={16} /></Button>}
+    </li>
+  );
+}
+
+export function Links({ youtube, resume, progress, movie, reopen, play, save, undo, children }: Props) {
+  const { editing, edit, busy, notice, report, editor } = useCards(save, undo);
+  const { opening, open, choose, cancel, scope } = useOpening(play, report);
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <div
+      ref={scope}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (!busy && !editing && !opening) void open(Array.from(e.dataTransfer.files));
+      }}
+    >
+      <input
+        hidden
+        id="movieFile"
+        ref={picker}
+        type="file"
+        multiple
+        accept=".mkv,.srt,.vtt,.ass,.ssa"
+        onChange={(e) => choose(e.currentTarget)}
+      />
+      <section aria-label="動画と例文" className="mt-10">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button id="watch" onClick={youtube}>
+            <YoutubeLogoIcon size={20} className="text-oak" />
+            YouTube
+          </Button>
+          <Button id="chooseMovie" disabled={opening} onClick={() => picker.current?.click()}>
+            <FilmStripIcon size={20} className="text-oak" />
+            動画ファイル
+          </Button>
+          <Button id="writeCard" variant="ghost" className="text-sm" onClick={() => edit("manual")}>
+            <PencilSimpleIcon size={18} />
+            手入力でカードを作る
+          </Button>
+          {opening && <span className="flex items-center gap-2 text-sm text-subtle">
+            <span role="status">動画と字幕を読み込み中…</span>
+            <Button size="sm" onClick={cancel}>キャンセル</Button>
+          </span>}
+        </div>
+        <p role="status" className="mine-status mt-3 text-sm text-subtle">{notice}</p>
+        {(progress || movie) && <>
+          <h2 className="mt-8 mb-2 text-sm text-subtle">続きを見る</h2>
+          <ul id="resume">
+            {movie && <Resume icon={<FilmStripIcon size={20} />} title={movie.file.name} time={movie.time} open={reopen} close={() => play()} />}
+            {progress && <Resume icon={<YoutubeLogoIcon size={20} />} title={progress.title} time={progress.time} open={resume} />}
+          </ul>
+        </>}
+      </section>
+      {children}
+      {editor}
+    </div>
   );
 }

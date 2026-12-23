@@ -16,7 +16,8 @@ export function createChecker() {
     ["src/features/study/generated.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
     ["src/features/study/deleted.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/study/recent.tsx", ["react", "@tanstack/react-query", "@phosphor-icons/react"]],
-    ["src/features/mining/sources.tsx", ["@phosphor-icons/react"]],
+    ["src/features/mining/sources.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/mining/opening.ts", ["react"]],
     ["src/features/controls/login.tsx", ["react"]],
     ["src/features/study/stats.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/study/queries.ts", ["@tanstack/react-query"]],
@@ -77,7 +78,6 @@ export function createChecker() {
     ["src/features/vocabulary/dictionary.tsx", ["prepareOfflineDictionary"]],
     ["src/features/flashcards/review.tsx", ["listenForOutsideSave"]],
     ["src/features/mining/cards.tsx", ["manageCapture"]],
-    ["src/features/mining/mining.tsx", ["manageVideoSession"]],
     ["src/youtube/overlay.tsx", ["followCaptions", "syncNativeCaptions"]],
   ]);
   let overrides = 0;

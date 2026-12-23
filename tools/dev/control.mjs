@@ -20,7 +20,7 @@ const help = `Drive the real app with sample data. One session per checkout stay
   ./run control press <key>           q, Space, Escape, ArrowRight, Mod+z
   ./run control menu <item>           Choose an app menu item by label or shortcut: 今日, CmdOrCtrl+1 (app)
   ./run control go <path or URL>      /words, /review, or a YouTube link (app)
-  ./run control load [file]           Open a video. Defaults to the 17-second sample
+  ./run control load [file]           Open a video from 今日. Defaults to the 17-second sample
   ./run control wait "<text>"         Wait up to 15 seconds for text to appear
   ./run control seek <seconds>        Move the video, then pause
   ./run control cards                 Mined cards as stored in the library
@@ -264,7 +264,7 @@ const actions = {
     return { went: to };
   },
   async load(page, video, current) {
-    await until(() => page.run("!!document.querySelector('#movieFile')"), "This page has no video picker. In an app session, run ./run control go /mine first");
+    await until(() => page.run("!!document.querySelector('#movieFile')"), "This page has no video picker. In an app session, run ./run control go / first");
     const { root } = await page.send("DOM.getDocument");
     const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#movieFile" });
     const path = resolve(video ?? current.mkv);

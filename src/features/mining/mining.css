@@ -316,9 +316,9 @@
 #framePreview:not([src]) { visibility: hidden; }
 #audioPreview { flex: 1; min-width: 0; }
 
-#mineStatus { overflow-wrap: anywhere; }
-#mineStatus:empty { display: none; }
-#mineStatus:has(#undoCreation), #mining:has(#workspace) #mineStatus {
+.mine-status { overflow-wrap: anywhere; }
+.mine-status:empty { display: none; }
+.mine-status:has(#undoCreation), #mining:has(#workspace) .mine-status {
   position: fixed;
   bottom: max(88px, env(safe-area-inset-bottom));
   left: 50%;
@@ -333,7 +333,7 @@
   box-shadow: 0 8px 32px #00000040;
   color: var(--ink);
 }
-#mineStatus:has(#undoCreation) { padding: 6px 6px 6px 16px; }
+.mine-status:has(#undoCreation) { padding: 6px 6px 6px 16px; }
 #undoCreation {
   margin-left: 8px;
   padding: 8px 14px;
