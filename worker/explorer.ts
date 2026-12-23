@@ -2,26 +2,30 @@ import { japaneseText } from "../src/contracts.ts";
 import { practiced, shown } from "./daily.ts";
 import { forecasts } from "./study.ts";
 import { empty, oversized } from "./reply.ts";
-const metrics = `WITH ranked AS (
-  SELECT a.word_id,a.rating,a.at_ms,case when a.reveal_ms between 1 and 60000 then a.reveal_ms end ms,
-    a.hint,a.replays,a.lookups,row_number() OVER (PARTITION BY a.word_id ORDER BY a.at_ms DESC,a.seq DESC) rn,
-    r.event_json->>'$.evidence.prompt'='audio' AND coalesce(r.event_json->>'$.evidence.heard',1)=1 audio
-  FROM word_attempts a JOIN reviews r ON r.seq=a.seq
-  LEFT JOIN word_marks m ON m.word_id=a.word_id
-  WHERE m.after_seq IS NULL OR a.seq>m.after_seq
-), recent AS (
-  SELECT *,min(CASE WHEN audio AND NOT coalesce(rating>=3 AND hint=0 AND replays=0 AND lookups=0,0)
-    THEN rn END) OVER (PARTITION BY word_id) first_miss
-  FROM ranked
+const metrics = `WITH targets AS MATERIALIZED (
+  SELECT w.context_id,w.word_id,m.after_seq FROM word_contexts w LEFT JOIN word_marks m ON m.word_id=w.word_id
+  WHERE w.position=-1
+), ranked AS MATERIALIZED (
+  SELECT t.word_id,a.seq,a.rating,a.at_ms,a.reveal_ms,a.hint,a.replays,a.lookups,
+    row_number() OVER (PARTITION BY t.word_id ORDER BY a.at_ms DESC,a.seq DESC) rn
+  FROM targets t CROSS JOIN attempts a ON a.context_id=t.context_id AND a.undone=0
+  WHERE t.after_seq IS NULL OR a.seq>t.after_seq
+), heard AS MATERIALIZED (
+  SELECT k.* FROM ranked k JOIN reviews r ON r.seq=k.seq
+  WHERE k.replays IS NOT NULL AND r.event_json->>'$.evidence.prompt'='audio' AND coalesce(r.event_json->>'$.evidence.heard',1)=1
+), listening AS (
+  SELECT h.word_id,count(DISTINCT CAST((h.at_ms+18000000)/86400000 AS INTEGER)) days FROM heard h
+  LEFT JOIN (SELECT word_id,min(rn) rn FROM heard
+    WHERE NOT coalesce(rating>=3 AND hint=0 AND replays=0 AND lookups=0,0) GROUP BY word_id) miss USING(word_id)
+  WHERE miss.rn IS NULL OR h.rn<miss.rn GROUP BY h.word_id
 )
 SELECT word_id id,count(*) total,max(at_ms) last,
  sum(rating=1) lapses,sum(rn<=5) recent,sum(rn<=5 and rating=1) misses,
  sum(rn<=5 and rating=2) hard,
  sum(rn<=5 and (hint=1 or replays>0 or lookups>0)) assisted,
- count(DISTINCT CASE WHEN audio AND (first_miss IS NULL OR rn<first_miss)
-   THEN CAST((at_ms+18000000)/86400000 AS INTEGER) END) listeningDays,
- round(avg(case when rn<=10 then ms end)) latency
-FROM recent GROUP BY word_id`;
+ coalesce(days,0) listeningDays,
+ round(avg(case when rn<=10 and reveal_ms between 1 and 60000 then reveal_ms end)) latency
+FROM ranked LEFT JOIN listening USING(word_id) GROUP BY word_id`;
 
 type Reading = (term: string) => Promise<string>;
 
