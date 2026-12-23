@@ -15,12 +15,13 @@ const help = `Drive the real app with sample data. One session per checkout stay
   ./run control doctor                Is a session up, which kind, and has it logged errors
   ./run control snapshot              Every visible role and name, including the YouTube overlay
   ./run control click "<name>"        Click by accessible name. --role button and --nth 2 narrow it
+  ./run control tap <x,y>             Click a point, such as the gray area around a dialog: 40,400
   ./run control hover "<name>"        Move the pointer over something, without clicking
   ./run control type "<text>"         Type into the focused field
   ./run control press <key>           q, Space, Escape, ArrowRight, Mod+z
   ./run control menu <item>           Choose an app menu item by label or shortcut: 今日, CmdOrCtrl+1 (app)
   ./run control go <path or URL>      /words, /review, or a YouTube link (app)
-  ./run control load [file]           Open a video. Defaults to the 17-second sample
+  ./run control load [file]           Open a video from 今日. Defaults to the 17-second sample
   ./run control wait "<text>"         Wait up to 15 seconds for text to appear
   ./run control seek <seconds>        Move the video, then pause
   ./run control cards                 Mined cards as stored in the library
@@ -182,10 +183,14 @@ async function point(page, name) {
   return { node, at };
 }
 
-async function click(page, name) {
-  const { node, at } = await point(page, name);
+async function tap(page, at) {
   for (const type of ["mousePressed", "mouseReleased"])
     await page.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+}
+
+async function click(page, name) {
+  const { node, at } = await point(page, name);
+  await tap(page, at);
   return { clicked: line(node) };
 }
 
@@ -246,6 +251,12 @@ async function open(kind = "app") {
 const actions = {
   snapshot: async page => ({ screen: (await visible(page)).map(line) }),
   click: (page, name) => click(page, name),
+  async tap(page, place) {
+    const [x, y] = place.split(",").map(Number);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error("Give a point as x,y, such as 40,400");
+    await tap(page, { x, y });
+    return { tapped: place };
+  },
   hover: async (page, name) => ({ hovered: line((await point(page, name)).node) }),
   press: (page, key) => press(page, key),
   async menu(page, item) {
@@ -264,7 +275,7 @@ const actions = {
     return { went: to };
   },
   async load(page, video, current) {
-    await until(() => page.run("!!document.querySelector('#movieFile')"), "This page has no video picker. In an app session, run ./run control go /mine first");
+    await until(() => page.run("!!document.querySelector('#movieFile')"), "This page has no video picker. In an app session, run ./run control go / first");
     const { root } = await page.send("DOM.getDocument");
     const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#movieFile" });
     const path = resolve(video ?? current.mkv);
@@ -303,7 +314,7 @@ const actions = {
   },
   eval: async (page, expression) => ({ value: await page.run(expression) }),
 };
-const needs = { click: "a name", hover: "a name", press: "a key", menu: "an item", type: "text", go: "a path", wait: "text", seek: "a time", eval: "an expression" };
+const needs = { click: "a name", tap: "a point", hover: "a name", press: "a key", menu: "an item", type: "text", go: "a path", wait: "text", seek: "a time", eval: "an expression" };
 
 async function main() {
   if (command === "open") return open(args[0]);

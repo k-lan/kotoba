@@ -5,7 +5,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 ## Navigation
 
 - **今日** shows the cards left today, the past week and recent cards. Open a recent card to see its sentence, image and audio. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
-- **採集** appears only in the Mac app. It opens YouTube or an MKV, or a form for writing a card by hand. New video cards store the clip time and source type. MKV names and file paths stay on the device.
+- The Mac app adds quick links to **今日**: **YouTube**, **動画ファイル** for an MKV and **手入力でカードを作る**. Leaving a video for reviews or 単語帳 pauses it, and **続きを見る** returns to the same moment. New video cards store the clip time and source type. MKV names and file paths stay on the device.
 - **単語帳** holds the vocabulary list, with the dictionary one tap away. The large **語彙** and **言えなかった表現** counts above the list switch between your words and missed expressions. The search field in the header filters it from any page. **単語帳のみ** limits results to your own words. It starts on when you search from 単語帳 and off when you search from another page. The list shows 50 words a page. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
 - **メニュー** holds statistics, including [study time](#study-time), the audio-first setting, the appearance (system, light or dark) and sign-out.
 
@@ -63,8 +63,8 @@ Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker
 
 Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 
-- **⌘1**, **⌘2** and **⌘3** open 今日, 採集 and 単語帳. Use **採集** for YouTube, cards and MKVs. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
-- Choose **YouTube** in 採集. The tabs and word search stay on top. 採集 and ⌘2 then return to the open video until **動画ファイル** in the top bar closes YouTube. Find videos with YouTube's own search or the signed-in account's history. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the top bar for mining controls. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザで開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
+- **⌘1** and **⌘2** open 今日 and 単語帳. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
+- Choose **YouTube** on 今日. The tabs and word search stay on top. Opening 今日 or 単語帳 pauses the video, and **YouTube** returns to it. The app keeps the last video's ID, title and time in `watching.json` in its support folder on this Mac, so **続きを見る** works after quitting too. A video within ten seconds of its end is forgotten. An MKV stays open until you close it in **続きを見る**, open another or quit. Find videos with YouTube's own search or the signed-in account's history. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the top bar for mining controls. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザで開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
 - The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves bundled assets and local video on a private protocol. It forwards only approved study requests. YouTube runs in a separate sandboxed view.
 
 ## Word marks, duplicates and undo
@@ -156,7 +156,7 @@ The client buffers up to 24 cards and fetches upcoming audio. On entering review
 
 ### YouTube in the Mac app
 
-Choose **YouTube** in 採集 and open a video. Use **字幕とカード** in the top bar or the subtitle icon in the player to open the menu. The app uses yt-dlp for timed Japanese captions when available. It can also follow visible YouTube captions with approximate timing. **ファイルを追加** in the **字幕** panel loads your own SRT, VTT, ASS or SSA file.
+Choose **YouTube** on 今日 and open a video. Use **字幕とカード** in the top bar or the subtitle icon in the player to open the menu. The app uses yt-dlp for timed Japanese captions when available. It can also follow visible YouTube captions with approximate timing. **ファイルを追加** in the **字幕** panel loads your own SRT, VTT, ASS or SSA file.
 
 When saving, the player replays the selected interval in real time and restores your position and speed. The card includes a JPEG, WebM audio, sentence and target. With no text, the last five seconds open in the editor. Only capture content you have permission to use.
 
@@ -190,7 +190,7 @@ Timed words and subtitle lines stay on each Mac under `~/Library/Application Sup
 
 ### Local files and manual cards
 
-Open **採集** in the desktop app. Drop an MKV with an optional subtitle file, or write a card with optional MP3 and image attachments. Local video files require FFmpeg and ffprobe.
+Open **今日** in the desktop app. Drop an MKV on the links or recent cards with an optional subtitle file, or write a card with optional MP3 and image attachments. Local video files require FFmpeg and ffprobe.
 
 - **Japanese transcript retrieval** needs a current [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) with its default dependencies on your PATH. Install with `pipx install 'yt-dlp[default]'` and update with `pipx upgrade yt-dlp`. Restart the app after installation.
 - The app prefers Japanese audio, then the default track. On YouTube it uses Japanese creator captions when available, then Japanese automatic captions. Check generated text and timing before saving. When captions are unavailable, add your own or use the five-second shortcut.

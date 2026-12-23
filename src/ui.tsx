@@ -1,6 +1,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { XIcon } from "@phosphor-icons/react/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type * as React from "react";
 import { flushSync } from "react-dom";
@@ -10,6 +11,7 @@ import {
   Switch as SwitchPrimitive,
   Toggle as TogglePrimitive,
   ToggleGroup as ToggleGroupPrimitive,
+  Dialog as DialogPrimitive,
   Popover,
   Select as SelectPrimitive,
   DropdownMenu as DropdownMenuPrimitive,
@@ -248,6 +250,59 @@ export function Retry({ query, className, children }: {
     <Button variant="link" size="sm" className={cn("self-start px-0 text-danger", className)} onClick={() => void query.refetch()}>
       {children}
     </Button>
+  );
+}
+
+export function Modal({ close, className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & { close: () => void }) {
+  const { root, content } = useExit(close);
+  const [container] = useState(() => document.fullscreenElement);
+  return (
+    <DialogPrimitive.Root {...root}>
+      <DialogPrimitive.Portal container={container}>
+        <DialogPrimitive.Overlay className="ui-enter fixed inset-0 z-30 bg-black/60 backdrop-blur-sm data-[state=closed]:ui-exit" />
+        <DialogPrimitive.Content
+          ref={content}
+          onCloseAutoFocus={(e) => e.preventDefault()}
+          className={"fixed top-1/2 left-1/2 z-40 w-[min(94%,450px)] -translate-1/2 rounded-3xl bg-raised text-ink outline-none ui-enter data-[state=closed]:ui-exit " + className}
+          {...props}
+        >
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+export const dialogTitles = { statistics: "統計", words: "単語帳", dictionary: "辞書", generated: "自動作成カード", deleted: "削除したカード", editor: "例文カードを作成" };
+
+export function Dialog({ id, busy = false, children, close, ...props }: Omit<React.ComponentProps<typeof Modal>, "id"> & {
+  id: keyof typeof dialogTitles;
+  busy?: boolean;
+}) {
+  return (
+    <Modal
+      close={close}
+      id={id}
+      aria-describedby={undefined}
+      onEscapeKeyDown={(e) => {
+        if (busy || document.querySelector('[data-slot="word-popover"]')) e.preventDefault();
+      }}
+      onInteractOutside={(e) => {
+        if (busy) e.preventDefault();
+      }}
+      className="[&#dictionary]:w-[min(96%,600px)] [&#dictionary]:max-h-[94dvh] [&#dictionary]:h-[min(calc(60svh+12rem),772px)] [&#editor]:w-[min(94%,540px)] [&#editor]:max-h-[94dvh] [&#statistics]:min-h-[min(32rem,85dvh)] [&#generated]:h-[min(36rem,85dvh)] [&#dictionary]:p-4 flex max-h-[85dvh] flex-col p-5"
+      {...props}
+    >
+      <DialogPrimitive.Close asChild>
+        <Button aria-label="閉じる" variant="ghost" size="icon" disabled={busy} className="absolute top-5 right-5 [#dictionary_&]:top-4 [#dictionary_&]:right-4">
+          <XIcon size={20} />
+        </Button>
+      </DialogPrimitive.Close>
+      <DialogPrimitive.Title className="mb-4 shrink-0 pr-12 text-xl leading-11 font-semibold">{dialogTitles[id]}</DialogPrimitive.Title>
+      {id === "dictionary" ? <div className="min-h-0 flex-1">{children}</div> : (
+        <div className="scroll-fade -mx-4 -mb-4 min-h-0 rounded-b-[20px] flex-1 overflow-auto overscroll-contain px-4 pb-4">{children}</div>
+      )}
+    </Modal>
   );
 }
 

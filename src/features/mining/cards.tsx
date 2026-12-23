@@ -4,10 +4,10 @@ import { useMutation } from "@tanstack/react-query";
 import { undoWindowMs, type Creation } from "../../contracts.ts";
 import { targetChoices, timing, validate, type Save, type Selection, type UndoCreation } from "./model.ts";
 import { chooserKey, typing } from "./keys.ts";
-import { Editor } from "./editor.tsx";
+import { Editor, type EditorFrame } from "./editor.tsx";
 import { WordChooser } from "./chooser.tsx";
 
-export function useCards(save: Save, undo: UndoCreation) {
+export function useCards(save: Save, undo: UndoCreation, frame: EditorFrame) {
   const [editing, edit] = useState<Selection | "manual">();
   const [capturing, wait] = useState(false);
   const [message, report] = useState<string | { saved: string; word: string }>("");
@@ -110,7 +110,7 @@ export function useCards(save: Save, undo: UndoCreation) {
       wait(false);
     }
   }
-  const editor = editing && <Editor selection={editing === "manual" ? undefined : editing} save={save} close={close} />;
+  const editor = editing && <Editor frame={frame} selection={editing === "manual" ? undefined : editing} save={save} close={close} />;
   const chooser = choice && <WordChooser words={choice.words} answer={choice.answer} />;
   const notice = removal.isPending ? "保存を取り消し中…" : capturing ? "カードを保存中…" : status;
   return { editing, edit, capturing, busy, notice, report, mine, editor, chooser };

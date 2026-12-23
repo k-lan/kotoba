@@ -59,9 +59,9 @@ export async function openVideo(video: File, signal: AbortSignal) {
   }
   if (signal.aborted) close();
   signal.throwIfAborted();
-  signal.addEventListener("abort", close, { once: true });
   return {
     info,
+    close,
     name: video.name,
     async lines(track: string, signal: AbortSignal) {
       const cues = info.subtitles.find(t => String(t.index) === track)?.cues;

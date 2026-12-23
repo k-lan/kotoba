@@ -5,13 +5,11 @@ import { NavigationMenu } from "radix-ui";
 
 const destinations = [
   { to: "/", label: "今日", id: "today" },
-  { to: "/mine", label: "採集", id: "mine" },
   { to: "/words", label: "単語帳", id: "language" },
 ];
 
 export function Navigation({
   text,
-  mining,
   placeholder,
   search,
   leave,
@@ -19,7 +17,6 @@ export function Navigation({
   children,
 }: {
   text: string;
-  mining: boolean;
   placeholder: string;
   search: (text: string) => void;
   leave: (to: string) => void;
@@ -33,7 +30,7 @@ export function Navigation({
     >
       <NavigationMenu.Root aria-label="メイン" className="min-w-0">
         <NavigationMenu.List data-slot="navigation-menu-list" className="flex items-center gap-1 sm:-ml-3">
-          {destinations.filter(({ to }) => mining || to !== "/mine").map(({ to, label, id }) => (
+          {destinations.map(({ to, label, id }) => (
             <NavigationMenu.Item key={to}>
               <NavigationMenu.Link asChild>
                 <Link

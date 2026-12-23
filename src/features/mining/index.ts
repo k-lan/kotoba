@@ -1,5 +1,8 @@
 export { Mining as default } from "./mining.tsx";
+export { Links } from "./sources.tsx";
+export type { Movie } from "./opening.ts";
 export { useCards } from "./cards.tsx";
+export type { EditorFrame } from "./editor.tsx";
 export { locate, recentClip, unknownWords, youtubeOrigin, type Annotate, type Clip, type Cue, type Save, type UndoCreation, type Source } from "./model.ts";
 export { readSubtitles } from "./subtitles.ts";
 export { youtubeLink } from "./youtube.ts";
