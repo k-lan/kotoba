@@ -220,8 +220,8 @@ Nothing is erased. The card's row in `schedules` is suspended and a `cardDeleted
 Kotoba can write listening cards for common words that aren't in the deck yet. This is off until **メニュー → 自動作成カード → 復習に加える** is turned on.
 
 - **Words** come from the 10,000 most frequent words, most frequent first. The build writes the list to `assets/frequency.json` using `tools/frequency.mjs`. `tools/skipped-words.txt` lists names, places and fragments to leave out. Known, ignored and mined words are skipped when a card is made.
-- **Cards** are ordinary rows with IDs starting `gen-`. Claude writes the sentence, the meaning comes from the dictionary and Azure reads it aloud. The card shows the target's reading and meaning, with no translation of the sentence, because the target is the only unknown word. `worker/sentence.ts` rejects a sentence if any word other than the target isn't known. After three rejected attempts the word waits a day. After three such days it is dropped.
-- **Timer:** while the switch is on, the production Worker checks every hour and keeps 30 cards ready, making at most 15 per run to stay under the Azure limit of 20 requests a minute. **5枚作成** makes cards at any time, including while the switch is off.
+- **Cards** are ordinary rows with IDs starting `gen-`. Claude writes the sentence, the meaning comes from the dictionary with a speaker and a mood, and a Gemini voice acts it out. The card shows the target's reading and meaning, with no translation of the sentence, because the target is the only unknown word. `worker/sentence.ts` rejects a sentence if any word other than the target isn't known. After three rejected attempts the word waits a day. After three such days it is dropped.
+- **Timer:** while the switch is on, the production Worker checks every hour and keeps 30 cards ready, making at most 10 per run because Gemini limits speech requests per minute. **5枚作成** makes cards at any time, including while the switch is off.
 - **Logs:** each hourly run writes one line, such as `Hourly cards: 13 made, 2 failed, 26 of 30 waiting` or `Hourly cards: switched off`. Each skipped word gets its own line with the reason. Open **kotoba → Observability** in the Cloudflare dashboard and search for `Hourly cards`. Cloudflare keeps logs for up to 7 days. Per-request logs stay off.
 - **Daily limit:** 15 new cards a day from 4 a.m. in Japan. Mined cards count first and are never held back. Generated cards pause while more than 150 reviews are due.
 - **知っている** marks the word known. **却下** removes the card. Both can be undone. A rejected word gets one different sentence, then is dropped. To drop the word at once, delete the card instead.
@@ -237,8 +237,8 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 | Secret name | Worker binding | Used for |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | `ANTHROPIC_KEY` | Missed expressions, generated cards, sample sentences and subtitle lines |
-| `AZURE_SPEECH_KEY` | `AZURE_KEY` | Generated subtitles, generated cards and sample audio |
-| `GEMINI_API_KEY` | `GEMINI_KEY` | Ambiguous subtitle words |
+| `AZURE_SPEECH_KEY` | `AZURE_KEY` | Generated subtitles |
+| `GEMINI_API_KEY` | `GEMINI_KEY` | Ambiguous subtitle words, generated card voices and sample audio |
 | `KOTOBA_PREVIEW_KEY` | `PREVIEW_KEY` | Signing in to Previews. Never bound in production |
 
 `cloudflare.config.ts` holds the store ID and the bindings. Neither is secret. `AZURE_SPEECH_REGION` is a plain text binding there. Worker code reads keys only through `readKey` in `worker/keys.ts`.
@@ -246,7 +246,7 @@ Every provider key lives in one place: **Cloudflare dashboard → Secrets Store*
 ### How each environment gets a key
 
 - **Production** reads Secrets Store through its bindings.
-- **Local tools** never receive a key. `pnpm samples` starts a helper on `127.0.0.1:8788` that calls the `Samples` export of the deployed Worker through a remote binding. The binding needs a Cloudflare sign-in for this account. `Samples` has no public route. It accepts up to 120 characters to speak, or one word to write a sentence for. Each clip uses Keita, Daichi or Naoki at random.
+- **Local tools** never receive a key. `pnpm samples` starts a helper on `127.0.0.1:8788` that calls the `Samples` export of the deployed Worker through a remote binding. The binding needs a Cloudflare sign-in for this account. `Samples` has no public route. It accepts up to 120 characters to speak, or one word to write a sentence for. `speaker` (`woman` or `man`) and `delivery` (a short direction in English) are optional. Each clip uses a random voice for that speaker.
 - **`./run dev`, tests and GitHub Actions** use no provider keys. `./run dev` may use the preview key, described in [Previews](#previews). Tests use the value `synthetic`.
 - **Previews** bind the same three secrets from the same store. See [Previews](#previews).
 - **Mac app** calls the production Worker with its Kotoba session.
@@ -311,9 +311,9 @@ A Preview for every branch is optional. In **kotoba → Settings → Builds**, s
 Anthropic and Azure must never bill separately. The account settings enforce this, not the code. Check them before replacing a key:
 
 - **Anthropic:** the key's organization uses promotional credits and has auto-reload off. Requests stop when the organization has no credits left.
-- **Azure Speech:** the resource stays on **Free (F0)**. Sample audio uses only standard `Neural` voices, because the free allowance doesn't list HD or MAI voices.
+- **Azure Speech:** the resource stays on **Free (F0)**. It is used only for generated subtitles.
 
-Gemini uses a paid project, so subtitle checks are billed there.
+Gemini uses a paid project, so subtitle checks and card voices are billed there. Speech from `gemini-3.8-flash-tts` costs about $0.81 per hour of audio until the end of 2026 and $1.62 after that. Fifteen cards a day is about 35 minutes a month.
 
 ### Add or replace a key
 
@@ -327,10 +327,10 @@ Gemini uses a paid project, so subtitle checks are billed there.
 - **Bindings:** open **kotoba → Settings → Bindings** and look for the three binding names.
 - **Preview bindings:** run `pnpm check`. It reads the built Preview configuration and makes no Cloudflare calls.
 - **Failures:** the Worker logs `Secrets Store could not read <binding>` and the feature responds as if its key is unset.
-- **Live check:** with `pnpm samples` running, this uses a few characters of the free Azure allowance and saves the audio. An error is saved as JSON.
+- **Live check:** with `pnpm samples` running, this records one short clip with Gemini and saves it. An error is saved as JSON.
 
 ```sh
-curl -H 'Content-Type: application/json' -d '{"text":"こんにちは。"}' -o private/voice.mp3 http://127.0.0.1:8788/
+curl -H 'Content-Type: application/json' -d '{"text":"こんにちは。","speaker":"man","delivery":"cheerful shopkeeper"}' -o private/voice.wav http://127.0.0.1:8788/
 ```
 
 ## Hosting
