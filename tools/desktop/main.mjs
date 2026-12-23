@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { desktopMedia } from "./media.mjs";
 import { browserLogin, hostedLibrary } from "./hosted.mjs";
 import { dictionaryVersion, fetchInterface } from "./interface.mjs";
+import { watchProgress } from "./progress.mjs";
 import { desktopService } from "./service.mjs";
 import { builtFrom, desktopUpdates } from "./updates.mjs";
 import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubeOrigin, youtubePage } from "./policy.mjs";
@@ -116,6 +117,7 @@ async function start() {
     partition.setPermissionCheckHandler((_, permission) => permission === "fullscreen");
     partition.on("will-download", event => event.preventDefault());
   }
+  const progress = watchProgress(join(app.getPath("userData"), "watching.json"));
   let browser;
   let visible = false;
   function update() {
@@ -124,7 +126,7 @@ async function start() {
     const url = page?.getURL() ?? "";
     service.subtitles.leave(youtubePage(url) ? new URL(url).searchParams.get("v") : null);
     local.send("browser", {
-      visible, account: accountOrigin(url), url: youtubePage(url) ? url : "",
+      visible, progress: progress.current, account: accountOrigin(url), url: youtubePage(url) ? url : "",
       back: page?.navigationHistory.canGoBack() ?? false,
       forward: page?.navigationHistory.canGoForward() ?? false, loading: page?.isLoading() ?? false,
     });
@@ -145,6 +147,9 @@ async function start() {
     restrict(page, allowedPage);
     for (const name of ["did-start-loading", "did-stop-loading", "did-navigate-in-page", "did-navigate"])
       page.on(name, update);
+    page.on("media-started-playing", () => {
+      if (!visible) page.send("pause");
+    });
     page.on("dom-ready", () => {
       if (youtubePage(page.getURL())) void page.insertCSS(readFileSync(join(__dirname, "player.css"), "utf8"));
     });
@@ -152,6 +157,7 @@ async function start() {
   }
 
   function navigate(action, value) {
+    if (action === "state") return update();
     if (login) return;
     if (action === "external") {
       void shell.openExternal(youtubeOrigin);
@@ -168,7 +174,9 @@ async function start() {
       visible = true;
       browser.setVisible(true);
       resize();
-      if (action === "open" || !page.getURL()) void page.loadURL(destination(value ?? "")).catch(update);
+      const link = action === "resume" && progress.link(page.getURL());
+      if (link) void page.loadURL(link).catch(update);
+      else if (action === "open" || !page.getURL()) void page.loadURL(destination(value ?? "")).catch(update);
       else if (action === "back" && page.navigationHistory.canGoBack()) page.navigationHistory.goBack();
       else if (action === "forward" && page.navigationHistory.canGoForward()) page.navigationHistory.goForward();
       else if (action === "reload") page.reload();
@@ -209,6 +217,10 @@ async function start() {
     else if (action === "restart") updates.restart(() => app.quit());
     else local.send("update", updates.state);
   });
+  ipcMain.on("progress", (event, message) => {
+    if (!browser || event.sender !== browser.webContents || event.senderFrame !== event.sender.mainFrame) return;
+    if (progress.save(event.senderFrame.url, message) && !visible) update();
+  });
   ipcMain.handle("movie", (event, file) => {
     if (!isLocal(event)) throw new Error("Invalid source");
     return media.open(file);
@@ -227,7 +239,7 @@ async function start() {
     { label: "ファイル", submenu: [{ role: "close" }] },
     { role: "editMenu" },
     { label: "表示", submenu: [
-      ...[["今日", "/"], ["採集", "/mine"], ["単語帳", "/words"]].map(([label, to], i) => ({
+      ...[["今日", "/"], ["単語帳", "/words"]].map(([label, to], i) => ({
         label, accelerator: "CmdOrCtrl+" + (i + 1), click: () => { if (!login) local.send("tab", to); },
       })),
       { role: "togglefullscreen" },

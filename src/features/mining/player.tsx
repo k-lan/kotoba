@@ -24,7 +24,8 @@ type Props = {
   refine: SplitLines;
   busy: boolean;
   choose: () => void;
-  close: () => void;
+  leave: () => void;
+  left: (time: number) => void;
   report: (text: string) => void;
   mine: (selection: Selection, preview?: boolean) => void;
 };
@@ -33,7 +34,7 @@ function Control(props: ComponentProps<typeof IconButton>) {
   return <IconButton className="stage-button" {...props} />;
 }
 
-export function Player({ markWord, dictionary, file, external, annotate, split, refine, busy, choose, close, report, mine }: Props) {
+export function Player({ markWord, dictionary, file, external, annotate, split, refine, busy, choose, leave, left, report, mine }: Props) {
   const { info } = file;
   const meaning = useMeaning<number>(lookupWord, markWord, dictionary);
   const settings = useSubtitleSettings(meaning.clear);
@@ -68,7 +69,7 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
   const playback = useQuery({
     queryKey: ["video", info.id, audio, compatible],
     queryFn: ({ signal }) => file.play(audio, compatible, signal),
-    gcTime: 0,
+    gcTime: Infinity,
     staleTime: Infinity,
   });
   const subs = useQuery({
@@ -76,7 +77,7 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
     queryFn: ({ signal }) => subtitle === "external" && external
       ? readSubtitles(external.file) : file.lines(subtitle, signal),
     enabled: !!subtitle,
-    gcTime: 0,
+    gcTime: Infinity,
     staleTime: Infinity,
   });
   const cues = useMemo(() => synchronize(subs.data ?? [], Number(offset) || 0, info.duration), [subs.data, info.duration, offset]);
@@ -115,10 +116,11 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
     node.currentTime = position.current;
     return () => {
       position.current = node.currentTime;
+      left(node.currentTime);
       node.pause();
       video.current = null;
     };
-  }, [playback.data]);
+  }, [playback.data, left]);
 
   const idle = useCallback((node: HTMLDivElement) => {
     let timer = 0;
@@ -134,6 +136,7 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
       clearTimeout(timer);
       node.removeEventListener("pointermove", wake);
       node.removeEventListener("focusin", wake);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     };
   }, []);
 
@@ -237,7 +240,7 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
       </video> : <div id="movie" role="status">
         {playback.error?.message ?? (compatible ? "変換中… 数分かかることがあります。" : "再生の準備中…")}
       </div>}
-      <Control id="exitMining" icon="close" label="動画を閉じる" disabled={busy} onClick={close} />
+      <Control id="exitMining" icon="back" label="今日に戻る" disabled={busy} onClick={leave} />
       {failed && <p id="playFailure" role="alert">再生できません。互換モードをお試しください。</p>}
       {!lines.length && status && <p id="lineHint" role="status">{status}</p>}
       {line && settings.visible && <SubtitleLine parts={line.parts} colour={!!annotate && settings.colour}
