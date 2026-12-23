@@ -11,6 +11,7 @@ RATE = 16000
 class Track:
     times: np.ndarray
     semitones: np.ndarray
+    middle: float = float("nan")
 
 
 @dataclass
@@ -27,7 +28,9 @@ def track(audio: np.ndarray, rate: int = RATE) -> Track:
     found = SwiftF0().detect(audio.astype("float32"), rate, fmin=60, fmax=500)
     voiced = found.confidence > 0.5
     semitones = np.full(len(voiced), np.nan)
+    middle = float("nan")
     if voiced.any():
         logs = 12 * np.log2(found.pitch_hz[voiced])
         semitones[voiced] = logs - np.median(logs)
-    return Track(found.timestamps, semitones)
+        middle = float(2 ** (np.median(logs) / 12))
+    return Track(found.timestamps, semitones, middle)

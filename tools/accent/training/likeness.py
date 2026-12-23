@@ -4,6 +4,8 @@ python -m tools.accent.training.likeness natives.jsonl recordings.jsonl separate
 
 The model never hears a learner or an interviewer while it is built, so it cannot memorise either.
 The test is whether, inside one conversation on one microphone, the native scores above the
+learner. High and low voices are each compared with natives of the same kind, and pairs of the same
+kind are reported alone, because otherwise a woman interviewing a man could pass for a native and a
 learner. `separated.pkl` is the output of tools.accent.training.native, which found who spoke when.
 """
 
@@ -15,11 +17,13 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import pitch
 from ..check import load
 from .native import RATE, device, prosody
 
 LAYERS = (3, 6, 9, 12)
 PARTS = 48
+HIGH_VOICE = 160
 
 
 class Sounds:
@@ -91,7 +95,7 @@ class Melody:
 
 def hear(audio: np.ndarray, sounds: Sounds) -> dict | None:
     found = sounds(audio)
-    return found and found | {"prosody": prosody(audio)}
+    return found and found | {"prosody": prosody(audio), "voice": pitch.track(audio).middle}
 
 
 def gather(natives: list[dict], recordings: dict[str, dict], separated: list[dict], folder: str) -> tuple[list, list]:
@@ -134,13 +138,25 @@ def main() -> None:
     built, held = [normal[i] for i in order[:split]], [normal[i] for i in order[split:]]
     scorers = {f"sounds, layer {i}": Native(built, i) for i in LAYERS} | {"melody and rhythm": Melody(built)}
     scorers |= {"certainty": lambda c: c["certainty"], "low entropy": lambda c: -c["entropy"], "speed": lambda c: c["rate"]}
+    voices: dict[tuple[str, str], list[float]] = {}
+    for clip in people:
+        voices.setdefault((clip["recording"], clip["role"]), []).append(clip["voice"])
+    kind = {who: bool(np.nanmedian(v) > HIGH_VOICE) for who, v in voices.items()}
     kinds = {}
     for name, scorer in scorers.items():
-        usual = np.array([scorer(c) for c in held])
-        middle, spread = np.nanmean(usual), np.nanstd(usual)
-        kinds[name] = [(scorer(c) - middle) / spread for c in people]
+        usual = {}
+        for high in (True, False):
+            scores = [scorer(c) for c in held if (c["voice"] > HIGH_VOICE) == high]
+            usual[high] = (np.nanmean(scores), np.nanstd(scores))
+        middles = [usual[kind[c["recording"], c["role"]]] for c in people]
+        kinds[name] = [(scorer(c) - middle) / spread for c, (middle, spread) in zip(people, middles, strict=True)]
+    kinds["SOUNDS TOGETHER"] = list(np.nanmean([kinds["sounds, layer 9"], kinds["low entropy"], kinds["certainty"]], axis=0))
     kinds["sounds and melody together"] = list(np.nanmean([kinds["sounds, layer 9"], kinds["low entropy"], kinds["melody and rhythm"]], axis=0))
     summary = {}
+    rates: dict[tuple[str, str], list[float]] = {}
+    for clip in people:
+        rates.setdefault((clip["recording"], clip["role"]), []).append(clip["rate"])
+    speed = {who: float(np.mean(v)) for who, v in rates.items()}
     ids = sorted({c["recording"] for c in people})
     for name, scores in kinds.items():
         person = {
@@ -154,10 +170,16 @@ def main() -> None:
         english = np.array([recordings[i]["language"] == "英語" for i in both])
         levels = np.array([np.nan if recordings[i]["level"] is None else recordings[i]["level"] for i in both], dtype=float)
         known = ~np.isnan(levels)
+        alike = np.array([kind[i, "native"] == kind[i, "learner"] for i in both])
+        pace = np.array([speed[i, "native"] - speed[i, "learner"] for i in both])
+        design = np.stack([np.ones(len(pace)), pace], axis=1)
+        same_pace = np.linalg.lstsq(design, gaps, rcond=None)[0][0] / gaps.std()
         rho = spearmanr(levels[known], -gaps[known])
         summary[name] = {
             "native above learner": f"{int((gaps > 0).sum())} of {len(gaps)}",
             "share and 95% range": [round(float((gaps > 0).mean()), 2), *interval(gaps > 0)],
+            "same voice type only": [f"{int((gaps[alike] > 0).sum())} of {int(alike.sum())}", *(interval(gaps[alike] > 0) if alike.any() else [])],
+            "gap left at equal speed, in standard deviations": round(float(same_pace), 2),
             "p": round(float(wilcoxon(gaps).pvalue), 4),
             "English speakers": f"{int((gaps[english] > 0).sum())} of {int(english.sum())}",
             "closer to the native at higher levels": [round(float(rho.statistic), 2), round(float(rho.pvalue), 3)],

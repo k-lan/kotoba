@@ -197,7 +197,7 @@ def main() -> None:
     }
     for share in (0.02, 0.05, 0.1):
         at = float(np.quantile([melody.doubt(w, said) for _, said, w in test], 1 - share))
-        summary["test limits"][str(share)] = report(f"New voices when {share:.0%} of correct phrases are flagged", test, at)
+        summary["test limits"][str(share)] = report(f"New voices when {share:.0%} of correct phrases are flagged", test, at) | {"limit": at}
     summary["most common confusions"] = [
         {"morae": n, "said": a, "heard": b, "count": c}
         for (n, a, b), c in Counter((n, a, int(w.argmax())) for n, a, w in test if w.argmax() != a).most_common(15)
