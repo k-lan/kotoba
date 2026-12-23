@@ -135,7 +135,7 @@ def describe(result: dict) -> str:
     for item in result["lengths"]:
         if item["problem"]:
             kanas = result["phrases"][item["phrase"]]["kana"]
-            lines.append(f"  {item['problem']:9} {item['kind']} at {kanas[item['mora']]} in {''.join(kanas)}")
+            lines.append(f"  {item['problem']:9} {item['kind'].removesuffix(' before s')} at {kanas[item['mora']]} in {''.join(kanas)}")
     score = result["pitch"]
     lines.append(f"  pitch {score['matched']} of {score['judged']} judged phrases, timing {result['timing']['right']} of {result['timing']['judged']}")
     return "\n".join(lines)

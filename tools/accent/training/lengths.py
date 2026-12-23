@@ -20,7 +20,7 @@ from ..align import align
 from ..check import load
 from ..text import Mora, Phrase, Sentence, expected, parse
 
-FALSE_FLAGS = 0.03
+FALSE_FLAGS = 0.05
 WIDE = {k: (0.0, np.inf) for k in timing.NORMS}
 STOPS = {"k", "t", "p", "s", "sh", "ch", "ts", "ky"}
 
@@ -68,7 +68,9 @@ def mistakes(sentence: Sentence, rng: np.random.Generator) -> dict[str, tuple[Se
         found["long vowel said short"] = (change(sentence, at, vowel), at - 1, "long")
     if tsu:
         at = tsu[rng.integers(len(tsu))]
-        found["っ left out"] = (change(sentence, at, "cl"), at, "small tsu")
+        before_s = sentence.morae[at].phones[0] in ("s", "sh")
+        name, kind = ("っ left out before s", "small tsu before s") if before_s else ("っ left out", "small tsu")
+        found[name] = (change(sentence, at, "cl"), at, kind)
     if short:
         at = short[rng.integers(len(short))]
         found["short vowel said long"] = (change(sentence, at, None), at - 1, "short")
@@ -106,11 +108,11 @@ def main() -> None:
             right.setdefault(kind, []).append(ratio)
         for name, ratio in one["wrong"]:
             wrong.setdefault(name, []).append(ratio)
-    norms = {k: [round(float(q), 2) for q in np.quantile(v, [FALSE_FLAGS, 1 - FALSE_FLAGS])] for k, v in right.items()}
+    norms = {k: [round(float(q), 2) for q in np.quantile(v, [FALSE_FLAGS, 0.99])] for k, v in right.items()}
     norms["short"][0] = 0.0
 
     def caught(limits: dict) -> dict:
-        tests = {"long vowel said short": ("long", 0), "っ left out": ("small tsu", 0), "short vowel said long": ("short", 1)}
+        tests = {"long vowel said short": ("long", 0), "っ left out": ("small tsu", 0), "っ left out before s": ("small tsu before s", 0), "short vowel said long": ("short", 1)}
         rows = {}
         for name, (kind, side) in tests.items():
             low, high = limits[kind]

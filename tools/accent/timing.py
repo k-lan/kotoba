@@ -2,6 +2,8 @@
 
 Every length is divided by the speaker's own short morae, so talking slowly is not a mistake.
 The last mora of a phrase is left out because natives stretch it too.
+A っ is measured from the vowel before it to the vowel after it, because the join between a silent っ
+and k, t or p can't be heard. Before s it can, so there only the っ is measured.
 """
 
 from dataclasses import dataclass
@@ -11,7 +13,7 @@ import numpy as np
 from .align import Span
 from .text import Sentence
 
-NORMS = {"long": (1.35, 3.6), "small tsu": (0.5, 1.9), "n": (0.2, 1.5), "short": (0.0, 1.7)}
+NORMS = {"long": (1.35, 3.6), "small tsu": (1.0, 3.2), "small tsu before s": (0.5, 1.9), "n": (0.2, 1.5), "short": (0.0, 1.7)}
 
 
 @dataclass
@@ -67,7 +69,11 @@ def lengths(sentence: Sentence, spans: list[Span], norms: dict = NORMS) -> list[
         if len(run) == 2:
             found.append(("long", run[0], sum(vowel(i) for i in run) / short))
         elif len(run) == 1 and nucleus == "cl":
-            found.append(("small tsu", run[0], size(run[0]) / beat))
+            place = sentence.morae[run[0]].first
+            if place + 2 < len(spans) and spans[place + 1].phone in ("s", "sh"):
+                found.append(("small tsu before s", run[0], size(run[0]) / beat))
+            elif 0 < place and place + 2 < len(spans):
+                found.append(("small tsu", run[0], (spans[place + 2].start - spans[place - 1].end) / beat))
         elif len(run) == 1 and nucleus == "N":
             found.append(("n", run[0], size(run[0]) / beat))
         elif len(run) == 1 and nucleus in "aiueo" and run[0] not in finals:

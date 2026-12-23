@@ -19,7 +19,7 @@ import numpy as np
 
 from .. import pitch
 from ..check import load
-from ..likeness import HIGH_VOICE, LAYERS, Sounds
+from ..likeness import FEWEST, HIGH_VOICE, LAYERS, Sounds
 from .native import RATE, prosody
 
 PARTS = 48
@@ -43,7 +43,7 @@ class Native:
     def __call__(self, clip: dict) -> float:
         z = self.parts.transform(clip["states"][self.layer].astype("float32"))
         far = [(v - self.means[p]) @ self.inverse @ (v - self.means[p]) for v, p in zip(z, clip["phones"], strict=True) if p in self.means]
-        return -float(np.mean(far)) if len(far) >= 8 else float("nan")
+        return -float(np.mean(far)) if len(far) >= FEWEST - 2 else float("nan")
 
 
 class Melody:
@@ -64,7 +64,14 @@ def hear(audio: np.ndarray, sounds: Sounds) -> dict | None:
 
 def gather(natives: list[dict], recordings: dict[str, dict], separated: list[dict], folder: str) -> tuple[list, list]:
     sounds = Sounds(folder)
-    normal = [c for c in (hear(load(n["audio"])[: 8 * RATE], sounds) for n in natives) if c]
+    normal = []
+    for index, one in enumerate(natives):
+        audio = load(one["audio"])
+        short = index % 5 == 0
+        start = len(audio) // 3 if short else 0
+        found = hear(audio[start : start + (2 + index // 5 % 3 if short else 8) * RATE], sounds)
+        if found:
+            normal.append(found | {"short": short})
     print(len(normal), "native clips", flush=True)
     people, at, audio = [], None, None
     for clip in separated:
@@ -115,11 +122,10 @@ def main() -> None:
         separated = [c for c in pickle.loads(Path(sys.argv[3]).read_bytes())["clips"] if c["recording"] in recordings]
         cache.write_bytes(pickle.dumps(gather(natives, recordings, separated, sys.argv[4])))
     normal, people = pickle.loads(cache.read_bytes())
-    split = len(normal) * 4 // 5
-    order = np.random.default_rng(0).permutation(len(normal))
-    built, held = [normal[i] for i in order[:split]], [normal[i] for i in order[split:]]
+    built, held = [c for c in normal if not c["short"]], [c for c in normal if c["short"]]
     scorers = {f"sounds, layer {i}": Native(built, i) for i in LAYERS} | {"melody and rhythm": Melody(built)}
     scorers |= {"certainty": lambda c: c["certainty"], "low entropy": lambda c: -c["entropy"], "speed": lambda c: c["rate"]}
+    print(len(built), "clips to learn from,", len(held), "of 2 to 4 seconds, like a practice sentence, to set the zero point")
     voices: dict[tuple[str, str], list[float]] = {}
     for clip in people:
         voices.setdefault((clip["recording"], clip["role"]), []).append(clip["voice"])
