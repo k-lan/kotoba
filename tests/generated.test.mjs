@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { createEmptyCard } from "ts-fsrs";
+import { createEmptyCard, fsrs } from "ts-fsrs";
 import { api } from "../src/contracts.ts";
 import { madeMessage } from "../src/features/study/card.ts";
 import { memoryD1 } from "../tools/dev/d1.mjs";
@@ -196,6 +196,17 @@ test("new cards are spread through reviews and the order holds while grading", a
     current = next;
     assert.deepEqual([current, ...current.upcoming].map(card => card.id), order.slice(i + 1));
   }
+});
+
+test("a remembered card comes back at an 85% chance of recall", async t => {
+  const { DB, queue, mined } = setup(t);
+  mined("old", { ...review, stability: 50, last_review: new Date(Date.now() - 50 * 86400000) });
+  const { id, revision } = await queue();
+  await rate(DB, { json: () => ({ id, revision, rating: 3 }) });
+  const row = DB.sql.prepare("SELECT due_ms,state_json FROM schedules WHERE card_id='old'").get();
+  const recall = fsrs({ w: JSON.parse(DB.sql.prepare("SELECT weights FROM fsrs_models").get().weights) })
+    .get_retrievability({ ...JSON.parse(row.state_json), due: new Date(row.due_ms) }, new Date(row.due_ms), false);
+  assert.ok(Math.abs(recall - 0.85) < 0.005, String(recall));
 });
 
 test("a card that comes back is ranked ahead of new cards", async t => {
