@@ -5,10 +5,10 @@ import { findEntry, miningLookup } from "../../src/features/mining/dictionary.ts
 import { studyTime } from "../../src/features/mining/time.ts";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
-import { fetchCaptions } from "../mining/youtube.mjs";
 import { createSplitter } from "../../src/features/vocabulary/split.ts";
 import { commonTerms } from "../../src/features/vocabulary/common.ts";
 import { createRefiner } from "../../src/features/vocabulary/doubts.ts";
+import { captionLibrary } from "./captions.mjs";
 import { senseCache } from "./senses.mjs";
 import { subtitleService } from "./subtitles.mjs";
 import { attachments } from "../../src/youtube/bridge.ts";
@@ -30,10 +30,11 @@ async function asset(root, path, ui) {
   } });
 }
 
-export function desktopService({ root, ui, api: forward, temp, media, notify, speech, senses }) {
+export function desktopService({ root, ui, api: forward, temp, media, notify, speech, senses, captions }) {
   let variants;
   let splitter;
   let common;
+  const watched = captionLibrary({ folder: captions, temp });
   const dictionary = async name => JSON.parse(await readFile(join(root, "ui/assets", name + ".json"), "utf8"));
   const request = (path, body, options) => new Request(libraryOrigin + path, { method: "POST", body, ...options });
   const post = (path, data, options) => handle(request(path, JSON.stringify(data), options));
@@ -126,8 +127,7 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
       return { words: words.map(({ word, reading, status, choice }) => ({ word, reading, status, ...(choice && { choice }) })) };
     }
     if (id && message?.kind === "captions" && message.id === id) {
-      const cues = await fetchCaptions(id, temp, AbortSignal.timeout(35000));
-      return { cues };
+      return { cues: await watched(id, AbortSignal.timeout(35000)) };
     }
     if (id && message?.kind === "undoCreation" && message.source === "youtube:" + id) {
       const response = await post(api.undoCreation, { receipt: message.receipt, source: message.source });

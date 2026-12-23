@@ -77,8 +77,8 @@ export async function fetchCaptions(id, root, signal) {
   await mkdir(root, { recursive: true });
   const dir = await mkdtemp(join(root, "captions-"));
   try {
-    const { track } = await youtube(id, dir, signal);
-    return track?.cues ?? [];
+    const { title, track } = await youtube(id, dir, signal);
+    return { title, automatic: track?.title === "日本語（自動生成）", cues: track?.cues ?? [] };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
