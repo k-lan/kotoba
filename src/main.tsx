@@ -306,6 +306,7 @@ function Shell() {
     <WordProvider open={page.lookup} read={readSentence} find={findWord}>
       {youtube.marker}
       <main
+        data-watching={page.watching ? "" : undefined}
         className={
           "relative mx-auto flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] " +
           (reviewing

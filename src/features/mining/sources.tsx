@@ -22,15 +22,16 @@ interface Props {
   children: ReactNode;
 }
 
-function Resume({ icon, title, time, open, close }: {
+function Resume({ icon, title, time, open, close, inset }: {
   icon: ReactNode;
   title: string;
   time: number;
   open: () => void;
   close?: () => void;
+  inset?: boolean;
 }) {
   return (
-    <li className={rowHighlight + " flex items-center"}>
+    <li className={rowHighlight + " flex items-center" + (inset ? " pr-11" : "")}>
       <Button variant="row" size="none" className="min-h-14 min-w-0 flex-1 shrink gap-3 px-1 sm:gap-4" aria-label={title + " の続きを見る"} onClick={open}>
         <span className="shrink-0 text-subtle">{icon}</span>
         <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
@@ -88,7 +89,7 @@ export function Links({ youtube, resume, progress, movie, reopen, play, save, un
           <h2 className="mt-8 mb-2 text-sm text-subtle">続きを見る</h2>
           <ul id="resume">
             {movie && <Resume icon={<FilmStripIcon size={20} />} title={movie.file.name} time={movie.time} open={reopen} close={() => play()} />}
-            {progress && <Resume icon={<YoutubeLogoIcon size={20} />} title={progress.title} time={progress.time} open={resume} />}
+            {progress && <Resume icon={<YoutubeLogoIcon size={20} />} title={progress.title} time={progress.time} open={resume} inset={!!movie} />}
           </ul>
         </>}
       </section>

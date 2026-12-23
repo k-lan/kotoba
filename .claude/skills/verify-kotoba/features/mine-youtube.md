@@ -43,6 +43,8 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 
 - In the transcript, a click on a word shows its meaning. Only the time beside it jumps. `click` hits the middle of the line, so to jump, click the line, `press Escape`, then `press Enter`.
 - With no caption on screen, `q` opens the editor on the last five seconds instead of saving.
+- Leave the sample before 7 seconds to see it under 続きを見る. A video within ten seconds of its end counts as finished.
+- The stand-in page ignores `t=` and starts at 0:00.
 - The stand-in page has no YouTube controls, ads or navigation. Use `--live` for those, and say so in the report.
 - Captions come from a fake yt-dlp unless `--live` is set.
 - AI字幕 and 再生成 upload audio and cost money as soon as they are chosen. Never choose them. The estimate beside them is safe to check.
