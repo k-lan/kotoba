@@ -13,7 +13,7 @@ import numpy as np
 from .align import Span
 from .text import Sentence
 
-NORMS = {"long": (1.35, 3.6), "small tsu": (1.0, 3.2), "small tsu before s": (0.5, 1.9), "n": (0.2, 1.5), "short": (0.0, 1.7)}
+NORMS = {"long": (1.35, 3.6), "small tsu": (0.85, 2.2), "small tsu before s": (0.27, 1.1), "n": (0.2, 1.5), "short": (0.0, 1.7)}
 
 
 @dataclass
