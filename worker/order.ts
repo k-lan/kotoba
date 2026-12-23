@@ -6,7 +6,7 @@ import { compose } from "./translate.ts";
 
 export type Entry = [word: string, reading: string, meaning: string, spellings: string[], parts?: string[], written?: number];
 type Plan = { order: string[]; pairs: [string, string][]; judged: string[]; written: string[] };
-type Card = { id: string; word: string; meaning: string; requested: number | null };
+type Card = { id: string; word: string; meaning: string };
 
 const week = 7;
 export const kanji = /[一-龯々]/;
@@ -24,22 +24,20 @@ export function costs(words: Entry[], known: ReadonlySet<string>) {
   const unlocks = new Map<string, number>();
   for (const entry of words) for (const part of missing(entry)) unlocks.set(part, (unlocks.get(part) ?? 0) + 1);
   const found = new Map<string, { cost: number; written: boolean }>();
-  words.forEach((entry, i) => {
+  const priced = words.map((entry, i) => {
     const news = missing(entry);
     const opened = news.reduce((sum, part) => sum + (unlocks.get(part) ?? 1) - 1, 0);
-    const cost = (i + 1) * 1.3 ** news.length / (1 + opened) ** 0.25;
-    for (const form of forms(entry)) if (!found.has(form)) found.set(form, { cost, written: !!entry[5] });
+    return { entry, price: { cost: (i + 1) * 1.3 ** news.length / (1 + opened) ** 0.25, written: !!entry[5] } };
   });
-  for (const entry of words) {
-    const same = found.get(kana(entry[0]));
-    if (same && !found.has(kana(entry[1]))) found.set(kana(entry[1]), same);
-  }
-  const look = (word: string) => found.get(kana(word)) ?? found.get(kana(word).replace(/^[おご]/, ""));
+  for (const names of [([word]: Entry) => [word], ([, , , spellings]: Entry) => spellings, ([, reading]: Entry) => [reading]])
+    for (const { entry, price } of priced)
+      for (const name of names(entry).map(kana)) if (!found.has(name)) found.set(name, price);
+  const look = (word: string) => found.get(kana(word)) ?? found.get(kana(word).replace(/^[おご]|に$/g, ""));
   return { cost: (word: string) => look(word)?.cost ?? Infinity, written: (word: string) => !!look(word)?.written };
 }
 
 export async function stock(db: D1Database) {
-  const { results } = await db.prepare(`SELECT c.id,c.target word,c.definition meaning,x.raw->>'$.requested' requested FROM cards c
+  const { results } = await db.prepare(`SELECT c.id,c.target word,c.definition meaning FROM cards c
     JOIN schedules s ON s.card_id=c.id JOIN contexts x ON x.id=c.id WHERE ${usable} ORDER BY c.created_ms,c.rowid`).all<Card>();
   return results;
 }
@@ -102,8 +100,7 @@ export async function arrange(db: D1Database, { cost, written }: ReturnType<type
     }
   }
   const { results: made } = await db.prepare("SELECT id,target word FROM cards WHERE id GLOB 'gen-*'").all<{ id: string; word: string }>();
-  const place = (card: Card) => card.requested ? -1 / (cost(card.word) + 1) - 1 : cost(card.word);
-  const order = cards.map(card => ({ id: card.id, at: place(card) })).sort((a, b) => a.at === b.at ? 0 : a.at - b.at).map(({ id }) => id);
+  const order = cards.map(card => ({ id: card.id, at: cost(card.word) })).sort((a, b) => a.at === b.at ? 0 : a.at - b.at).map(({ id }) => id);
   await db.prepare("INSERT OR REPLACE INTO observations(id,session,kind,at_ms,payload) VALUES('generatedOrder','generated','generatedOrder',?,?)")
     .bind(now, JSON.stringify({ order, pairs, judged, written: made.flatMap(({ id, word }) => written(word) ? [id] : []) } satisfies Plan)).run();
   const clashes = partners(pairs);

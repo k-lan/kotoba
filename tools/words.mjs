@@ -102,7 +102,7 @@ function row({ entry, ranks, form: usual }) {
   const kinds = tags[word]?.[3] ?? [];
   const chatty = ranks.conversation <= 10000;
   const everywhere = Object.keys(ranks).length === 5 || kinds.includes("adj-i");
-  if (!common.has(word) && !chatty && !everywhere || forms.some(form => skipped.has(form)) || numeric.test(word) || !japanese.test(word)) return [];
+  if (!common.has(word) && !chatty && !everywhere || [word, ...forms].some(form => skipped.has(form)) || numeric.test(word) || !japanese.test(word)) return [];
   if (!kinds.length && !chatty || !kinds.includes("adj-i") && kinds.some(kind => unsuitable.has(kind)) || word.length === 1 && kinds.some(kind => affixes.has(kind))) return [];
   const heard = average(ranks, ["youtube", "drama", "anime"]);
   const ratio = heard / (ranks.nonfiction ?? absent);
