@@ -10,6 +10,7 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 - `yt-mark` changes a word's color and state with `1` to `4`.
 - `yt-rare` colors unknown words oak instead of green when they are not common.
 - `yt-time` adds playing and mining time to 統計.
+- `yt-keep` keeps the Japanese captions of every video opened.
 - `yt-menu` opens the subtitle menu and transcript.
 
 ## How to get to it (user POV)
@@ -35,6 +36,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Time.** Play the video for over 70 seconds, looping it with `seek 0 --view youtube` if it ends. `seek` pauses the video and Space doesn't play the stand-in, so resume with `eval "document.querySelector('video').play()" --view youtube`. Then `eval "fetch('/api/stats',{method:'POST'}).then(r=>r.json()).then(d=>d.at(-1))"` in the main view shows `watching` near 60000. Pause, click a word, leave it open for a few seconds and wait for the next minute: `mining` rises. Paused with nothing open adds nothing.
 - **Transcript.** `press g --view youtube` shows all five lines.
 - **Fades.** At `--size 780x560`, with the transcript open, `shot` shows its lines fading into the panel edge instead of being cut off.
+- **Kept captions.** With `--live`, open a video that has Japanese captions. Within about ten seconds `captions/<video id>.json` in that copy's data folder holds `title`, `automatic`, `cues` and `savedMs`. Without `--live` nothing is saved, because the sample video isn't on YouTube.
 - **Proof.** `shot youtube-saved --view youtube`.
 
 ## Gotchas
