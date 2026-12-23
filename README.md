@@ -246,7 +246,7 @@ uv run --python 3.12 --with-requirements tools/accent/requirements.txt -m tools.
 Open the address it prints, choose a sentence and record. Audio is checked on this computer, in memory, and is never saved or sent. To check a file, run `tools.accent.check recording.wav "橋の端で箸を使う。"` the same way.
 
 - **Practice sentences** are in `sentences.json`. `accents` lists the accepted accents for a phrase, by phrase number, where the dictionary is wrong or natives vary. 0 means no fall.
-- **`melody.json`** holds the network that decides where the pitch falls. It sees only pitch and position, never the words, so it can't answer from the dictionary. The current one is provisional: it was trained on two synthetic voices and hasn't been tested on people. It says "not sure" when it can't tell.
+- **`melody.onnx`** holds the network that decides where the pitch falls. It hears only pitch, loudness, length and position, never the words, so it can't answer from the dictionary. The current one is provisional: it was trained on two synthetic voices and hasn't been tested on people. It says "not sure" when it can't tell.
 - **Training** code is in `tools/accent/training` and runs on a Mac with real recordings. Keep recordings, models and reports outside the repository. NINJAL's learner recordings may not be republished.
 - **It doesn't rate how native you sound overall.** That needs real native and learner recordings.
 

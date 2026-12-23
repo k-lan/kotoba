@@ -14,8 +14,6 @@ from .align import RATE, align
 from .text import Sentence, expected
 
 HERE = Path(__file__).parent
-SURE = 0.75
-UNLIKELY = 0.1
 _judge = None
 
 KANA = {}
@@ -61,7 +59,7 @@ def load(path: Path) -> np.ndarray:
 def judge() -> melody.Judge:
     global _judge
     if _judge is None:
-        _judge = melody.Judge(HERE / "melody.json")
+        _judge = melody.Judge(HERE / "melody.onnx")
     return _judge
 
 
@@ -74,20 +72,21 @@ def check(audio: np.ndarray, text: str, accents: dict[str, list[int]] | None = N
     sentence: Sentence = expected(text)
     spans = align(audio, sentence)
     track = pitch.track(audio)
+    limit = json.loads((HERE / "judge.json").read_text())["limit"]
     phrases = []
-    for index, phrase in enumerate(sentence.phrases):
+    for index, (phrase, heard) in enumerate(zip(sentence.phrases, judge()(audio, track, sentence, spans), strict=True)):
         count = len(phrase.morae)
         accepted = [a % count for a in (accents or {}).get(str(index), [phrase.accent])]
         morae = [sentence.morae[i] for i in phrase.morae]
         times = [(spans[m.first].start, spans[m.last - 1].end) for m in morae]
         levels = melody.contour(track, times)
-        heard = judge().locate(levels)
         verdict, support = "unclear", None
         if heard:
             support = float(sum(heard.probabilities[a] for a in set(accepted)))
+            doubt = min(melody.doubt(np.array(heard.probabilities), a) for a in accepted)
             if heard.accent in accepted:
                 verdict = "match"
-            elif heard.confidence >= SURE and support <= UNLIKELY:
+            elif doubt > limit:
                 verdict = "differs"
         phrases.append(
             {

@@ -1,9 +1,10 @@
 """Train the pitch judge and measure usual lengths on native readings.
 
-python -m tools.accent.training.melody clips.jsonl output_folder
+python -m tools.accent.training.melody train.jsonl test.jsonl output_folder
 
-Each line of clips.jsonl holds "audio" (a path) and "text", and "speaker" when it is known. The
-label is the dictionary's accent, which natives do not always follow, so no score can reach 100%.
+Each line holds "audio" (a path) and "text", and may hold "labels" (a full-context label file whose
+accents were marked by a person). Without labels the target is the dictionary's accent, which
+natives do not always follow. Every test voice must be absent from train.jsonl.
 """
 
 import json
@@ -13,143 +14,206 @@ import sys
 import warnings
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
 
 from .. import melody, pitch, timing
 from ..align import align
-from ..check import HERE, SURE, UNLIKELY, load
-from ..text import expected
+from ..check import load
+from ..text import expected, parse
 
 LONGEST_PHONE = 0.45
-FOLDS = 5
+WIDTH = 96
+EPOCHS = 30
+FALSE_FLAGS = 0.05
+SMOOTH = 0.05
 
 
 def read(clip: dict) -> dict | None:
     warnings.filterwarnings("ignore")
-    if re.search(r"[A-Za-zＡ-Ｚａ-ｚ]", clip["text"]):
-        return None
     try:
+        if clip.get("labels"):
+            sentence = parse(Path(clip["labels"]).read_text().splitlines())
+        elif re.search(r"[A-Za-zＡ-Ｚａ-ｚ]", clip["text"]):
+            return None
+        else:
+            sentence = expected(clip["text"])
         audio = load(clip["audio"])
-        sentence = expected(clip["text"])
         spans = align(audio, sentence)
-    except (ValueError, RuntimeError, IndexError):
+    except (ValueError, RuntimeError, IndexError, AttributeError, KeyError):
         return None
     track = pitch.track(audio)
+    levels = melody.contour(track, melody.mora_times(sentence, spans))
     phrases = []
     for phrase in sentence.phrases:
-        morae = [sentence.morae[i] for i in phrase.morae]
-        inside = spans[morae[0].first : morae[-1].last]
-        if max(s.end - s.start for s in inside) > LONGEST_PHONE:
-            continue
-        levels = melody.contour(track, [(spans[m.first].start, spans[m.last - 1].end) for m in morae])
-        rows = melody.features(levels)
-        if rows is not None:
-            phrases.append({"accent": phrase.accent, "count": len(morae), "rows": rows})
+        first, last = sentence.morae[phrase.morae[0]].first, sentence.morae[phrase.morae[-1]].last
+        longest = max(s.end - s.start for s in spans[first:last])
+        if len(phrase.morae) > 1 and longest <= LONGEST_PHONE and (~np.isnan(levels[phrase.morae, 1])).sum() > 1:
+            phrases.append((phrase.morae, phrase.accent))
     wide = {k: (0.0, np.inf) for k in timing.NORMS}
     lengths = [(i.kind, i.ratio) for i in timing.lengths(sentence, spans, wide)]
-    return {"text": clip["text"], "speaker": clip.get("speaker"), "phrases": phrases, "lengths": lengths}
+    return {"text": clip["text"], "rows": melody.inputs(audio, track, sentence, spans), "phrases": phrases, "lengths": lengths}
 
 
-def fit(phrases: list[dict], seed: int = 0):
-    from sklearn.neural_network import MLPClassifier
-    from sklearn.pipeline import make_pipeline
-    from sklearn.preprocessing import StandardScaler
-
-    x = np.vstack([p["rows"] for p in phrases])
-    y = np.concatenate([np.arange(1, len(p["rows"]) + 1) == p["accent"] for p in phrases])
-    net = MLPClassifier((64, 32), alpha=0.01, batch_size=512, early_stopping=True, max_iter=60, random_state=seed)
-    return make_pipeline(StandardScaler(), net).fit(x, y)
-
-
-def save(model, note: str, path: Path) -> None:
-    scaler, net = model[0], model[1]
-    layers = [[w.round(5).tolist(), b.round(5).tolist()] for w, b in zip(net.coefs_, net.intercepts_, strict=True)]
-    path.write_text(json.dumps({"note": note, "mean": scaler.mean_.round(5).tolist(), "scale": scaler.scale_.round(5).tolist(), "layers": layers}))
+def gather(listing: str, cache: Path) -> list[dict]:
+    clips = [json.loads(line) for line in Path(listing).read_text().splitlines() if line]
+    if not cache.exists():
+        with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
+            cache.write_bytes(pickle.dumps([c for c in pool.map(read, clips, chunksize=8) if c and c["phrases"]]))
+    found = pickle.loads(cache.read_bytes())
+    print(f"{listing}: {len(found)} of {len(clips)} clips usable, {sum(len(c['phrases']) for c in found)} phrases", flush=True)
+    return found
 
 
-def verdict(heard: pitch.Fall, wanted: int, sure: float = SURE, unlikely: float = UNLIKELY) -> str:
-    if heard.accent == wanted:
-        return "match"
-    return "differs" if heard.confidence >= sure and heard.probabilities[wanted] <= unlikely else "unclear"
+def network(width: int):
+    import torch
+    from torch import nn
+
+    class Net(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.enter = nn.Conv1d(width, WIDTH, 1)
+            self.blocks = nn.ModuleList(nn.Conv1d(WIDTH, WIDTH, 3, padding=d, dilation=d) for d in (1, 2, 4, 1, 2))
+            self.drop = nn.Dropout(0.15)
+            self.leave = nn.Conv1d(WIDTH, 2, 1)
+
+        def forward(self, morae):
+            x = self.enter(morae.transpose(1, 2))
+            for block in self.blocks:
+                x = x + self.drop(torch.relu(block(x)))
+            return self.leave(x).transpose(1, 2)
+
+    return Net()
 
 
-def report(name: str, phrases: list[dict], heard: list[pitch.Fall], sure: float = SURE, unlikely: float = UNLIKELY) -> dict:
-    """A phrase really said with accent b, checked against another accent a, is a real-voice mistake."""
+def common(clips: list[dict]) -> dict[int, np.ndarray]:
+    """How common each accent is among phrases of each length."""
+    counts: dict[int, np.ndarray] = {}
+    for clip in clips:
+        for morae, accent in clip["phrases"]:
+            counts.setdefault(len(morae), np.full(len(morae), 1.0))[accent] += 1
+    return {n: np.log(c / c.sum()) for n, c in counts.items()}
+
+
+def train(clips: list[dict], seed: int = 0):
+    """Adding how common each accent is during training leaves the network to learn only the fit."""
+    import torch
+
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+    usual = common(clips)
+    net = network(clips[0]["rows"].shape[1])
+    steps = EPOCHS * (len(clips) // 16 + 1)
+    optimiser = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=0.01)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimiser, 2e-3, total_steps=steps)
+    net.train()
+    for _ in range(EPOCHS):
+        order = rng.permutation(len(clips))
+        for at in range(0, len(order), 16):
+            batch = [clips[i] for i in order[at : at + 16]]
+            longest = max(len(c["rows"]) for c in batch)
+            rows = torch.zeros(len(batch), longest, batch[0]["rows"].shape[1])
+            for i, clip in enumerate(batch):
+                rows[i, : len(clip["rows"])] = torch.from_numpy(clip["rows"])
+            out = net(rows)
+            phrases = [(i, morae, accent) for i, clip in enumerate(batch) for morae, accent in clip["phrases"]]
+            size = max(len(morae) for _, morae, _ in phrases)
+            clip_of = torch.tensor([i for i, _, _ in phrases])[:, None]
+            place = torch.tensor([morae + [morae[-1]] * (size - len(morae)) for _, morae, _ in phrases])
+            count = torch.tensor([len(morae) for _, morae, _ in phrases])[:, None]
+            inside = torch.arange(size)[None] < count
+            prior = np.full((len(phrases), size), -1e4)
+            for row, (_, morae, _) in zip(prior, phrases, strict=True):
+                row[: len(morae)] = usual[len(morae)]
+            falls = out[clip_of, place, 0][:, :-1]
+            flat = (out[clip_of, place, 1] * inside).sum(1, keepdim=True) / count
+            fits = torch.cat([flat, falls], 1) + torch.tensor(prior, dtype=torch.float32)
+            likely = torch.log_softmax(fits, 1)
+            said = likely.gather(1, torch.tensor([accent for _, _, accent in phrases])[:, None]).mean()
+            spread = ((likely * inside).sum(1, keepdim=True) / count).mean()
+            loss = -(1 - SMOOTH) * said - SMOOTH * spread
+            optimiser.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            optimiser.step()
+            schedule.step()
+    return net.eval()
+
+
+def hear(net, clips: list[dict]) -> list[tuple[int, int, np.ndarray]]:
+    import torch
+
+    found = []
+    for clip in clips:
+        with torch.inference_mode():
+            rows = net(torch.from_numpy(clip["rows"])[None])[0].numpy()
+        for morae, accent in clip["phrases"]:
+            found.append((len(morae), accent, np.array(melody.decide(melody.phrase_fits(rows, morae)).probabilities)))
+    return found
+
+
+def report(name: str, heard: list, limit: float) -> dict:
+    """A phrase truly said with accent b, checked against accent a, is a real-voice mistake."""
     rng = np.random.default_rng(0)
-    tables = {k: Counter() for k in ("said as the dictionary says", "any wrong accent", "false fall on a flat phrase", "missing fall")}
-    for phrase, fall in zip(phrases, heard, strict=True):
-        said, count = phrase["accent"], phrase["count"]
-        tables["said as the dictionary says"][verdict(fall, said, sure, unlikely)] += 1
+    flagged: dict[str, list[bool]] = {}
+    right = []
+    for count, said, weights in heard:
+        flagged.setdefault("correct phrase flagged", []).append(melody.doubt(weights, said) > limit)
+        right.append(int(weights.argmax()) == said)
         wrong = int(rng.choice([a for a in range(count) if a != said]))
-        tables["any wrong accent"][verdict(fall, wrong, sure, unlikely)] += 1
+        flagged.setdefault("any wrong accent caught", []).append(melody.doubt(weights, wrong) > limit)
         if said:
-            tables["false fall on a flat phrase"][verdict(fall, 0, sure, unlikely)] += 1
+            flagged.setdefault("added fall on a flat phrase caught", []).append(melody.doubt(weights, 0) > limit)
         else:
-            tables["missing fall"][verdict(fall, int(rng.integers(1, count)), sure, unlikely)] += 1
-    result = {k: {v: round(n / t.total(), 3) for v, n in sorted(t.items())} | {"phrases": t.total()} for k, t in tables.items() if t}
-    result["same as dictionary"] = round(float(np.mean([f.accent == p["accent"] for p, f in zip(phrases, heard, strict=True)])), 3)
-    print(name, json.dumps(result, indent=1), sep="\n")
+            flagged.setdefault("missing fall caught", []).append(melody.doubt(weights, int(rng.integers(1, count))) > limit)
+    result = {k: round(float(np.mean(v)), 3) for k, v in flagged.items()} | {"right accent chosen": round(float(np.mean(right)), 3), "phrases": len(right)}
+    print(name, json.dumps(result, indent=1), flush=True)
     return result
 
 
 def main() -> None:
+    import torch
     from sklearn.model_selection import GroupKFold
 
-    clips = [json.loads(line) for line in Path(sys.argv[1]).read_text().splitlines() if line]
-    out = Path(sys.argv[2])
+    warnings.filterwarnings("ignore")
+    out = Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
-    cache = out / "melody.pkl"
-    if cache.exists():
-        read_clips = pickle.loads(cache.read_bytes())
-    else:
-        with ProcessPoolExecutor() as pool:
-            read_clips = [c for c in pool.map(read, clips, chunksize=8) if c]
-        cache.write_bytes(pickle.dumps(read_clips))
-    phrases = [p | {"text": c["text"], "speaker": c["speaker"]} for c in read_clips for p in c["phrases"]]
-    print(f"{len(read_clips)} of {len(clips)} clips usable, {len(phrases)} phrases")
-
-    by_speaker = all(p["speaker"] for p in phrases)
-    groups = [p["speaker"] if by_speaker else p["text"] for p in phrases]
-    heard: list = [None] * len(phrases)
-    for train, test in GroupKFold(FOLDS).split(phrases, groups=groups):
-        used = [phrases[i] for i in train]
-        if by_speaker:
-            texts = {phrases[i]["text"] for i in test}
-            used = [p for p in used if p["text"] not in texts] or used
-        save(fit(used), "fold", out / "fold.json")
-        judge = melody.Judge(out / "fold.json")
-        for i in test:
-            heard[i] = melody.decide(judge.odds(phrases[i]["rows"]))
-    old = melody.Judge(HERE / "melody.json")
+    clips, fresh = gather(sys.argv[1], out / "train.pkl"), gather(sys.argv[2], out / "test.pkl")
+    texts = {c["text"] for c in fresh}
+    clips = [c for c in clips if c["text"] not in texts]
+    held = []
+    for a, b in GroupKFold(4).split(clips, groups=[c["text"] for c in clips]):
+        held += hear(train([clips[i] for i in a]), [clips[i] for i in b])
+    limit = float(np.quantile([melody.doubt(w, said) for _, said, w in held], 1 - FALSE_FLAGS))
+    net = train(clips)
+    test = hear(net, fresh)
     summary = {
-        "held out by": "speaker" if by_speaker else "sentence only: the same voice may be in training and testing",
-        "new": report("New judge, on phrases it was not trained on", phrases, heard),
-        "previous": report("Previous judge", phrases, [melody.decide(old.odds(p["rows"])) for p in phrases]),
+        "limit": limit,
+        "training voices, new sentences": report("Training voices, new sentences", held, limit),
+        "new voices, new sentences": report("New voices, new sentences", test, limit),
+        "test limits": {},
     }
-    print("False flags and catches at other thresholds")
-    summary["thresholds"] = []
-    for sure in (0.5, 0.6, 0.7, 0.8, 0.9):
-        for unlikely in (0.05, 0.1, 0.2):
-            rng = np.random.default_rng(1)
-            right = np.mean([verdict(h, p["accent"], sure, unlikely) == "differs" for p, h in zip(phrases, heard, strict=True)])
-            wrong = [int(rng.choice([a for a in range(p["count"]) if a != p["accent"]])) for p in phrases]
-            caught = np.mean([verdict(h, w, sure, unlikely) == "differs" for h, w in zip(heard, wrong, strict=True)])
-            summary["thresholds"].append([sure, unlikely, round(float(right), 3), round(float(caught), 3)])
-            print(sure, unlikely, f"false flags {right:.3f}", f"caught {caught:.3f}")
-
+    for share in (0.02, 0.05, 0.1):
+        at = float(np.quantile([melody.doubt(w, said) for _, said, w in test], 1 - share))
+        summary["test limits"][str(share)] = report(f"New voices when {share:.0%} of correct phrases are flagged", test, at)
+    summary["most common confusions"] = [
+        {"morae": n, "said": a, "heard": b, "count": c}
+        for (n, a, b), c in Counter((n, a, int(w.argmax())) for n, a, w in test if w.argmax() != a).most_common(15)
+    ]
     ratios: dict[str, list[float]] = {}
-    for clip in read_clips:
+    for clip in clips:
         for kind, ratio in clip["lengths"]:
             ratios.setdefault(kind, []).append(ratio)
     norms = {k: [round(float(q), 2) for q in np.percentile(v, [1.5, 98.5])] for k, v in ratios.items()}
     norms["short"][0] = 0.0
-    summary["lengths"] = {k: {"count": len(v), "median": round(float(np.median(v)), 2), "usual": norms[k]} for k, v in ratios.items()}
-    print(json.dumps(summary["lengths"], indent=1))
     (out / "norms.json").write_text(json.dumps(norms))
-    save(fit(phrases), f"Trained on {len(phrases)} phrases from {len(read_clips)} native clips.", out / "melody.json")
+    (out / "judge.json").write_text(json.dumps({"limit": limit}))
     (out / "melody-report.json").write_text(json.dumps(summary, indent=1))
+    example = torch.zeros(1, 12, clips[0]["rows"].shape[1])
+    axes = {"morae": {1: "count"}, "fits": {1: "count"}}
+    torch.onnx.export(net, (example,), str(out / "melody.onnx"), input_names=["morae"], output_names=["fits"], dynamic_axes=axes, dynamo=False)
 
 
 if __name__ == "__main__":

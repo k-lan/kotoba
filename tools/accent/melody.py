@@ -1,18 +1,19 @@
-"""A learned judge of where the pitch falls. It sees melody only, never which word was said.
+"""A learned judge of where the pitch falls. It hears melody and rhythm, never which word was said.
 
 A model that recognises words can answer from the dictionary and miss a learner's mistake, so
-the inputs stop at pitch, voicing and position.
+the inputs stop at pitch, loudness, length and position. For the same reason its answer is how well
+the melody fits each accent, without a preference for the accents that are most common.
 """
 
-import json
 from pathlib import Path
 
 import numpy as np
 
+from .align import Span, loudness
 from .pitch import Fall, Track
+from .text import Sentence
 
 POINTS = (0.15, 0.5, 0.85)
-WINDOW = range(-1, 3)
 
 
 def contour(pitch: Track, spans: list[tuple[float, float]]) -> np.ndarray:
@@ -26,58 +27,62 @@ def contour(pitch: Track, spans: list[tuple[float, float]]) -> np.ndarray:
     return np.array(rows, dtype=float)
 
 
-def features(levels: np.ndarray) -> np.ndarray | None:
-    """One row for each place the pitch could fall inside the phrase, after mora 1, 2, ..."""
-    count = len(levels)
+def mora_times(sentence: Sentence, spans: list[Span]) -> list[tuple[float, float]]:
+    return [(spans[m.first].start, spans[m.last - 1].end) for m in sentence.morae]
+
+
+def inputs(audio: np.ndarray, pitch: Track, sentence: Sentence, spans: list[Span]) -> np.ndarray:
+    """One row per mora of the whole sentence, so the judge knows the melody around each phrase."""
+    times = mora_times(sentence, spans)
+    levels = contour(pitch, times)
     flat = levels.reshape(-1)
     known = ~np.isnan(flat)
-    if count < 2 or known.sum() < 2 * len(POINTS):
-        return None
-    filled = np.interp(np.arange(len(flat)), np.flatnonzero(known), flat[known]).reshape(count, -1)
-    top = filled.max()
-    rows = []
-    for after in range(1, count):
-        base = filled[after - 1, 1]
-        near = []
-        for offset in WINDOW:
-            place = after - 1 + offset
-            inside = 0 <= place < count
-            near += list(filled[place] - base) if inside else [0.0] * len(POINTS)
-            near += [float(inside), float(inside and not np.isnan(levels[place, 1]))]
-        before, later = filled[:after], filled[after:]
-        rows.append(
-            near
-            + [before.mean() - later.mean(), before.max() - later.min(), top - base, filled[0, 1] - base]
-            + [later[-1, 1] - base, after == 1, after == count - 1, after / count, count / 10]
-        )
-    return np.array(rows, dtype=float)
+    filled = np.interp(np.arange(len(flat)), np.flatnonzero(known), flat[known]) if known.any() else np.zeros(len(flat))
+    filled = filled.reshape(levels.shape)
+    loud = loudness(audio)
+    energy = np.array([loud[int(a * 100) : max(int(b * 100), int(a * 100) + 1)].mean() for a, b in times])
+    sizes = np.log([max(b - a, 0.02) for a, b in times])
+    starts, places = np.zeros(len(times)), np.zeros(len(times))
+    for phrase in sentence.phrases:
+        starts[phrase.morae[0]] = 1
+        places[phrase.morae] = np.arange(len(phrase.morae)) / 10
+    gaps = np.array([0.0, *(min(b[0] - a[1], 0.5) * 2 for a, b in zip(times, times[1:], strict=False))])
+    steps = np.diff(filled[:, 1], prepend=filled[0, 1])
+    columns = [filled / 4, filled[:, 2] / 4 - filled[:, 0] / 4, steps / 4, ~np.isnan(levels[:, 1])]
+    columns += [(energy - np.median(energy)) / 10, sizes - np.median(sizes), starts, places, gaps]
+    return np.column_stack(columns).astype("float32")
 
 
-def decide(odds: np.ndarray) -> Fall:
-    """Turn log-odds for each place into one answer, where 0 means the phrase never falls."""
-    scores = np.append(0.0, odds)
-    weights = np.exp(scores - scores.max())
+def decide(fits: np.ndarray) -> Fall:
+    """Weigh the fits for "never falls", then "falls after mora 1", 2 and so on."""
+    weights = np.exp(fits - fits.max())
     weights /= weights.sum()
     best = int(np.argmax(weights))
     return Fall(best, float(weights[best]), weights.tolist())
 
 
+def doubt(weights: np.ndarray, wanted: int) -> float:
+    """How much better the best other accent fits than the wanted one, from 0 to 1."""
+    other = np.delete(weights, wanted).max()
+    return float(other / (other + weights[wanted] + 1e-12))
+
+
+def phrase_fits(rows: np.ndarray, morae: list[int]) -> np.ndarray:
+    """`rows` holds two numbers per mora: how well a fall after it fits, and a vote for no fall."""
+    return np.append(rows[morae, 1].mean(), rows[morae[:-1], 0])
+
+
 class Judge:
-    """A small network stored as plain numbers, so it runs without a training library."""
-
     def __init__(self, path: Path):
-        saved = json.loads(path.read_text())
-        self.mean, self.scale = np.array(saved["mean"]), np.array(saved["scale"])
-        self.layers = [(np.array(w), np.array(b)) for w, b in saved["layers"]]
+        import onnxruntime
 
-    def odds(self, rows: np.ndarray) -> np.ndarray:
-        x = (rows - self.mean) / self.scale
-        for index, (weight, bias) in enumerate(self.layers):
-            x = x @ weight + bias
-            if index < len(self.layers) - 1:
-                x = np.maximum(x, 0)
-        return x[:, 0]
+        self.session = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"])
 
-    def locate(self, levels: np.ndarray) -> Fall | None:
-        rows = features(levels)
-        return None if rows is None else decide(self.odds(rows))
+    def __call__(self, audio: np.ndarray, pitch: Track, sentence: Sentence, spans: list[Span]) -> list[Fall | None]:
+        rows = self.session.run(None, {"morae": inputs(audio, pitch, sentence, spans)[None]})[0][0]
+        levels = contour(pitch, mora_times(sentence, spans))
+        found = []
+        for phrase in sentence.phrases:
+            heard = (~np.isnan(levels[phrase.morae, 1])).sum()
+            found.append(decide(phrase_fits(rows, phrase.morae)) if len(phrase.morae) > 1 and heard > 1 else None)
+        return found

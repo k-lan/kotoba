@@ -2,5 +2,4 @@ librosa==1.0.1
 numpy==2.5.5
 pydomino-prebuilt==1.2.1.post3
 pyopenjtalk-plus==0.4.1.post11
-scipy==1.18.1
 swift-f0==0.3.0
