@@ -21,8 +21,25 @@ button { cursor: pointer; border: 0; transition: background-color 180ms ease-out
 button:focus-visible { outline: 2px solid var(--oak); outline-offset: 2px; }
 button:disabled { opacity: 0.4; cursor: default; }
 p, h2 { margin: 0; }
-#editor { pointer-events: auto; text-align: left; }
-#editor:not([open]) { display: none; }
+#editor {
+  width: min(94%, 540px);
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--raised);
+  color: var(--ink);
+  text-align: left;
+  pointer-events: auto;
+}
+#editor[open] { display: flex; flex-direction: column; }
+#editor::backdrop { background: #00000099; backdrop-filter: blur(8px); }
+#editor header { display: flex; align-items: center; padding: 20px 20px 16px; }
+#editor h2 { flex: 1; font-size: 20px; font-weight: 600; }
+#editor header button { width: 44px; height: 44px; padding: 0; border-radius: 999px; background: transparent; color: var(--subtle); font-size: 22px; line-height: 1; }
+#editor header button:enabled:hover { background: #ffffff1a; color: var(--ink); }
+#editor .scroll-fade { min-height: 0; overflow: auto; padding: 0 20px 20px; }
 #editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 #dock {
   container-type: size;

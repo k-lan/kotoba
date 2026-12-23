@@ -9,6 +9,7 @@ import {
 } from "../features/mining/index.ts";
 import type { Marked } from "../features/vocabulary/index.ts";
 import { streamingSource } from "./capture.ts";
+import { OverlayEditor } from "./editor.tsx";
 import { displayedCaption, liveCaptions } from "./captions.ts";
 import type { Command, Panel } from "./menu.ts";
 import type { Reply, SubtitleAction } from "./bridge.ts";
@@ -40,7 +41,7 @@ type Props = {
 
 export function Overlay({ host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, reportTime, panel, command }: Props) {
   const open = panel.menu === "open";
-  const { editor, capturing, busy, notice: cardNotice, report, mine, chooser } = useCards(save, undo);
+  const { editor, capturing, busy, notice: cardNotice, report, mine, chooser } = useCards(save, undo, OverlayEditor);
   const [external, attach] = useState<Cue[]>();
   const [generated, setGenerated] = useState<Cue[]>();
   const [generating, setGenerating] = useState(false);

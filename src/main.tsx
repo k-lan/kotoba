@@ -1,6 +1,6 @@
 import { queueLookups, startLookupSync } from "./lookup-queue.ts";
 import { api, type MarkWord, type WordDetail } from "./contracts.ts";
-import { Loading, useSearchQuery } from "./ui.tsx";
+import { Dialog, Loading, useSearchQuery } from "./ui.tsx";
 import { WordProvider } from "./words.tsx";
 import { Activity, lazy, Suspense, useEffect, useCallback, useEffectEvent, createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -17,7 +17,7 @@ import {
 } from "@tanstack/react-router";
 import type { Movie } from "./features/mining/index.ts";
 import { useYoutube, YoutubeAccount, UpdateButton, YoutubeTools } from "./features/desktop/index.ts";
-import { Celebration, DeletedLoading, Dialog, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
+import { Celebration, DeletedLoading, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
@@ -294,7 +294,7 @@ function Shell() {
   const listing = useRouterState({ select: ({ location }) => location.pathname === "/words" && !location.search.tab });
   useBlocker({
     shouldBlockFn: () =>
-      !!document.querySelector("article.editing, #editor[open], #mining[aria-busy=true]") || study.saving,
+      !!document.querySelector("article.editing, #editor, #mining[aria-busy=true]") || study.saving,
     enableBeforeUnload: study.busy,
   });
   const close = () => {

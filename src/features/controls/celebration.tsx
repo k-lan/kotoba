@@ -1,6 +1,5 @@
 import { Dialog as Panel } from "radix-ui";
-import { Button } from "../../ui.tsx";
-import { Modal } from "./dialog.tsx";
+import { Button, Modal } from "../../ui.tsx";
 
 const colors = ["bg-oak", "bg-leaf", "bg-ink/40"];
 

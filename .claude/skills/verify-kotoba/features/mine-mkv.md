@@ -33,8 +33,8 @@ Preconditions: `open app`. FFmpeg and ffprobe are installed.
 - **Dictionary.** Click a word in the line, then `click "友達を辞書で調べる"`. The 辞書 dialog opens on the word over the paused video. `press Escape` returns to the video, and Space plays it only after that.
 - **Rare words.** `seek 16.5` shows 文字起こしの内容です。, a line without speech. `eval` finds `data-unknown="rare"` on 文字起こし and an empty `data-unknown` on 内容. `press g` lists the line with the same marks. `shot` shows oak and green in both.
 - **Time.** Play for a few seconds, `press Space`, click a word and wait five seconds, then leave the video. `eval "fetch('/api/stats',{method:'POST'}).then(r=>r.json()).then(d=>d.at(-1))"` shows both `watching` and `mining` close to the time spent. Leaving the video saves whatever is left. Paused in the background adds nothing.
-- **Edit.** `press e` opens the editor with the sentence. `press Escape` closes it.
-- **Fades.** At `--size 780x560`, `press e`, then scroll with `eval "document.querySelector('#editor form').scrollTop = 60"`. `shot` shows the fields fading at the top and bottom while the panel stays solid. `.panel-body` and `.meaning-body` are the scrolling parts of the 字幕 panel and the word meaning.
+- **Edit.** `press e` opens the editor with the sentence. `press Escape` closes it. Open it again: `tap 20,300`, in the gray area, closes it and the video stays paused. `press f` first and both still work in full screen.
+- **Fades.** At `--size 780x560`, `press e`, then scroll with `eval "document.querySelector('#editor .scroll-fade').scrollTop = 60"`. `shot` shows the fields fading at the top and bottom while the panel and its title stay solid. `.panel-body` and `.meaning-body` are the scrolling parts of the 字幕 panel and the word meaning.
 - **Proof.** `shot mkv-saved` straight after saving.
 
 ## Gotchas

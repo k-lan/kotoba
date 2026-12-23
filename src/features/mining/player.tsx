@@ -188,7 +188,7 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
   useWindowKey(event => {
     const container = workspace.current;
     if (!container) return;
-    if (document.querySelector("dialog[open], #dictionary") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+    if (document.querySelector("#editor, #dictionary") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
       typing(event.target)) return;
     if (meaning.shortcut(event, container)) return;
     const key = event.key.toLowerCase();

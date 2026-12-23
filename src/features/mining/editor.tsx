@@ -1,6 +1,6 @@
-import { memo, useState } from "react";
+import { memo, useState, type ComponentType, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { fileSource } from "../../ui.tsx";
+import { Dialog, fileSource } from "../../ui.tsx";
 import { timing, validate, type Clip, type Media, type Save, type Selection } from "./model.ts";
 
 const Preview = memo(function Preview({ media }: { media: Media }) {
@@ -10,13 +10,19 @@ const Preview = memo(function Preview({ media }: { media: Media }) {
   </>;
 });
 
-function show(dialog: HTMLDialogElement) {
-  dialog.showModal();
-  dialog.querySelector("textarea")?.focus({ preventScroll: true });
-  return () => dialog.close();
-}
+export type EditorFrame = ComponentType<{ busy: boolean; close: () => void; children: ReactNode }>;
+
+export const EditorDialog: EditorFrame = ({ busy, close, children }) => (
+  <Dialog id="editor" busy={busy} close={close} onOpenAutoFocus={e => {
+    e.preventDefault();
+    document.querySelector<HTMLElement>("#cardText")?.focus({ preventScroll: true });
+  }}>
+    {children}
+  </Dialog>
+);
 
 interface Props {
+  frame: EditorFrame;
   selection: Selection | undefined;
   save: Save;
   close: (result?: Awaited<ReturnType<Save>>) => void;
@@ -24,7 +30,7 @@ interface Props {
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
-export function Editor({ selection, save, close }: Props) {
+export function Editor({ frame: Frame, selection, save, close }: Props) {
   const [id] = useState(() => crypto.randomUUID());
   const [text, setText] = useState(selection?.cue.text ?? "");
   const [target, setTarget] = useState(selection?.target ?? "");
@@ -73,11 +79,8 @@ export function Editor({ selection, save, close }: Props) {
     else bounds(key === "start" ? value : clip.start, key === "end" ? value : clip.end);
   }
   return (
-    <dialog id="editor" aria-labelledby="editorTitle" ref={show} onCancel={e => {
-      e.preventDefault();
-      if (!write.isPending) close();
-    }}>
-      <form className="scroll-fade" onSubmit={e => {
+    <Frame busy={write.isPending} close={() => close()}>
+      <form id="cardForm" onSubmit={e => {
         e.preventDefault();
         if (ready) write.mutate();
       }} onKeyDown={e => {
@@ -87,10 +90,6 @@ export function Editor({ selection, save, close }: Props) {
         }
       }}>
         <fieldset disabled={write.isPending}>
-          <div className="mine-bar">
-            <h2 id="editorTitle">例文カードを作成</h2>
-            <button type="button" id="exitEditor" aria-label="閉じる" onClick={() => close()}>×</button>
-          </div>
           {selection ? <>
             <div id="clipPreview">
               {capture.data ? <Preview media={capture.data} /> : <p role="status">{capture.error?.message ?? "音声と画像を準備中…"}</p>}
@@ -140,6 +139,6 @@ export function Editor({ selection, save, close }: Props) {
           </button>
         </fieldset>
       </form>
-    </dialog>
+    </Frame>
   );
 }
