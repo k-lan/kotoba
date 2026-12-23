@@ -109,7 +109,7 @@ export async function make(env: Env, limit = perRun) {
     if (!model) return { reason: "no model" };
     const avoid = new Set<string>();
     let reason = "";
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       const written = await writeSentence(model, { word, reading, meaning, avoid: [...avoid], previous: rejected.get(word) ?? [] });
       const verdict = check(written, [word, ...spellings], known, unknown);
       if (verdict.ok) return { written };

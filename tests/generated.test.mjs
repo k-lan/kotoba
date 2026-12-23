@@ -280,9 +280,9 @@ test("bad sentences are retried with the problem word, then skipped for the day"
   const { env, calls, behavior, one, packs } = setup(t, [["の", "の", "particle", []], words[0]]);
   behavior.sentence = word => written("校長が" + word + "を見た。", "校長 が " + word + " を 見た/見る");
   assert.deepEqual(await make(env), { made: 0, failed: 1 });
-  assert.deepEqual(calls.claude.map(call => call.avoid), [[], ["校長"], ["校長"]]);
+  assert.deepEqual(calls.claude.map(call => call.avoid), [[], ["校長"], ["校長"], ["校長"], ["校長"]]);
   await make(env);
-  assert.equal(calls.claude.length, 3);
+  assert.equal(calls.claude.length, 5);
   assert.equal(calls.speech.length + packs.size + one("SELECT count(*) FROM cards"), 0);
   assert.equal(one("SELECT count(*) FROM observations WHERE kind='generatedFinished'"), 0);
 });
