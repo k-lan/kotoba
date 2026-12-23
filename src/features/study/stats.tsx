@@ -20,6 +20,7 @@ const activities: [label: string, key: "watching" | "elapsed" | "mining" | "dict
 ];
 
 function duration(ms: number) {
+  if (ms > 0 && ms < 60000) return "1分未満";
   const minutes = Math.round(ms / 60000);
   const hours = Math.floor(minutes / 60);
   return (hours ? hours + "時間" : "") + (minutes % 60 || !hours ? minutes % 60 + "分" : "");
