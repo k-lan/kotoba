@@ -21,7 +21,7 @@ function state(row: Row): Card {
 async function model(db: D1Database) {
   const weights = await db.prepare("SELECT weights FROM fsrs_models WHERE version='FSRS-6' LIMIT 1").first<string>("weights");
   if (!weights) throw new Error("Missing model");
-  return fsrs({ enable_fuzz: false, w: JSON.parse(weights) });
+  return fsrs({ enable_fuzz: false, request_retention: 0.85, w: JSON.parse(weights) });
 }
 
 function summaryQuery(db: D1Database, now:number) {
