@@ -154,7 +154,7 @@ test("the preview sample deck loads into a migrated database without sign-in rec
   const { sql } = memoryD1();
   for (const file of readdirSync("migrations").sort()) sql.exec(readFileSync("migrations/" + file, "utf8"));
   sql.exec(sampleRows().join(";"));
-  assert.equal(sql.prepare("SELECT count(*) n FROM cards").get().n, 5);
+  assert.equal(sql.prepare("SELECT count(*) n FROM cards").get().n, 6);
   for (const table of ["owner", "sessions"]) assert.equal(sql.prepare(`SELECT count(*) n FROM ${table}`).get().n, 0);
   sql.close();
 });

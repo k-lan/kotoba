@@ -2,6 +2,7 @@ import { kana, type GeneratedAction, type GeneratedCard, type GeneratedState } f
 import { balance, day, enabled, ready, usable } from "./daily.ts";
 import { cardRows } from "./create.ts";
 import { learned } from "./explorer.ts";
+import { arrange, costs, type Entry, kanji, stock } from "./order.ts";
 import { readKey, type StoredKeys } from "./keys.ts";
 import { check, grammatical, writeSentence } from "./sentence.ts";
 import { speak } from "./speak.ts";
@@ -16,7 +17,6 @@ export interface Env extends StoredKeys {
   MEDIA: R2Bucket;
 }
 
-type Entry = [word: string, reading: string, meaning: string, spellings: string[]];
 const perRun = 10;
 
 function event(db: D1Database, id: string, kind: string, payload: object) {
@@ -24,7 +24,7 @@ function event(db: D1Database, id: string, kind: string, payload: object) {
     .bind(id, kind, Date.now(), JSON.stringify(payload));
 }
 
-async function vocabulary(db: D1Database, words: Entry[]) {
+async function learnedWords(db: D1Database, words: Entry[]) {
   type Fields = { id: string; term: string; reading: string; status: string; choice: string | null };
   const { results: saved } = await db.prepare(`SELECT v.id,term,reading,upper(coalesce(m.status,source_status)) status,choice FROM vocabulary v
     LEFT JOIN word_marks m ON m.word_id=v.id LEFT JOIN vocabulary_choices c ON c.word_id=v.id`).all<Fields>();
@@ -59,9 +59,9 @@ async function vocabulary(db: D1Database, words: Entry[]) {
     if (forms.some(form => known.has(form))) for (const form of forms) known.add(form);
     else for (const form of forms) if (!grammatical(form)) unknown.add(form);
   }
-  const left = words.filter(([word, , , spellings]) => !grammatical(word) && ![word, ...spellings].some(form => taken.has(kana(form))) &&
+  const left = words.filter(([word, , , spellings]) => !grammatical(word) && ![word, ...spellings].some(form => taken.has(kana(form)) || kanji.test(form) && (taken.has("お" + form) || taken.has("ご" + form))) &&
     !(word.endsWith("する") && taken.has(kana(word.slice(0, -2)))));
-  return { known, unknown, rejected, left, open: left.filter(([word]) => !waiting.has(word)) };
+  return { known, taken, unknown, rejected, left, open: left.filter(([word]) => !waiting.has(word)) };
 }
 
 async function save(env: Env, entry: Entry, attempt: number, ja: string, clip: { audio: ArrayBuffer; voice: string }) {
@@ -88,29 +88,45 @@ async function waiting(db: D1Database) {
   return await db.prepare(`SELECT count(*) n FROM cards c JOIN schedules s ON s.card_id=c.id WHERE ${usable}`).first<number>("n") ?? 0;
 }
 
-export async function make(env: Env, limit = perRun) {
-  const { DB } = env;
-  const result = { made: 0, failed: 0 };
-  const count = Math.min(limit, ready - await waiting(DB));
-  if (count <= 0) return result;
+async function wordList(env: Env) {
+  const own = await env.MEDIA.get("lists/words.json");
+  if (own) return (await own.json<{ words: Entry[] }>()).words;
   const response = await env.ASSETS.fetch(new URL("https://assets.local/assets/frequency.json"));
   if (!response.ok) throw new Error("Word list unavailable");
-  const { words } = await response.json<{ words: Entry[] }>();
-  const { known, unknown, rejected, left, open } = await vocabulary(DB, words);
+  return (await response.json<{ words: Entry[] }>()).words;
+}
+
+export async function make(env: Env, limit = perRun) {
+  const words = await wordList(env);
+  const vocabulary = await learnedWords(env.DB, words);
+  const order = costs(words, new Set([...vocabulary.known, ...vocabulary.taken]));
+  const result = await write(env, vocabulary, order, limit);
+  await arrange(env.DB, order, translationModel({ ANTHROPIC_API_KEY: await readKey(env, "ANTHROPIC_KEY") }, "claude-sonnet-5-6"));
+  return result;
+}
+
+async function write(env: Env, { known, unknown, rejected, left, open }: Awaited<ReturnType<typeof learnedWords>>, order: ReturnType<typeof costs>, limit: number) {
+  const { DB } = env;
+  const result = { made: 0, failed: 0 };
   if (!left.length) {
     await event(DB, "generatedFinished", "generatedFinished", {}).run();
     return result;
   }
+  const queue = open.map(entry => ({ entry, cost: order.cost(entry[0]) })).sort((a, b) => a.cost - b.cost);
+  const next = queue[0]?.cost ?? Infinity;
+  const ahead = (await stock(DB)).filter(card => card.requested || order.cost(card.word) < next).length;
+  const count = Math.min(limit, ready - ahead);
+  if (count <= 0) return result;
   const [claude, gemini] = await Promise.all([readKey(env, "ANTHROPIC_KEY"), readKey(env, "GEMINI_KEY")]);
   const model = translationModel({ ...env, ANTHROPIC_API_KEY: claude });
   if (!model || !gemini) throw new Error("Provider keys are not configured");
 
-  async function compose([word, reading, meaning, spellings]: Entry) {
+  async function compose([word, reading, meaning, spellings, , mostlyWritten]: Entry) {
     if (!model) return { reason: "no model" };
     const avoid = new Set<string>();
     let reason = "";
     for (let i = 0; i < 5; i++) {
-      const written = await writeSentence(model, { word, reading, meaning, avoid: [...avoid], previous: rejected.get(word) ?? [] });
+      const written = await writeSentence(model, { word, reading, meaning, style: mostlyWritten ? "written" : "spoken", avoid: [...avoid], previous: rejected.get(word) ?? [] });
       const verdict = check(written, [word, ...spellings], known, unknown);
       if (verdict.ok) return { written };
       reason = verdict.reason;
@@ -119,7 +135,7 @@ export async function make(env: Env, limit = perRun) {
     return { reason };
   }
 
-  const pending = open.slice(0, count).values();
+  const pending = queue.slice(0, count).map(({ entry }) => entry).values();
   let errors = 0;
   async function work() {
     for (const entry of pending) {

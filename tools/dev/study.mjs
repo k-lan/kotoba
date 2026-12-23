@@ -32,12 +32,15 @@ function waiting(db) {
     ["この本はとても厚いです。", "厚い", "あつい\nthick"],
     ["みんなで部屋を暖かく保つ。", "保つ", "たもつ\nto keep; to maintain"],
     ["駅の付近に店が多い。", "付近", "ふきん\nneighbourhood; vicinity"],
+    ["申し込みには下の紙を用いてください。", "用いる", "もちいる\nto use; to make use of"],
   ].entries()) {
     const id = "gen-sample" + i;
     db.sql.prepare("INSERT INTO cards(id,sentence,target,definition,created_ms) VALUES(?,?,?,?,?)").run(id, ja, target, definition, i);
     db.sql.prepare("INSERT INTO schedules VALUES(?,'listening',0,1,?,1)").run(id, JSON.stringify(createEmptyCard(new Date(1))));
     db.sql.prepare("UPDATE contexts SET source='generated' WHERE id=?").run(id);
   }
+  db.sql.prepare("INSERT INTO observations(id,session,kind,at_ms,payload) VALUES('generatedOrder','generated','generatedOrder',1,?)")
+    .run(JSON.stringify({ order: ["gen-sample3"], pairs: [], judged: [], written: ["gen-sample3"] }));
 }
 
 export function dictionaryAssets() {

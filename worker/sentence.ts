@@ -10,9 +10,10 @@ const schema = z.object({
   delivery: z.string(),
 });
 type Written = z.infer<typeof schema>;
-type Request = { word: string; reading: string; meaning: string; avoid: string[]; previous: string[] };
+type Request = { word: string; reading: string; meaning: string; style: "spoken" | "written"; avoid: string[]; previous: string[] };
 
-const instruction = `Write one natural sentence a Japanese adult would say in everyday conversation, using the given word with the given reading and meaning.
+const instruction = `Write one natural sentence using the given word with the given reading and meaning.
+When style is spoken, write something a Japanese adult would say in everyday conversation. When style is written, the word belongs to writing: write a line from a notice, letter, email, diary, news story or form.
 The learner knows common everyday vocabulary but not this word, so every other word must be very common and basic.
 Make it memorable: a funny, surprising, emotional or vivid moment that a real person could describe. Never make it cruel or crude. The fun comes from the situation, not from the vocabulary: use words a beginner learns in their first year.
 Use the word exactly once. Make its meaning clear from context. Use 10 to 32 characters. Mix casual and polite styles.
