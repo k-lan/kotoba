@@ -31,7 +31,7 @@
   {"id": "shita", "text": "机の下に靴下がある。", "english": "There are socks under the desk.", "focus": "whispered vowels", "accents": {"2": [2, 4], "1": [0, 2]}},
   {"id": "ryokou", "text": "旅行の料理は最高だった。", "english": "The food on the trip was superb.", "focus": "r and y"},
   {"id": "fuyu", "text": "冬の風呂は気持ちいい。", "english": "A bath in winter feels good.", "focus": "r and f", "accents": {"1": [2, 1]}},
-  {"id": "tsuzuki", "text": "続きはまた明日話しましょう。", "english": "Let's talk about the rest tomorrow.", "focus": "tsu", "accents": {"1": [0, 2], "2": [0], "3": [5]}},
+  {"id": "tsuzuki", "text": "続きはまた明日話しましょう。", "english": "Let's talk about the rest tomorrow.", "focus": "tsu", "accents": {"3": [5]}},
   {"id": "densha", "text": "電車が遅れて、会議に間に合わなかった。", "english": "The train was late and I missed the meeting.", "focus": "whole sentence", "accents": {"0": [0, 1], "2": [1, 3]}},
   {"id": "kaze", "text": "風邪をひいたので、今日は休みます。", "english": "I caught a cold, so I am taking today off.", "focus": "whole sentence", "accents": {"1": [4]}},
   {"id": "eiga", "text": "昨日見た映画はとても面白かった。", "english": "The film I saw yesterday was very funny.", "focus": "whole sentence", "accents": {"0": [2, 0], "2": [1, 0]}},
