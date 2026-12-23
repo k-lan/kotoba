@@ -143,7 +143,7 @@ export function createChecker() {
             const owner = file.split("/")[2];
             const entry = file === "src/main.tsx" || file.startsWith("src/youtube/");
             const local = file.startsWith("src/youtube/") && target.startsWith("youtube/");
-            const lookups = target === "lookup-queue.ts" && ["src/main.tsx", "src/features/vocabulary/activity.ts", "src/features/mining/dictionary.ts"].includes(file);
+            const lookups = target === "lookup-queue.ts" && ["src/main.tsx", "src/features/vocabulary/activity.ts", "src/features/mining/dictionary.ts", "src/features/mining/time.ts"].includes(file);
             if (!lookups && target !== "contracts.ts" && target !== "ui.tsx" && target !== "words.tsx" && (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")

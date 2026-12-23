@@ -6,5 +6,6 @@ export { youtubeLink } from "./youtube.ts";
 export type { Entry, Lookup } from "./dictionary.ts";
 export { useMeaning } from "./lookup.tsx";
 export { useWords } from "./split.ts";
+export { trackTime, type ReportTime } from "./time.ts";
 export { shortcut, typing } from "./keys.ts";
 export { focusedLine, IconButton, mineLabel, SubtitleLine, SubtitlePanel, Transcript, useGroup, useSubtitleSettings, type SubtitleOption } from "./captions.tsx";

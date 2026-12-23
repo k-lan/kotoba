@@ -1,9 +1,10 @@
 import type { MarkWord, SplitLines } from "../../contracts.ts";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Sources } from "./sources.tsx";
 import { Button } from "../../ui.tsx";
 import { useCards } from "./cards.tsx";
 import { Player } from "./player.tsx";
+import { saveTime, trackTime } from "./time.ts";
 import { openVideo, type LocalVideo } from "./local.ts";
 import type { Annotate, Save, UndoCreation } from "./model.ts";
 
@@ -37,6 +38,11 @@ export function Mining({ markWord, dictionary, annotate, split, refine, save, un
       release();
     };
   }, []);
+
+  const time = useCallback((node: HTMLElement) => trackTime(node, () => {
+    const video = node.parentElement?.querySelector("video");
+    return !!video && !video.paused && !video.seeking && video.readyState > 2;
+  }, saveTime), []);
 
   function reset() {
     session.current?.abort();
@@ -89,6 +95,7 @@ export function Mining({ markWord, dictionary, annotate, split, refine, save, un
         if (!busy && !editing && !opening) open(Array.from(e.dataTransfer.files));
       }}
     >
+      <span hidden ref={time} data-working={editing || busy ? "" : undefined} />
       <input
         hidden
         id="movieFile"

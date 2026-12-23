@@ -119,6 +119,19 @@ test("YouTube sees the hosted vocabulary and its existing word status", async t 
   ]);
 });
 
+test("YouTube time is saved for the video it was spent on, even after moving to another", async t => {
+  const app = fixture(t)();
+  const spent = { kind: "time", id, activity: "watching", ms: 60000 };
+  assert.deepEqual(await app.fromYoutube("https://www.youtube.com/watch?v=abcdef12345", spent), { timed: true });
+  assert.deepEqual(await app.fromYoutube("https://www.youtube.com/", { ...spent, activity: "mining", ms: 5000 }), { timed: true });
+  for (const change of [{ ms: 9e9 }, { ms: "x" }, { ms: 10 }, { activity: "speaking" }, { id: "../x" }])
+    assert.ok((await app.fromYoutube(page, { ...spent, ...change })).error);
+  assert.ok((await app.fromYoutube("https://accounts.google.com/", spent)).error);
+  const today = (await (await app.post("stats")).json()).at(-1);
+  assert.equal(today.watching, 60000);
+  assert.equal(today.mining, 5000);
+});
+
 test("the desktop shell splits bounded subtitle batches for the YouTube player", async t => {
   const root = mkdtempSync(join(tmpdir(), "kotoba-split-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));

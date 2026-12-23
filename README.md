@@ -7,7 +7,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 - **今日** shows the cards left today, the past week and recent cards. Open a recent card to see its sentence, image and audio. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
 - **採集** appears only in the Mac app. It opens YouTube or an MKV, or a form for writing a card by hand. New video cards store the clip time and source type. MKV names and file paths stay on the device.
 - **単語帳** holds the vocabulary list, with the dictionary one tap away. The large **語彙** and **言えなかった表現** counts above the list switch between your words and missed expressions. The search field in the header filters it from any page. **単語帳のみ** limits results to your own words. It starts on when you search from 単語帳 and off when you search from another page. The list shows 50 words a page. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
-- **メニュー** holds statistics, the audio-first setting, the appearance (system, light or dark) and sign-out.
+- **メニュー** holds statistics, including [study time](#study-time), the audio-first setting, the appearance (system, light or dark) and sign-out.
 
 ## Development
 
@@ -115,6 +115,19 @@ The authenticated `/api/dictionary` endpoint summarizes `observations` in the sa
 | `lookup` | Quick lookups |
 
 These are best-effort activity records. They never assign grades, mark a word known, add a card or change scheduling. A displayed result alone stays out of the recent and frequent word lists.
+
+### Study time
+
+**メニュー → 統計** shows today's study time, the last seven days and the split between 視聴, 復習, 採集 and 辞書. Days start at 04:00 Japan time.
+
+| Activity | What counts |
+| --- | --- |
+| 視聴 | Clock time while a video plays in the Mac app, at any speed. A YouTube video counts when it has Japanese captions or kana in its title. Ads, buffering, Shorts and pages outside the video don't count. Every MKV counts |
+| 採集 | Time with a word meaning, the card editor or a word choice open, or while a card is being saved. It stops after a minute without input |
+| 復習 | The active time saved with each grade, up to 60 seconds a card |
+| 辞書 | `dictionaryTime`, up to five minutes for each uninterrupted view |
+
+The Mac app saves 視聴 and 採集 about once a minute as `time` rows in `observations`, with `activity`, `durationMs` and the video ID or `mine` as `source`. No migration is needed. Time before this was added can't be recovered. Quitting can lose up to the last minute. Speaking and anything outside Kotoba aren't recorded. A video left playing keeps counting. The meter is `src/features/mining/time.ts`.
 
 ### Dictionary data and updates
 
@@ -340,7 +353,7 @@ Tap a word and choose 用例・履歴 for up to five other sentences and histori
 
 Open **単語帳** and tap a number to see its records. Counts use normalized spelling and reading. The estimates cover tracked targets and imported vocabulary only.
 
-- **語彙** includes imported KNOWN entries with no Again or Hard in their last five grades, including entries with no grades. It also includes words classified as 安定 and words in 聞き取り. Source labels are self-reports and can overstate knowledge.
+- **語彙** includes imported KNOWN entries with no Again or Hard in their last five grades, including entries with no grades. It also includes words classified as 安定 and words in 聞き取り. The owner marked the KNOWN entries by hand in Migaku, so treat them as known even without a card or grade. Migaku doesn't export when each word was marked, so many share an import date.
 - **聞き取り** counts targets with unassisted Good or Easy audio reviews on at least two separate study days since the last assisted or unsuccessful listening review. Days start at 04:00 Japan time. A front replay, image hint or word lookup counts as help. Text prompts and undone grades contribute nothing. Older audio attempts with recorded assistance fields predate playback confirmation. New attempts must start playback before reveal. Recognizing a familiar sentence can still be easier than hearing the word in a new one.
 - Hide a term in its details to omit it from counts, search and subtitle colouring. Undo immediately or enter its spelling under **非表示の語** to restore it later. Imported ignores, obvious vocalizations and symbols are hidden by default. Dictionary membership is optional so slang and colloquial spellings count. Choices leave the original labels, cards, schedules and history intact.
 
