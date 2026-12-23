@@ -17,7 +17,7 @@ export interface Env extends StoredKeys {
 }
 
 type Entry = [word: string, reading: string, meaning: string, spellings: string[]];
-const perRun = 15;
+const perRun = 10;
 
 function event(db: D1Database, id: string, kind: string, payload: object) {
   return db.prepare("INSERT OR IGNORE INTO observations(id,session,kind,at_ms,payload) VALUES(?,'generated',?,?,?)")
@@ -74,9 +74,9 @@ async function save(env: Env, entry: Entry, attempt: number, ja: string, clip: {
   await MEDIA.put("v1/" + pack, clip.audio);
   try {
     await DB.batch([
-      ...cardRows(DB, id, { ja, target: word, definition, audio: id + ".mp3" }, "listening", "generated",
+      ...cardRows(DB, id, { ja, target: word, definition, audio: id + ".wav" }, "listening", "generated",
         { token, voice: clip.voice, targetReading: reading }, 1),
-      DB.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,0,?)").bind(id + ".mp3", pack, clip.audio.byteLength),
+      DB.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,0,?)").bind(id + ".wav", pack, clip.audio.byteLength),
     ]);
   } catch (error) {
     await MEDIA.delete("v1/" + pack);
@@ -101,16 +101,15 @@ export async function make(env: Env, limit = perRun) {
     await event(DB, "generatedFinished", "generatedFinished", {}).run();
     return result;
   }
-  const [claude, azure] = await Promise.all([readKey(env, "ANTHROPIC_KEY"), readKey(env, "AZURE_KEY")]);
+  const [claude, gemini] = await Promise.all([readKey(env, "ANTHROPIC_KEY"), readKey(env, "GEMINI_KEY")]);
   const model = translationModel({ ...env, ANTHROPIC_API_KEY: claude });
-  if (!model || !azure) throw new Error("Provider keys are not configured");
-  const voice = { ...env, AZURE_SPEECH_KEY: azure };
+  if (!model || !gemini) throw new Error("Provider keys are not configured");
 
   async function compose([word, reading, meaning, spellings]: Entry) {
     if (!model) return { reason: "no model" };
     const avoid = new Set<string>();
     let reason = "";
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       const written = await writeSentence(model, { word, reading, meaning, avoid: [...avoid], previous: rejected.get(word) ?? [] });
       const verdict = check(written, [word, ...spellings], known, unknown);
       if (verdict.ok) return { written };
@@ -129,7 +128,7 @@ export async function make(env: Env, limit = perRun) {
       try {
         const { written, reason } = await compose(entry);
         if (written) {
-          await save(env, entry, rejected.get(word)?.length ?? 0, written.ja, await speak(voice, written.ja));
+          await save(env, entry, rejected.get(word)?.length ?? 0, written.ja, await speak(gemini, { ...written, text: written.ja }));
           result.made++;
         } else {
           await event(DB, crypto.randomUUID(), "generatedFailed", { word, reason }).run();

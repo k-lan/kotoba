@@ -328,6 +328,7 @@ test("word questions reach Gemini with a none option and weak or invalid answers
   const reply = answers => async (url, init) => {
     assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/decisions");
     assert.equal(init.headers["x-goog-api-key"], "synthetic");
+    assert.equal(init.redirect, "manual");
     sent = JSON.parse(init.body);
     return Response.json({ answers });
   };

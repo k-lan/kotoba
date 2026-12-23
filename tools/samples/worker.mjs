@@ -7,7 +7,7 @@ export default {
       return new Response(null, { status: 405 });
     const input = await request.json();
     try {
-      if (input.text) return new Response(await env.SAMPLES.speak(input.text), { headers: { "Content-Type": "audio/mpeg" } });
+      if (input.text) return new Response(await env.SAMPLES.speak(input.text, input.speaker, input.delivery), { headers: { "Content-Type": "audio/wav" } });
       return Response.json(await env.SAMPLES.write(input.word, input.reading, input.avoid));
     } catch (error) {
       return Response.json({ error: error.message }, { status: 502 });

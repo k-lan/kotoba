@@ -1,28 +1,37 @@
-export interface VoiceConfig {
-  AZURE_SPEECH_REGION?: string | undefined;
-  AZURE_SPEECH_KEY?: string | undefined;
+import { z } from "zod";
+
+export interface Part {
+  text: string;
+  speaker: "woman" | "man";
+  delivery: string;
 }
 
-const entities = new Map([["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ['"', "&quot;"], ["'", "&apos;"]]);
+const voices: Record<Part["speaker"], [string, ...string[]]> = {
+  woman: ["Zephyr", "Kore", "Leda", "Aoede", "Callirrhoe", "Autonoe", "Despina", "Erinome", "Laomedeia", "Achernar", "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat"],
+  man: ["Puck", "Charon", "Fenrir", "Orus", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Algenib", "Rasalgethi", "Alnilam", "Schedar", "Achird", "Zubenelgenubi", "Sadachbia", "Sadaltager"],
+};
 
-const voices: [string, ...string[]] = ["ja-JP-KeitaNeural", "ja-JP-DaichiNeural", "ja-JP-NaokiNeural"];
+const reply = z.object({
+  candidates: z.array(z.object({
+    content: z.object({ parts: z.array(z.object({ inlineData: z.object({ mimeType: z.literal("audio/wav"), data: z.base64().min(1) }) })).min(1) }),
+  })).min(1),
+});
 
-export async function speak(config: VoiceConfig, text: string, send = fetch) {
-  const { AZURE_SPEECH_REGION: region, AZURE_SPEECH_KEY: key } = config;
-  if (!key || !region || !/^[a-z0-9]{2,40}$/.test(region)) throw new Error("Speech is not configured");
+export async function speak(key: string | undefined, { text, speaker, delivery }: Part, send = fetch) {
+  if (!key) throw new Error("Speech is not configured");
   if (typeof text !== "string" || !text.trim() || text.length > 120) throw new Error("Use 1 to 120 characters");
-  const voice = voices[Math.floor(Math.random() * voices.length)] ?? voices[0];
-  const spoken = text.replace(/[&<>"']/g, c => entities.get(c) ?? "");
-  const response = await send("https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1", {
-    method: "POST", redirect: "manual", signal: AbortSignal.timeout(30000),
-    headers: {
-      "Content-Type": "application/ssml+xml",
-      "Ocp-Apim-Subscription-Key": key,
-      "User-Agent": "speech-client",
-      "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3",
-    },
-    body: '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ja-JP"><voice name="' + voice + '">' + spoken + "</voice></speak>",
+  const cast = voices[speaker];
+  const voice = cast[Math.floor(Math.random() * cast.length)] ?? cast[0];
+  const style = delivery.slice(0, 200) + ". Standard Tokyo Japanese, natural conversational speed, clear pronunciation.";
+  const response = await send("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent", {
+    method: "POST", redirect: "manual", signal: AbortSignal.timeout(60000),
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text, speech_metadata: { style } }] }],
+      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+    }),
   });
   if (!response.ok) throw new Error("Speech request failed (" + response.status + ")");
-  return { audio: await response.arrayBuffer(), voice };
+  const data = reply.parse(await response.json()).candidates[0]?.content.parts[0]?.inlineData.data ?? "";
+  return { audio: Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer, voice };
 }

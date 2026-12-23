@@ -9,8 +9,6 @@ import { studyFixture } from "../tools/dev/study.mjs";
 import { api } from "../src/contracts.ts";
 import { origin } from "../worker/auth.ts";
 
-const config = { AZURE_SPEECH_REGION: "westus2", AZURE_SPEECH_KEY: "synthetic" };
-
 test("read a stored key and report an unavailable one by name only", async t => {
   const log = t.mock.method(console, "error", () => {});
   assert.equal(await readKey({ AZURE_KEY: { get: async () => "synthetic" } }, "AZURE_KEY"), "synthetic");
@@ -30,23 +28,28 @@ test("saved expressions still load when the store is unavailable", async t => {
   assert.deepEqual(await response.json(), []);
 });
 
-test("speech accepts only short text and randomizes between the chosen voices", async t => {
+test("speech accepts only short text and acts it with a random voice for the speaker", async t => {
   let call;
-  const send = async (url, options) => { call = { url, options }; return new Response("audio"); };
-  assert.equal(new TextDecoder().decode((await speak(config, "猫 & <犬>", send)).audio), "audio");
-  assert.equal(call.url, "https://westus2.tts.speech.microsoft.com/cognitiveservices/v1");
-  assert.equal(call.options.headers["Ocp-Apim-Subscription-Key"], "synthetic");
-  assert.match(call.options.body, /猫 &amp; &lt;犬&gt;/);
+  const clip = (mimeType, data) => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType, data } }] } }] });
+  const send = async (url, options) => { call = { url, options, body: JSON.parse(options.body) }; return Response.json(clip("audio/wav", btoa("audio"))); };
+  const part = { text: "猫だ。", speaker: "woman", delivery: "whispering" };
+  assert.equal(new TextDecoder().decode((await speak("synthetic", part, send)).audio), "audio");
+  assert.equal(call.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent");
+  assert.equal(call.options.headers["x-goog-api-key"], "synthetic");
+  assert.equal(call.options.redirect, "manual");
+  assert.equal(call.body.contents[0].parts[0].text, "猫だ。");
+  assert.match(call.body.contents[0].parts[0].speech_metadata.style, /^whispering\. /);
   const random = t.mock.method(Math, "random");
-  for (const [value, voice] of [[0, "Keita"], [0.34, "Daichi"], [0.999, "Naoki"]]) {
+  for (const [value, speaker, voice] of [[0, "woman", "Zephyr"], [0.999, "woman", "Sulafat"], [0, "man", "Puck"], [0.999, "man", "Sadaltager"]]) {
     random.mock.mockImplementation(() => value);
-    assert.equal((await speak(config, "猫", send)).voice, "ja-JP-" + voice + "Neural");
-    assert.ok(call.options.body.includes('<voice name="ja-JP-' + voice + 'Neural">'));
+    assert.equal((await speak("synthetic", { ...part, speaker }, send)).voice, voice);
+    assert.equal(call.body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, voice);
   }
-  for (const text of ["", "あ".repeat(121), null]) await assert.rejects(speak(config, text, assert.fail));
-  await assert.rejects(speak({}, "猫", assert.fail), /not configured/);
-  await assert.rejects(speak({ ...config, AZURE_SPEECH_REGION: "evil.test/" }, "猫", assert.fail), /not configured/);
-  await assert.rejects(speak(config, "猫", async () => new Response("detail", { status: 401 })), /^Error: Speech request failed \(401\)$/);
+  for (const text of ["", "あ".repeat(121), null]) await assert.rejects(speak("synthetic", { ...part, text }, assert.fail));
+  await assert.rejects(speak(undefined, part, assert.fail), /not configured/);
+  await assert.rejects(speak("synthetic", part, async () => new Response("detail", { status: 401 })), /^Error: Speech request failed \(401\)$/);
+  await assert.rejects(speak("synthetic", part, async () => Response.json({ candidates: [] })));
+  await assert.rejects(speak("synthetic", part, async () => Response.json(clip("text/plain", btoa("audio")))));
 });
 
 test("sentence requests reject oversized input before calling Claude", async () => {
@@ -61,7 +64,7 @@ test("the local helper refuses web pages and other hosts", async () => {
     samples.fetch(new Request(url, { method: "POST", headers, body }), env);
   const json = { "Content-Type": "application/json" };
   assert.equal((await send("http://localhost:8787/", json)).status, 200);
-  assert.equal((await send("http://localhost:8787/", json, '{"text":"猫"}')).headers.get("Content-Type"), "audio/mpeg");
+  assert.equal((await send("http://localhost:8787/", json, '{"text":"猫"}')).headers.get("Content-Type"), "audio/wav");
   assert.equal((await send("http://localhost:8787/", { ...json, Origin: "https://example.com" })).status, 403);
   assert.equal((await send("http://example.com/", json)).status, 403);
   assert.equal((await send("http://localhost:8787/", { "Content-Type": "text/plain" })).status, 405);

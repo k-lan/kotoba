@@ -1,6 +1,10 @@
 import { z } from "zod";
-import type { VoiceConfig } from "./speak.ts";
 import { empty, oversized } from "./reply.ts";
+
+interface VoiceConfig {
+  AZURE_SPEECH_REGION?: string | undefined;
+  AZURE_SPEECH_KEY?: string | undefined;
+}
 
 export const instructions = `You turn a transcript of live spoken Japanese into subtitles. The viewer is learning Japanese and saves single subtitles as flashcards, each with its own short audio clip, so a good subtitle is something worth hearing and understanding by itself, and short enough to replay. Many are around 10 to 35 characters. Use your judgment about where each one starts and ends.
 

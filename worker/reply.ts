@@ -1,5 +1,5 @@
 export const mediaTypes = new Map([
-  ["audio/mpeg", "mp3"], ["audio/webm", "webm"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
+  ["audio/mpeg", "mp3"], ["audio/webm", "webm"], ["audio/wav", "wav"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
 ]);
 
 const textTypes = new Map([
