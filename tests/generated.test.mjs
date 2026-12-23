@@ -210,7 +210,7 @@ test("a remembered card comes back at an 85% chance of recall", async t => {
   assert.ok(Math.abs(recall - 0.85) < 0.005, String(recall));
 });
 
-test("spoken words come first, similar words start a week apart and requested cards lead", async t => {
+test("spoken words come first, and similar words start a week apart", async t => {
   const { DB, env, behavior, act, queue, calls } = setup(t);
   await make(env);
   const [first, second, third] = words.map(([word]) => word);
@@ -219,13 +219,12 @@ test("spoken words come first, similar words start a week apart and requested ca
   const move = (to, from) => DB.sql.prepare("UPDATE cards SET target=? WHERE target=?").run(to, from);
   move(last, words[9][0]);
   move("古い", words[8][0]);
-  DB.sql.prepare("UPDATE contexts SET raw=json_set(raw,'$.requested',json('true')) WHERE id IN (SELECT id FROM cards WHERE target=?)").run(words[7][0]);
   await make(env, 0);
   assert.deepEqual(calls.similar.at(-1).fresh.map(({ word }) => word).sort(), [last, "古い"].sort());
   await act({ action: "switch", on: true });
   const seen = () => DB.sql.prepare("SELECT c.target FROM cards c JOIN schedules s ON s.card_id=c.id WHERE s.suspended=0 ORDER BY s.due_ms").all().map(row => row.target);
   await queue();
-  assert.deepEqual(seen(), [words[7][0], first, third, ...words.slice(3, 7).map(([word]) => word), last, "古い"]);
+  assert.deepEqual(seen(), [first, third, ...words.slice(3, 8).map(([word]) => word), last, "古い"]);
   let current = await queue();
   while (current.id !== DB.sql.prepare("SELECT id FROM cards WHERE target=?").get(first).id)
     current = (await (await rate(DB, { json: () => ({ id: current.id, revision: current.revision, rating: 4 }) })).json()).next;

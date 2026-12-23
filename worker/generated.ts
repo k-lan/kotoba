@@ -114,7 +114,7 @@ async function write(env: Env, { known, unknown, rejected, left, open }: Awaited
   }
   const queue = open.map(entry => ({ entry, cost: order.cost(entry[0]) })).sort((a, b) => a.cost - b.cost);
   const next = queue[0]?.cost ?? Infinity;
-  const ahead = (await stock(DB)).filter(card => card.requested || order.cost(card.word) < next).length;
+  const ahead = (await stock(DB)).filter(card => order.cost(card.word) < next).length;
   const count = Math.min(limit, ready - ahead);
   if (count <= 0) return result;
   const [claude, gemini] = await Promise.all([readKey(env, "ANTHROPIC_KEY"), readKey(env, "GEMINI_KEY")]);
