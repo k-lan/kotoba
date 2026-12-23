@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { captionLibrary } from "../tools/desktop/captions.mjs";
 import { youtubeLink } from "../src/features/mining/youtube.ts";
 import { japaneseTrack, parseCaptions, youtube } from "../tools/mining/youtube.mjs";
 
@@ -62,4 +63,22 @@ test("missing captions allow sidecars and creator subtitles take priority over a
   const track = await japaneseTrack(dir, false);
   assert.equal(track.title, "日本語");
   assert.deepEqual(track.cues[0], { start: 0, end: 5, text: "朝です。\n雨です。" });
+});
+
+test("captions of opened videos are kept and reused when YouTube fails", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "kotoba-captions-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const cues = [{ start: 0, end: 1, text: "雨だ。" }];
+  let reply = async () => ({ title: "天気", automatic: false, cues });
+  const load = captionLibrary({ folder: join(dir, "captions"), temp: dir, fetch: (...input) => reply(...input) });
+  assert.deepEqual(await load("abcdefghijk"), cues);
+  const { savedMs, ...saved } = JSON.parse(await readFile(join(dir, "captions/abcdefghijk.json"), "utf8"));
+  assert.ok(savedMs > 0);
+  assert.deepEqual(saved, { title: "天気", automatic: false, cues });
+  reply = async () => { throw new Error("offline"); };
+  assert.deepEqual(await load("abcdefghijk"), cues);
+  await assert.rejects(load("zzzzzzzzzzz"), /offline/);
+  reply = async () => ({ title: "無音", automatic: false, cues: [] });
+  assert.deepEqual(await load("zzzzzzzzzzz"), []);
+  assert.deepEqual(await readdir(join(dir, "captions")), ["abcdefghijk.json"]);
 });

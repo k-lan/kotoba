@@ -83,6 +83,7 @@ async function start() {
         }
       },
     },
+    captions: join(app.getPath("userData"), "captions"),
     senses: join(app.getPath("userData"), "word-senses.json"),
     root: __dirname, api: hostedLibrary(study, signIn, signedOut), temp, media, 
     notify(event = "created", value) {

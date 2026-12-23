@@ -172,6 +172,8 @@ When saving, the player replays the selected interval in real time and restores 
 | Shift + G | Open or minimize the menu, including when hidden |
 | C | Copy the current line |
 
+The Japanese captions of every video you open are kept in the `captions` folder in the app's data folder, one JSON file per video, and are used again when YouTube can't be reached.
+
 The player records only selected clips and skips ads and protected video. Navigation to unseen lines requires a timed transcript. Use **−** to minimize the menu to an icon that fades with the YouTube controls. **×** hides the menu and icon. Subtitles and mining shortcuts keep working in either state. **W** toggles subtitle visibility independently.
 
 #### Generate Japanese subtitles on demand
