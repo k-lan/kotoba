@@ -353,7 +353,7 @@ Tap a word and choose 用例・履歴 for up to five other sentences and histori
 
 Open **単語帳** and tap a number to see its records. Counts use normalized spelling and reading. The estimates cover tracked targets and imported vocabulary only.
 
-- **語彙** includes imported KNOWN entries with no Again or Hard in their last five grades, including entries with no grades. It also includes words classified as 安定 and words in 聞き取り. Source labels are self-reports and can overstate knowledge.
+- **語彙** includes imported KNOWN entries with no Again or Hard in their last five grades, including entries with no grades. It also includes words classified as 安定 and words in 聞き取り. The owner marked the KNOWN entries by hand in Migaku, so treat them as known even without a card or grade. Migaku doesn't export when each word was marked, so the import gives them all the same date.
 - **聞き取り** counts targets with unassisted Good or Easy audio reviews on at least two separate study days since the last assisted or unsuccessful listening review. Days start at 04:00 Japan time. A front replay, image hint or word lookup counts as help. Text prompts and undone grades contribute nothing. Older audio attempts with recorded assistance fields predate playback confirmation. New attempts must start playback before reveal. Recognizing a familiar sentence can still be easier than hearing the word in a new one.
 - Hide a term in its details to omit it from counts, search and subtitle colouring. Undo immediately or enter its spelling under **非表示の語** to restore it later. Imported ignores, obvious vocalizations and symbols are hidden by default. Dictionary membership is optional so slang and colloquial spellings count. Choices leave the original labels, cards, schedules and history intact.
 
