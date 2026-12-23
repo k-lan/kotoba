@@ -157,11 +157,11 @@ function render(r) {
   $("phrases").replaceChildren(...r.phrases.map(figure));
   $("lengths").replaceChildren(...r.lengths.filter(l => l.problem).map(l => {
     const li = document.createElement("li"), p = r.phrases[l.phrase];
-    li.textContent = `The ${names[l.kind]} at ${p.kana[l.mora]} in ${p.kana.join("")} sounds ${l.problem}.`;
+    li.textContent = `The ${names[l.kind]} at ${p.kana[l.mora]} in ${p.kana.join("")} may be ${l.problem}.`;
     return li;
   }));
   const unsure = r.pitch.phrases - r.pitch.judged;
-  $("status").textContent = `Pitch matched in ${r.pitch.matched} of ${r.pitch.judged} phrases I could judge${unsure ? `, ${unsure} unclear` : ""}. Length was right in ${r.timing.right} of ${r.timing.judged} places.`;
+  $("status").textContent = `Pitch matched in ${r.pitch.matched} of ${r.pitch.judged} phrases I could judge${unsure ? `, ${unsure} unclear` : ""}. Length looked right in ${r.timing.right} of ${r.timing.judged} places.`;
   $("key").hidden = false;
 }
 

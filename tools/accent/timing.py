@@ -1,6 +1,7 @@
 """Lengths that carry meaning in Japanese: long vowels, small っ and ん.
 
 Every length is divided by the speaker's own short morae, so talking slowly is not a mistake.
+The last mora of a phrase is left out because natives stretch it too.
 """
 
 from dataclasses import dataclass
@@ -10,7 +11,7 @@ import numpy as np
 from .align import Span
 from .text import Sentence
 
-NORMS = {"long": (1.5, 3.6), "small tsu": (0.55, 2.2), "n": (0.25, 1.9), "short": (0.0, 1.9)}
+NORMS = {"long": (1.35, 3.6), "small tsu": (0.5, 1.9), "n": (0.2, 1.5), "short": (0.0, 1.7)}
 
 
 @dataclass
@@ -35,10 +36,11 @@ def lengths(sentence: Sentence, spans: list[Span], norms: dict = NORMS) -> list[
         span = spans[sentence.morae[index].last - 1]
         return span.end - span.start
 
-    edges = set()
+    edges, finals = set(), set()
     runs = []
     for phrase in sentence.phrases:
         last = phrase.morae[-1]
+        finals.add(last)
         after = sentence.morae[last].last
         pause = sentence.phones[after] in ("pau", "sil") or spans[after].start - spans[after - 1].end > 0.15
         if pause:
@@ -68,6 +70,6 @@ def lengths(sentence: Sentence, spans: list[Span], norms: dict = NORMS) -> list[
             found.append(("small tsu", run[0], size(run[0]) / beat))
         elif len(run) == 1 and nucleus == "N":
             found.append(("n", run[0], size(run[0]) / beat))
-        elif len(run) == 1 and nucleus in "aiueo":
+        elif len(run) == 1 and nucleus in "aiueo" and run[0] not in finals:
             found.append(("short", run[0], size(run[0]) / beat))
     return [Length(kind, mora, ratio, *norms[kind]) for kind, mora, ratio in found]
