@@ -7,7 +7,7 @@ const schema = z.object({
   ja: z.string(),
   words: z.array(z.object({ text: z.string(), base: z.string() })),
   speaker: z.enum(["woman", "man"]),
-  delivery: z.string().min(1).max(200),
+  delivery: z.string(),
 });
 type Written = z.infer<typeof schema>;
 type Request = { word: string; reading: string; meaning: string; avoid: string[]; previous: string[] };

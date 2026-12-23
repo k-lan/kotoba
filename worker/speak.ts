@@ -22,7 +22,7 @@ export async function speak(key: string | undefined, { text, speaker, delivery }
   if (typeof text !== "string" || !text.trim() || text.length > 120) throw new Error("Use 1 to 120 characters");
   const cast = voices[speaker];
   const voice = cast[Math.floor(Math.random() * cast.length)] ?? cast[0];
-  const style = delivery + ". Standard Tokyo Japanese, natural conversational speed, clear pronunciation.";
+  const style = delivery.slice(0, 200) + ". Standard Tokyo Japanese, natural conversational speed, clear pronunciation.";
   const response = await send("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent", {
     method: "POST", redirect: "manual", signal: AbortSignal.timeout(60000),
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
