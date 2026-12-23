@@ -27,7 +27,7 @@ export async function chooseWords(env: { GEMINI_API_KEY?: string | undefined }, 
   }]));
   try {
     const response = await send("https://generativelanguage.googleapis.com/v1beta/decisions", {
-      method: "POST", redirect: "error", signal: AbortSignal.any([request.signal, AbortSignal.timeout(20000)]),
+      method: "POST", redirect: "manual", signal: AbortSignal.any([request.signal, AbortSignal.timeout(20000)]),
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({ model: "gemini-decision-2", input: "Answer each question about its own subtitle.", questions }),
     });
