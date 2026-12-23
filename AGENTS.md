@@ -23,6 +23,6 @@ Pushing to `main` deploys the website. Apply new files in `migrations/` first. F
 
 Keep real decks, screenshots, recordings and templates in ignored `private/`. Use synthetic test data.
 
-The owner marked every imported KNOWN word without a card by hand. Treat those words as known in analysis, estimates and features. Their shared import date isn't evidence of a bulk upload.
+Every imported Migaku word with status `KNOWN` was marked by hand, including words with no card. Treat these words as known. Migaku doesn't export when each word was marked, so many share an import date. Don't read that as a bulk mark, and don't use the date as evidence of when a word was learned.
 
 Provider keys live in Cloudflare Secrets Store. Read **Provider keys** in `README.md` before asking where a key is or adding one. Never read, print or copy a value.
