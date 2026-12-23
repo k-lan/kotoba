@@ -255,6 +255,14 @@ test("the stored list replaces the built one, and words that build on known kanj
   assert.deepEqual(shown, { 園長: 0, 複雑: 0, 用いる: 1 });
 });
 
+test("words made from a known word and a common ending aren't taught", async t => {
+  const entries = ["絶対に", "今まで", "どこか", "お花", "年寄り", "のどか"].map(word => [word, "", word, []]);
+  const { DB, env, calls } = setup(t, entries);
+  for (const word of ["絶対", "今", "どこ", "花", "お年寄り", "のど"]) DB.sql.prepare("INSERT INTO vocabulary VALUES(?,?,'','KNOWN')").run(word, word);
+  await make(env);
+  assert.deepEqual([...new Set(calls.claude.map(({ word }) => word))], ["のどか"]);
+});
+
 test("a similar card already shown but not studied is put back", async t => {
   const { DB, env, behavior, act, queue } = setup(t);
   await make(env, 2);

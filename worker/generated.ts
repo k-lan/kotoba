@@ -24,6 +24,12 @@ function event(db: D1Database, id: string, kind: string, payload: object) {
     .bind(id, kind, Date.now(), JSON.stringify(payload));
 }
 
+function related(word: string, spellings: string[]) {
+  const [, verb, adverb, until, asked, polite] = word.match(/^(.+)する$|^(.{2,})に$|^(.+)まで$|^(どこ|なぜ|いつ|誰)か$|^[おご]([一-龯々].*)$/) ?? [];
+  return [verb, adverb, until, asked, polite].filter(part => part !== undefined)
+    .concat([word, ...spellings].filter(form => kanji.test(form)).flatMap(form => ["お" + form, "ご" + form]));
+}
+
 async function learnedWords(db: D1Database, words: Entry[]) {
   type Fields = { id: string; term: string; reading: string; status: string; choice: string | null };
   const { results: saved } = await db.prepare(`SELECT v.id,term,reading,upper(coalesce(m.status,source_status)) status,choice FROM vocabulary v
@@ -59,8 +65,8 @@ async function learnedWords(db: D1Database, words: Entry[]) {
     if (forms.some(form => known.has(form))) for (const form of forms) known.add(form);
     else for (const form of forms) if (!grammatical(form)) unknown.add(form);
   }
-  const left = words.filter(([word, , , spellings]) => !grammatical(word) && ![word, ...spellings].some(form => taken.has(kana(form)) || kanji.test(form) && (taken.has("お" + form) || taken.has("ご" + form))) &&
-    !(word.endsWith("する") && taken.has(kana(word.slice(0, -2)))));
+  const has = (form: string) => taken.has(kana(form));
+  const left = words.filter(([word, , , spellings]) => !grammatical(word) && ![word, ...spellings].some(has) && !related(word, spellings).some(has));
   return { known, taken, unknown, rejected, left, open: left.filter(([word]) => !waiting.has(word)) };
 }
 
