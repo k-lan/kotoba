@@ -35,6 +35,18 @@ test("private API and app bundles require a session", async () => {
   DB.sql.close();
 });
 
+test("a database failure is reported as temporary and logged, while a bad request is not", async t => {
+  const logged = t.mock.method(console, "error", () => undefined);
+  const request = () => new Request("https://fluffest.com/api/today", {
+    method: "POST", headers: { Origin: "https://fluffest.com", Cookie: "__Host-kotoba=x" },
+  });
+  const failing = message => ({ DB: { prepare() { throw new Error(message); } } });
+  assert.equal((await worker.fetch(request(), failing("D1_ERROR: D1 DB is overloaded."))).status, 503);
+  assert.deepEqual(logged.mock.calls.map(call => call.arguments), [["Database error on /api/today: D1_ERROR: D1 DB is overloaded."]]);
+  assert.equal((await worker.fetch(request(), failing("Unexpected input"))).status, 400);
+  assert.equal(logged.mock.callCount(), 1);
+});
+
 test("enrollment needs a valid invitation and locks after ownership is claimed", async () => {
   const db = database();
   const setup = () => db.sql.prepare("INSERT OR REPLACE INTO invitation VALUES(1,?,?)");

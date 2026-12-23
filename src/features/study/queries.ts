@@ -70,6 +70,7 @@ export const queue = queryOptions({
     const saved: Today = await (await post(api.today)).json();
     return hold(client.getQueryData<Today>(queryKey), saved);
   },
+  retry: 2,
   staleTime: (q) => Math.min(60000, Math.max(0, (q.state.data?.wake ?? Infinity) - q.state.dataUpdatedAt)),
 });
 
