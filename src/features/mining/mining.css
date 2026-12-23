@@ -254,29 +254,14 @@
 .transcript-lines [data-unknown] { color: var(--leaf); }
 .transcript-lines [data-unknown="rare"] { color: var(--oak); }
 
-#editor {
-  flex: none;
-  width: min(94%, 540px);
-  max-height: 96dvh;
-  margin: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: var(--raised);
-  box-shadow: 0 24px 64px #00000066;
-  color: var(--ink);
-}
-#editor[open] { display: flex; flex-direction: column; }
-#editor form { min-height: 0; overflow: auto; padding: 22px; }
-#editor::backdrop { background: #00000099; }
-#editor :is(button, input, select, textarea) {
+#cardForm :is(button, input, select, textarea) {
   border: 0;
   background: var(--surface);
   color: inherit;
   font-size: 14px;
 }
-#editor button { padding: 9px 14px; border-radius: 999px; }
-#editor :is(input, textarea) {
+#cardForm button { padding: 9px 14px; border-radius: 999px; }
+#cardForm :is(input, textarea) {
   display: block;
   width: 100%;
   margin: 5px 0 0;
@@ -287,30 +272,20 @@
   cursor: text;
   outline-color: var(--oak);
 }
-#editor textarea { resize: vertical; font-family: inherit; }
-#editor label { display: block; margin-top: 10px; color: var(--subtle); font-size: 13px; }
-#editor p { margin-top: 12px; color: var(--subtle); font-size: 14px; }
-#editor [role="alert"] { color: var(--danger); }
-#editor #cardText { font-size: 19px; }
-#editor #frameSlider { padding: 0; background: transparent; cursor: pointer; accent-color: var(--oak); }
-#editor #saveCard { width: 100%; min-height: 44px; margin-top: 16px; background: var(--oak); color: var(--on-oak); font-weight: 600; }
-#editor #exitEditor { padding: 6px 12px; background: transparent; color: var(--subtle); font-size: 22px; line-height: 1; }
+#cardForm textarea { resize: vertical; font-family: inherit; }
+#cardForm label { display: block; margin-top: 10px; color: var(--subtle); font-size: 13px; }
+#cardForm p { margin-top: 12px; color: var(--subtle); font-size: 14px; }
+#cardForm [role="alert"] { color: var(--danger); }
+#cardForm #cardText { font-size: 19px; }
+#cardForm #frameSlider { padding: 0; background: transparent; cursor: pointer; accent-color: var(--oak); }
+#cardForm #saveCard { width: 100%; min-height: 44px; margin-top: 16px; background: var(--oak); color: var(--on-oak); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) {
-  #editor button:enabled:active { scale: .95; }
-}
-.mine-bar { display: flex; align-items: center; gap: 8px; }
-.mine-bar h2 {
-  flex: 1;
-  overflow: hidden;
-  font-size: 17px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  #cardForm button:enabled:active { scale: .95; }
 }
 .clip-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .clip-times > * { min-width: 0; }
 .clip-actions { display: flex; gap: 6px; margin: 6px 0 12px; }
-#editor .clip-actions button { min-width: 0; padding: 5px 10px; background: transparent; color: var(--oak); font-size: 13px; }
+#cardForm .clip-actions button { min-width: 0; padding: 5px 10px; background: transparent; color: var(--oak); font-size: 13px; }
 #clipPreview { display: flex; align-items: center; gap: 12px; min-height: 108px; margin: 16px 0 8px; }
 #framePreview { width: 40%; aspect-ratio: 16/9; border-radius: 10px; background: #000; object-fit: contain; }
 #framePreview:not([src]) { visibility: hidden; }
@@ -447,7 +422,6 @@
 @keyframes dismiss-mark { 80% { opacity: 1; } to { opacity: 0; } }
 
 @media (max-width: 800px) {
-  #editor form { padding: 14px; }
   #workspace { flex-direction: column; }
   .transcript { width: 100%; height: 45dvh; }
   #transport { flex-wrap: wrap; justify-content: center; padding-top: 32px; }

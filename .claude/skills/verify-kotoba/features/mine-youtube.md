@@ -35,6 +35,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Dictionary.** Click a word, then `click "友達を辞書で調べる" --view youtube`. YouTube hides and 辞書 opens on the word in the main view. Closing it with `press Escape` brings back the same video, still paused.
 - **Rare words.** `seek 16.5 --view youtube`, then `shot`: 文字起こし is oak and 内容 is green, in the line and in the transcript.
 - **Time.** Play the video for over 70 seconds, looping it with `seek 0 --view youtube` if it ends. `seek` pauses the video and Space doesn't play the stand-in, so resume with `eval "document.querySelector('video').play()" --view youtube`. Then `eval "fetch('/api/stats',{method:'POST'}).then(r=>r.json()).then(d=>d.at(-1))"` in the main view shows `watching` near 60000. Pause, click a word, leave it open for a few seconds and wait for the next minute: `mining` rises. Paused with nothing open adds nothing.
+- **Edit.** `press e --view youtube` opens the editor. `tap 30,300 --view youtube`, in the gray area, closes it and the video stays paused.
 - **Transcript.** `press g --view youtube` shows all five lines.
 - **Fades.** At `--size 780x560`, with the transcript open, `shot` shows its lines fading into the panel edge instead of being cut off.
 - **Proof.** `shot youtube-saved --view youtube`.

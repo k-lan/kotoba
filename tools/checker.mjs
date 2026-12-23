@@ -22,7 +22,6 @@ export function createChecker() {
     ["src/features/study/stats.tsx", ["react", "@tanstack/react-query"]],
     ["src/features/study/queries.ts", ["@tanstack/react-query"]],
     ["src/features/controls/menu.tsx", ["react", "@phosphor-icons/react"]],
-    ["src/features/controls/dialog.tsx", ["react", "radix-ui", "@phosphor-icons/react"]],
     ["src/features/controls/lookup.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/flashcards/attempt.ts", ["react"]],
     ["src/features/flashcards/media.tsx", ["react", "@phosphor-icons/react"]],

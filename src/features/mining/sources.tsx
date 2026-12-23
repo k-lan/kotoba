@@ -7,6 +7,7 @@ import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
 import { clock } from "../../contracts.ts";
 import { Button, rowHighlight } from "../../ui.tsx";
 import { useCards } from "./cards.tsx";
+import { EditorDialog } from "./editor.tsx";
 import type { Save, UndoCreation } from "./model.ts";
 import { useOpening, type Movie } from "./opening.ts";
 
@@ -44,7 +45,7 @@ function Resume({ icon, title, time, open, close, inset }: {
 }
 
 export function Links({ youtube, resume, progress, movie, reopen, play, save, undo, children }: Props) {
-  const { editing, edit, busy, notice, report, editor } = useCards(save, undo);
+  const { editing, edit, busy, notice, report, editor } = useCards(save, undo, EditorDialog);
   const { opening, open, choose, cancel, scope } = useOpening(play, report);
   const picker = useRef<HTMLInputElement>(null);
   return (

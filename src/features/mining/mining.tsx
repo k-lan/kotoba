@@ -1,6 +1,7 @@
 import type { MarkWord, SplitLines } from "../../contracts.ts";
 import { useCallback, useRef, useState } from "react";
 import { useCards } from "./cards.tsx";
+import { EditorDialog } from "./editor.tsx";
 import { Player } from "./player.tsx";
 import { saveTime, trackTime } from "./time.ts";
 import { subtitleFile, useOpening, type Movie } from "./opening.ts";
@@ -22,7 +23,7 @@ interface Props {
 
 export function Mining({ movie, play, leave, left, markWord, dictionary, annotate, split, refine, save, undo }: Props) {
   const [external, setExternal] = useState(movie.subtitles);
-  const { editing, busy, notice, report, mine, editor, chooser } = useCards(save, undo);
+  const { editing, busy, notice, report, mine, editor, chooser } = useCards(save, undo, EditorDialog);
   const { opening, open, choose, scope } = useOpening(play, report, (file) => setExternal(subtitleFile(file)));
   const subtitles = useRef<HTMLInputElement>(null);
   const time = useCallback((node: HTMLElement) => trackTime(node, () => {
