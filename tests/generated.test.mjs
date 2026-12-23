@@ -19,7 +19,7 @@ const set = (...words) => new Set(words.map(kana));
 const known = set("毎日", "公園", "友達", "行く", "見る", "食べる", "今", "とても", "楽しい", "人", "多い");
 const unknown = set("開催", "推進", "今朝", "向上");
 const parts = text => text.split(" ").map(part => { const [surface, base] = part.split("/"); return { text: surface, base: base ?? surface }; });
-const written = (ja, words) => ({ ja, words: parts(words) });
+const written = (ja, words) => ({ ja, words: parts(words), speaker: "man", delivery: "surprised" });
 const verdict = (ja, words, target = ["祭り"]) => check(written(ja, words), target, known, unknown);
 
 test("a sentence passes only when the target is its one unknown word", () => {
@@ -52,17 +52,17 @@ function setup(t, list = words) {
   for (const word of ["公園", "見る"]) DB.sql.prepare("INSERT INTO vocabulary VALUES(?,?,'','KNOWN')").run(word, word);
   const packs = new Map();
   const env = {
-    DB, AZURE_SPEECH_REGION: "westus2",
-    ANTHROPIC_KEY: { get: async () => "synthetic" }, AZURE_KEY: { get: async () => "synthetic" },
+    DB,
+    ANTHROPIC_KEY: { get: async () => "synthetic" }, GEMINI_KEY: { get: async () => "synthetic" },
     MEDIA: { put: async (key, bytes) => { packs.set(key, bytes); }, delete: async key => { packs.delete(key); } },
     ASSETS: { fetch: async () => Response.json({ words: list }) },
   };
-  const calls = { claude: [], azure: 0 };
-  const behavior = { sentence: word => written("公園で" + word + "を見た。", "公園 で " + word + " を 見た/見る"), azure: 200 };
+  const calls = { claude: [], speech: [] };
+  const behavior = { sentence: word => written("公園で" + word + "を見た。", "公園 で " + word + " を 見た/見る"), speech: 200 };
   t.mock.method(globalThis, "fetch", async (url, options) => {
-    if (String(url).includes("tts.speech.microsoft.com")) {
-      calls.azure++;
-      return new Response("audio", { status: behavior.azure });
+    if (String(url).includes("gemini-3.8-flash-tts")) {
+      calls.speech.push(JSON.parse(options.body));
+      return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: btoa("audio") } }] } }] }, { status: behavior.speech });
     }
     assert.match(String(url), /^https:\/\/api\.anthropic\.com\//);
     const body = JSON.parse(options.body);
@@ -128,19 +128,20 @@ test("cards explain only the unknown word, and older ones lose their sentence tr
   assert.equal(one("SELECT count(*) FROM contexts"), versions);
 });
 
-test("the hourly run fills thirty cards in two runs, then does nothing", async t => {
+test("the hourly run fills thirty cards in three runs, then does nothing", async t => {
   const { env, calls, act, one, packs } = setup(t);
   await act({ action: "switch", on: true });
   await refill(env);
-  assert.equal(calls.azure, 15);
+  assert.equal(calls.speech.length, 10);
   await refill(env);
   await refill(env);
-  assert.equal(calls.azure, 30);
+  assert.equal(calls.speech.length, 30);
   await refill(env);
-  assert.equal(calls.azure, 30);
+  assert.equal(calls.speech.length, 30);
   assert.equal(packs.size, 30);
+  assert.equal(one("SELECT count(*) FROM media WHERE name LIKE 'gen-%.wav'"), 30);
   assert.equal(one("SELECT count(DISTINCT target) FROM cards"), 30);
-  assert.equal(one("SELECT count(*) FROM contexts WHERE source='generated' AND raw->>'$.voice' LIKE 'ja-JP-%Neural'"), 30);
+  assert.equal(one("SELECT count(*) FROM contexts WHERE source='generated' AND raw->>'$.voice' IS NOT NULL"), 30);
 });
 
 test("mined cards come first, fifteen new a day, and a review backlog pauses generated ones", async t => {
@@ -263,12 +264,13 @@ test("each hourly run logs what it did", async t => {
   const { sentence } = behavior;
   const skipped = words[3][0];
   behavior.sentence = word => word === skipped ? written("公園を見た。", "公園 を 見た/見る") : sentence(word);
-  assert.deepEqual(await run(), [`No generated card for ${skipped}: length or characters`, "Hourly cards: 14 made, 1 failed, 14 of 30 waiting"]);
+  assert.deepEqual(await run(), [`No generated card for ${skipped}: length or characters`, "Hourly cards: 9 made, 1 failed, 9 of 30 waiting"]);
+  await run();
   await run();
   assert.deepEqual(await run(), ["Hourly cards: 1 made, 0 failed, 30 of 30 waiting"]);
   assert.deepEqual(await run(), ["Hourly cards: 0 made, 0 failed, 30 of 30 waiting"]);
   env.DB.sql.exec("UPDATE schedules SET revision=1");
-  env.AZURE_KEY = undefined;
+  env.GEMINI_KEY = undefined;
   lines.length = 0;
   await assert.rejects(refill(env));
   assert.equal(lines.at(-1), "Hourly cards stopped: Provider keys are not configured");
@@ -278,23 +280,23 @@ test("bad sentences are retried with the problem word, then skipped for the day"
   const { env, calls, behavior, one, packs } = setup(t, [["の", "の", "particle", []], words[0]]);
   behavior.sentence = word => written("校長が" + word + "を見た。", "校長 が " + word + " を 見た/見る");
   assert.deepEqual(await make(env), { made: 0, failed: 1 });
-  assert.deepEqual(calls.claude.map(call => call.avoid), [[], ["校長"], ["校長"]]);
+  assert.deepEqual(calls.claude.map(call => call.avoid), [[], ["校長"], ["校長"], ["校長"], ["校長"]]);
   await make(env);
-  assert.equal(calls.claude.length, 3);
-  assert.equal(calls.azure + packs.size + one("SELECT count(*) FROM cards"), 0);
+  assert.equal(calls.claude.length, 5);
+  assert.equal(calls.speech.length + packs.size + one("SELECT count(*) FROM cards"), 0);
   assert.equal(one("SELECT count(*) FROM observations WHERE kind='generatedFinished'"), 0);
 });
 
 test("a provider outage stops the run and leaves nothing half made", async t => {
   const log = t.mock.method(console, "error", () => {});
   const { env, behavior, calls, one, packs, act } = setup(t);
-  behavior.azure = 429;
+  behavior.speech = 429;
   const { made } = await make(env);
   assert.equal(made, 0);
-  assert.ok(calls.azure <= 7);
+  assert.ok(calls.speech.length <= 7);
   assert.equal(packs.size + one("SELECT count(*) FROM cards") + one("SELECT count(*) FROM observations"), 0);
   assert.doesNotMatch(JSON.stringify(log.mock.calls.map(call => call.arguments)), /synthetic/);
-  env.AZURE_KEY = undefined;
+  env.GEMINI_KEY = undefined;
   assert.equal(await act({ action: "make" }), 503);
 });
 
@@ -302,9 +304,9 @@ test("making cards says when they failed, not that there are none", async t => {
   const { act, behavior } = setup(t, words.slice(0, 15));
   const press = async () => madeMessage(await act({ action: "make" }));
   const failure = "カードを作成できませんでした。もう一度お試しください。";
-  behavior.azure = 500;
+  behavior.speech = 500;
   assert.equal(await press(), failure);
-  behavior.azure = 200;
+  behavior.speech = 200;
   const { sentence } = behavior;
   behavior.sentence = () => { throw new Error("Claude is down"); };
   assert.equal(await press(), failure);
