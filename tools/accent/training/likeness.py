@@ -19,46 +19,10 @@ import numpy as np
 
 from .. import pitch
 from ..check import load
-from .native import RATE, device, prosody
+from ..likeness import HIGH_VOICE, LAYERS, Sounds
+from .native import RATE, prosody
 
-LAYERS = (3, 6, 9, 12)
 PARTS = 48
-HIGH_VOICE = 160
-
-
-class Sounds:
-    """States and phone guesses at the moments the model hears a phone."""
-
-    def __init__(self, folder: str):
-        from transformers import AutoFeatureExtractor, HubertForCTC
-
-        self.prepare = AutoFeatureExtractor.from_pretrained(folder)
-        self.model = HubertForCTC.from_pretrained(folder).to(device()).eval()
-        self.blank = self.model.config.pad_token_id
-
-    def __call__(self, audio: np.ndarray) -> dict | None:
-        import torch
-
-        audio = audio / (np.sqrt(np.mean(audio**2)) + 1e-6) * 0.05
-        batch = self.prepare(audio, sampling_rate=RATE, return_tensors="pt").to(device())
-        with torch.inference_mode():
-            out = self.model(**batch, output_hidden_states=True)
-            chances = out.logits[0].float().softmax(-1).cpu().numpy()
-            states = {i: out.hidden_states[i][0].float().cpu().numpy() for i in LAYERS}
-        sounds = np.delete(chances, self.blank, axis=1)
-        best = sounds.argmax(1)
-        heard = np.flatnonzero(chances.argmax(1) != self.blank)
-        heard = np.array([i for i in heard if i == 0 or i - 1 not in heard or best[i] != best[i - 1]], dtype=int)
-        if len(heard) < 12:
-            return None
-        sure = sounds[heard] / sounds[heard].sum(1, keepdims=True)
-        return {
-            "phones": best[heard],
-            "states": {i: s[heard].astype("float16") for i, s in states.items()},
-            "certainty": float(np.mean(np.log(sure.max(1)))),
-            "entropy": float(-np.mean(np.sum(sure * np.log(sure + 1e-9), axis=1))),
-            "rate": len(heard) / (len(audio) / RATE),
-        }
 
 
 class Native:
@@ -115,6 +79,24 @@ def gather(natives: list[dict], recordings: dict[str, dict], separated: list[dic
     return normal, people
 
 
+def save(native: Native, scorers: dict, held: list[dict], path: Path) -> None:
+    """Keep what "SOUNDS TOGETHER" needs, so the practice page can score a recording."""
+    usual = []
+    for high in (False, True):
+        for name in ("sounds, layer 9", "low entropy", "certainty"):
+            scores = [scorers[name](c) for c in held if (c["voice"] > HIGH_VOICE) == high]
+            usual.append((np.nanmean(scores), np.nanstd(scores)))
+    np.savez(
+        path,
+        middle=native.parts.mean_,
+        parts=native.parts.components_ / np.sqrt(native.parts.explained_variance_)[:, None],
+        inverse=native.inverse,
+        phones=np.array(list(native.means)),
+        means=np.stack(list(native.means.values())),
+        usual=np.array(usual).reshape(2, 3, 2),
+    )
+
+
 def interval(pairs: np.ndarray) -> list[float]:
     rng = np.random.default_rng(0)
     return [round(float(q), 2) for q in np.quantile([rng.choice(pairs, len(pairs)).mean() for _ in range(2000)], [0.025, 0.975])]
@@ -152,6 +134,7 @@ def main() -> None:
         kinds[name] = [(scorer(c) - middle) / spread for c, (middle, spread) in zip(people, middles, strict=True)]
     kinds["SOUNDS TOGETHER"] = list(np.nanmean([kinds["sounds, layer 9"], kinds["low entropy"], kinds["certainty"]], axis=0))
     kinds["sounds and melody together"] = list(np.nanmean([kinds["sounds, layer 9"], kinds["low entropy"], kinds["melody and rhythm"]], axis=0))
+    save(scorers["sounds, layer 9"], scorers, held, out / "likeness.npz")
     summary = {}
     rates: dict[tuple[str, str], list[float]] = {}
     for clip in people:

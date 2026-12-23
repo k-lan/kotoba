@@ -17,6 +17,7 @@ import numpy as np
 from .. import pitch
 from ..align import loudness
 from ..check import load
+from ..likeness import device
 
 RATE = 16000
 WINDOW, HOP = 1.5, 0.75
@@ -24,12 +25,6 @@ CLIP = (3.0, 8.0)
 PER_SPEAKER = 60
 SPEAKER_MODEL = "microsoft/wavlm-base-plus-sv"
 SAME_VOICE = 0.9
-
-
-def device() -> str:
-    import torch
-
-    return "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
 
 
 class Voices:

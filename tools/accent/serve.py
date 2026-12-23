@@ -1,21 +1,25 @@
 """A practice page on this computer. Recordings are checked in memory and never saved or sent.
 
-python -m tools.accent.serve
+python -m tools.accent.serve [--likeness likeness.npz --model folder_of_the_speech_model]
 """
 
+import argparse
 import io
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import librosa
 
+from . import pitch
 from .align import RATE, SilentRecording
 from .check import HERE, check
 
 PORT = 8765
 LIMIT = 10_000_000
 LOCAL = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
+_likeness = None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -53,6 +57,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(422, "I couldn't hear any speech. Check the microphone and try again.")
         except (ValueError, RuntimeError):
             return self.fail(422, "I couldn't match that recording to the sentence. Try again.")
+        result["sounds"] = _likeness(audio, pitch.track(audio)) if _likeness else None
         self.reply(200, "application/json", json.dumps(result).encode())
 
     def log_message(self, *_: object) -> None:
@@ -60,6 +65,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    global _likeness
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--likeness", type=Path)
+    parser.add_argument("--model")
+    options = parser.parse_args()
+    if options.likeness and options.model:
+        from .likeness import Likeness
+
+        _likeness = Likeness(options.likeness, options.model)
     print(f"Open http://localhost:{PORT}")
     HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
 

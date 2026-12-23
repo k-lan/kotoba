@@ -248,7 +248,7 @@ Open the address it prints, choose a sentence and record. Audio is checked on th
 - **Practice sentences** are in `sentences.json`. `accents` lists the accepted accents for a phrase, by phrase number, where the dictionary is wrong or natives vary. 0 means no fall.
 - **`melody.onnx`** holds the network that decides where the pitch falls. It hears only pitch, loudness, length and position, never the words, so it can't answer from the dictionary. The current one is provisional: it was trained on two synthetic voices and hasn't been tested on people. It says "not sure" when it can't tell.
 - **Training** code is in `tools/accent/training` and runs on a Mac with real recordings. Keep recordings, models and reports outside the repository. NINJAL's learner recordings may not be republished.
-- **It doesn't rate how native you sound overall.** That needs real native and learner recordings.
+- **The sound score** is optional. `tools.accent.training.likeness` writes `likeness.npz`, built only from native speech. Start the page with `--likeness` and `--model` to show it. In conversations with learners it put the native higher in 8 of 9 pairs with similar voices, which is a small test. It hears sounds, not melody, and the microphone shifts it, so the page averages at least 10 recordings and compares you with yourself.
 
 ## Provider keys
 
