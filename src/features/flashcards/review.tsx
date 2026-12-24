@@ -32,7 +32,6 @@ interface Props {
   grade: (index: number, elapsed: number, evidence: object) => void;
   remove: ((action: "known" | "reject") => void) | undefined;
   discard: () => void;
-  fresh: boolean;
   undo: () => void;
   back: () => void;
   edit: (after: Fields) => Promise<void>;
@@ -67,7 +66,6 @@ export function Review({
   grade,
   remove,
   discard,
-  fresh,
   undo,
   back,
   edit,
@@ -400,9 +398,7 @@ export function Review({
       {actions && (
         <footer className="ui-enter flex w-full shrink-0 justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <div id="generatedActions" className="flex gap-1">
-            {fresh && (
-              <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => actions("known"))}>知っている</Button>
-            )}
+            <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => actions("known"))}>知っている</Button>
             <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => actions("reject"))}>却下</Button>
           </div>
         </footer>

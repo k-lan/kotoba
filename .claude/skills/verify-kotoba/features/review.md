@@ -37,6 +37,7 @@ Preconditions: a new session. The home page shows 5 cards due.
 - **Definition words.** Edit the card so its definition is `日本語[にほんご]の図書館で食[た]べる。`. Each word is a button, and 食べる opens as one word with its reading still above the kanji.
 - **Selection.** Select 夜が in a definition with `eval` and `getSelection().addRange`. The same pop-up opens above the selection with 夜. Selecting inside the pop-up doesn't replace it.
 - **Generated card.** With `open web --phone`, turn generated cards on, then grade until a card shows 却下. `click "本" --role button` in its sentence shows ほん.
+- **Known after a grade.** On a generated card's answer, `press 2`, then `press Mod+z` and reveal it again. 知っている still shows. Click it: the count drops by one. `press Mod+z` brings the card back. Press `1` instead and 知っている also shows when the card returns about a minute later.
 - **Written word.** Turn generated cards on, then grade until the front shows 書き言葉 above 申し込みには下の紙を用いてください。 The sentence is set in a serif face on a gray panel with 用い underlined, and no sound plays until the reveal.
 - **Tools.** `click "メニュー"`, then `click "辞書"` or `click "単語帳"`. A dialog opens and the address stays `/review`. `press Escape` returns to the card.
 - **Proof.** `shot review-answer` on an answer and `shot review-finished` at the end.

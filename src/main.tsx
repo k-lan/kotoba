@@ -549,7 +549,6 @@ function Study() {
       grade={(index, ms, data) => study.grade(index, ms, { ...data, session })}
       remove={card?.note && card.id.startsWith("gen-") ? study.remove : undefined}
       discard={study.discard}
-      fresh={card?.revision === 0}
       undo={undo}
       back={back}
       edit={study.edit}

@@ -308,6 +308,30 @@ test("known and reject remove one card, bring in another, and undo exactly", asy
   assert.equal(one("SELECT count(*) FROM reviews"), 0);
 });
 
+test("a graded card can still be marked known, and undoing that keeps its progress", async t => {
+  const { DB, env, act, queue, one } = setup(t);
+  await make(env, 1);
+  await act({ action: "switch", on: true });
+  const { id } = await queue();
+  const schedule = () => DB.sql.prepare("SELECT * FROM schedules WHERE card_id=?").get(id);
+  const grade = async rating => (await rate(DB, { json: () => ({ id, revision: schedule().revision, rating }) })).json();
+  const known = async () => {
+    const before = schedule();
+    const { eventId } = await act({ action: "known", id });
+    assert.equal(schedule().suspended, 1);
+    assert.equal(one("SELECT count(*) FROM word_marks WHERE status='KNOWN'"), 1);
+    assert.equal(await act({ action: "restore", eventId }), 204);
+    assert.deepEqual(schedule(), before);
+    assert.equal(one("SELECT count(*) FROM word_marks"), 0);
+  };
+  const { eventId } = await grade(3);
+  assert.equal((await undo(DB, { json: () => ({ eventId }) })).status, 204);
+  await known();
+  await grade(1);
+  await known();
+  assert.equal(one("SELECT count(*) FROM reviews"), 2);
+});
+
 test("a rejected word gets one different sentence, and a second rejection ends it", async t => {
   const { env, act, calls, one } = setup(t, words.slice(0, 1));
   const [word] = words[0];
