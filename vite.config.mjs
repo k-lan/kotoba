@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { Resvg } from "@resvg/resvg-js";
 import { dictionary, dictionaryPieces } from "./tools/dictionary.mjs";
+import { recoverableImports } from "./tools/imports.mjs";
 import tailwindcss from "@tailwindcss/vite";
 
 export default async ({mode, command}) => {
@@ -17,8 +18,8 @@ export default async ({mode, command}) => {
       REVIEW_ICON: JSON.stringify(icon.render().asPng().toString("base64")),
     },
     optimizeDeps: { exclude: ["@johnmorrisdotca/jisho"] },
-    build: { reportCompressedSize:false, outDir:"../.build/web",emptyOutDir:true },
-    plugins: [tailwindcss(), dictionary(), dictionaryPieces(), {name:"dev-study",apply:"serve",async configureServer(server) {
+    build: { modulePreload:false, reportCompressedSize:false, outDir:"../.build/web",emptyOutDir:true },
+    plugins: [tailwindcss(), dictionary(), dictionaryPieces(), recoverableImports(), {name:"dev-study",apply:"serve",async configureServer(server) {
       const { devStudy } = await import("./tools/dev/study.mjs");
       await devStudy(server);
     }}],

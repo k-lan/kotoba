@@ -110,7 +110,8 @@ export async function serve(request: Request, env: Env, guard?: Guard) {
     console.error(`Database error on ${new URL(request.url).pathname}: ${message}`);
     return empty(503);
   });
-  response.headers.set("Cache-Control","private, no-store");
+  const hashed = response.ok && /^\/assets\/[\w.-]+-[\w-]{8,}\.(?:js|css)$/.test(new URL(request.url).pathname);
+  response.headers.set("Cache-Control",hashed ? "private, max-age=31536000, immutable" : "private, no-store");
   response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   response.headers.set("Referrer-Policy","same-origin");
   response.headers.set("X-Content-Type-Options","nosniff");
