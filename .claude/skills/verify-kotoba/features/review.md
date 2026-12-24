@@ -25,7 +25,7 @@ Preconditions: a new session. The home page shows 5 cards due.
 
 - **Start.** `click "復習を始める"`. The first card appears.
 - **Reveal.** `press Space`. The answer appears with no grade buttons.
-- **Grade.** `press Space` again or `press 2` for 正解, or `press 1` for もう一度. A green check or red × flashes and the count at the top drops by one. `press 3` and `press 4` do nothing.
+- **Grade.** `press Space` again, `press 2` or `press 3` for 正解, or `press 1` for もう一度. A green check or red × flashes and the count at the top drops by one. `press 4` does nothing.
 - **Tap.** With `open web --phone`, reveal, then `tap` open space on the left half for もう一度, or the right half for 正解.
 - **Undo.** `press Mod+z`. The count goes back up and the same card returns.
 - **Finish.** `press Space`, then `press 2`, once per card, until `wait "復習完了"` succeeds. Always run this step after changing review code: an empty queue has no card and has crashed before.

@@ -54,7 +54,7 @@ export function interactions({ pointer, editing, saving, shown, flip, rate, save
     else if (command && event.key.toLowerCase() === "z") undo();
     else if (command) return;
     else if (event.key === "1") rate(0);
-    else if (event.key === "2") rate(2);
+    else if (event.key === "2" || event.key === "3") rate(2);
     else if (event.key.toLowerCase() === "r") manualPlay();
     else if (event.code === "Space") {
       if (

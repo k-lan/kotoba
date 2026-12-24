@@ -252,7 +252,7 @@ export function Review({
         hidden={loading}
         ref={mount}
         aria-label="復習カード"
-        aria-keyshortcuts={shown ? "Space 1 2" : "Space"}
+        aria-keyshortcuts={shown ? "Space 1 2 3" : "Space"}
         className={`flex min-h-0 w-full flex-1 touch-pan-y flex-col items-center scroll-fade overflow-y-auto overscroll-contain px-[min(5vw,40px)] py-4 [&>*]:shrink-0 ${shown ? "revealed" : ""} ${actions ? "" : "pb-[calc(1rem+env(safe-area-inset-bottom))]"} ${draft ? "editing" : ""}`}
       >
         {!note ? (
