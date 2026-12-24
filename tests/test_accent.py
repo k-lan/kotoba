@@ -5,7 +5,7 @@ import numpy as np
 
 from tools.accent import timing
 from tools.accent.align import SilentRecording, Span, align
-from tools.accent.check import HERE, check, kana
+from tools.accent.check import HERE, check, kana, sinks
 from tools.accent.text import expected
 
 
@@ -54,6 +54,21 @@ class AccentTest(unittest.TestCase):
     def test_silence(self):
         with self.assertRaises(SilentRecording):
             align(np.zeros(32000), expected("橋の端で箸を使う。"))
+
+    def test_too_short_for_the_sentence(self):
+        with self.assertRaises(SilentRecording):
+            align(spoken("はい。")[:6400], expected("電車が遅れて、会議に間に合わなかった。"))
+
+    def test_foreign_kw(self):
+        text = "クイーンとクィーンを見た。"
+        self.assertTrue(check(spoken(text), text)["phrases"])
+
+    def test_flat_ending_may_sink(self):
+        sentence = expected("箸を使う。")
+        last = sentence.phrases[-1].morae[-1]
+        self.assertTrue(sinks(sentence, last, 3, [0], 2))
+        self.assertFalse(sinks(sentence, last, 5, [0], 1))
+        self.assertFalse(sinks(sentence, sentence.phrases[0].morae[-1], 3, [0], 2))
 
 
 if __name__ == "__main__":

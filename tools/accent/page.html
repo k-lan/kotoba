@@ -166,7 +166,7 @@ function soundScore(score) {
   const today = saved.filter(s => s.day === saved.at(-1).day), before = saved.filter(s => s.day !== saved.at(-1).day);
   if (today.length < NEEDED) return `Sound score after ${NEEDED - today.length} more recording${NEEDED - today.length === 1 ? "" : "s"} today.`;
   const earlier = before.length >= NEEDED ? ` Your earlier average is ${signed(average(before))}.` : "";
-  return `Sound score today: ${signed(average(today))}, from ${today.length} recordings.${earlier} Native clips average 0, and most fall between −1 and +1. It rewards clear sounds, and noise lowers it, so use it to follow your own progress and not as a verdict.`;
+  return `Sound score today: ${signed(average(today))}, from ${today.length} recordings.${earlier} Averages for native readers mostly fall between −0.6 and +0.3. It rewards clear sounds, and noise lowers it, so use it to follow your own progress and not as a verdict.`;
 }
 
 function render(r) {

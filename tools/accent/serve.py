@@ -54,7 +54,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             result = check(audio, sentence["text"], sentence.get("accents"))
         except SilentRecording:
-            return self.fail(422, "I couldn't hear any speech. Check the microphone and try again.")
+            return self.fail(422, "I couldn't hear the whole sentence. Check the microphone and try again.")
         except (ValueError, RuntimeError):
             return self.fail(422, "I couldn't match that recording to the sentence. Try again.")
         result["sounds"] = _likeness(audio, pitch.track(audio)) if _likeness else None

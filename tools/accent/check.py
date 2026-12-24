@@ -38,6 +38,7 @@ KANA |= {("sh", "i"): "シ", ("ch", "i"): "チ", ("j", "i"): "ジ", ("ts", "u"):
 KANA |= {("w", "i"): "ウィ", ("w", "e"): "ウェ", ("y", "a"): "ヤ", ("y", "u"): "ユ", ("y", "o"): "ヨ", ("y", "e"): "イェ"}
 KANA |= {("f", v): "フ" + s for v, s in zip("aiueo", ["ァ", "ィ", "", "ェ", "ォ"], strict=True)}
 KANA |= {("ts", v): "ツ" + s for v, s in {"a": "ァ", "i": "ィ", "e": "ェ", "o": "ォ"}.items()}
+KANA |= {("kw", v): "ク" + s for v, s in {"a": "ァ", "i": "ィ", "e": "ェ", "o": "ォ"}.items()}
 KANA |= {("v", v): "ヴ" + s for v, s in zip("aiueo", ["ァ", "ィ", "", "ェ", "ォ"], strict=True)}
 
 
@@ -68,6 +69,12 @@ def norms() -> dict:
     return {k: tuple(v) for k, v in json.loads(path.read_text()).items()} if path.exists() else timing.NORMS
 
 
+def sinks(sentence: Sentence, last: int, count: int, accepted: list[int], heard: int) -> bool:
+    """Natives let a flat phrase sink before a pause, and the judge often takes that for a fall."""
+    pause = sentence.phones[sentence.morae[last].last] in ("sil", "pau")
+    return pause and 0 in accepted and heard >= count - 2
+
+
 def check(audio: np.ndarray, text: str, accents: dict[str, list[int]] | None = None) -> dict:
     sentence: Sentence = expected(text)
     spans = align(audio, sentence)
@@ -86,6 +93,8 @@ def check(audio: np.ndarray, text: str, accents: dict[str, list[int]] | None = N
             doubt = min(melody.doubt(np.array(heard.probabilities), a) for a in accepted)
             if heard.accent in accepted:
                 verdict = "match"
+            elif sinks(sentence, phrase.morae[-1], count, accepted, heard.accent):
+                verdict = "unclear"
             elif doubt > limit:
                 verdict = "differs"
         phrases.append(

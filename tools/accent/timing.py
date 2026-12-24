@@ -62,6 +62,8 @@ def lengths(sentence: Sentence, spans: list[Span], norms: dict = NORMS) -> list[
     if len(plain) < 3:
         return []
     beat, short = float(np.median([size(i) for i in plain])), float(np.median([vowel(i) for i in plain]))
+    if min(beat, short) <= 0:
+        return []
     found = []
     for run in runs:
         nucleus = sentence.morae[run[0]].nucleus

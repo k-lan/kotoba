@@ -9,6 +9,7 @@ from .text import Sentence
 RATE = 16000
 FRAME = 160
 SHORTEST_PAUSE = 0.2
+SYMBOLS = {"sil": "pau", "kw": "k", "gw": "g"}
 
 
 @dataclass
@@ -31,7 +32,7 @@ def _spans(audio: np.ndarray, phones: list[str]) -> list[Span]:
         import pydomino
 
         _aligner = pydomino.Aligner()
-    symbols = " ".join("pau" if p in ("sil", "pau") else p for p in phones)
+    symbols = " ".join(SYMBOLS.get(p, p) for p in phones)
     return [Span(p, float(a), float(b)) for (a, b, _), p in zip(_aligner.align(audio, symbols, 2), phones, strict=True)]
 
 
@@ -63,6 +64,8 @@ def align(audio: np.ndarray, sentence: Sentence) -> list[Span]:
     """
     if len(audio) < RATE // 4 or np.percentile(loudness(audio), 95) < -60:
         raise SilentRecording("No speech in the recording")
+    if len(audio) / RATE < 0.05 * len(sentence.phones):
+        raise SilentRecording("The recording is too short for the sentence")
     audio = np.clip(audio, -1, 1).astype("float32")
     spans = _spans(audio, sentence.phones)
     starts = [sentence.morae[p.morae[0]].first for p in sentence.phrases[1:]]
