@@ -95,6 +95,10 @@ Open **辞書** online once in the browser or installed web app you want to use.
 
 The production service worker caches only the static interface and dictionary files. It checks for missing files when you reopen the dictionary online and reuses unchanged packs. If the browser evicts site data, reopen **辞書** online to download it again. The unpacked files use about 150 MiB before browser overhead. The Mac app already bundles these files.
 
+### Failed downloads
+
+Some browsers remember a failed `import()` until the page reloads, so one dropped connection could leave every lookup failing for the rest of a session. The build therefore fetches the files behind each lazy import first, with one retry, and imports them only once they arrive (`tools/imports.mjs`). The next lookup tries again. Files with a hash in their name stay in the browser cache, so this doesn't download them twice.
+
 ### Translation
 
 Type a phrase or sentence into the **単語帳** search. Japanese script selects English output. English input produces Japanese. After a 400 ms pause outside IME composition, the authenticated Worker sends just the input to Qwen3.8-27B via Workers AI. The app saves no translation history. Recent results stay in memory for one minute after leaving a query. Local development requires a test binding. The separate missed-expressions generator uses Anthropic when its optional secret is configured.

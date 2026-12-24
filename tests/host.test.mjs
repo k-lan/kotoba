@@ -35,6 +35,21 @@ test("private API and app bundles require a session", async () => {
   DB.sql.close();
 });
 
+test("only successful hashed files may stay in the browser cache", async () => {
+  const DB = database();
+  DB.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
+  DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash("valid"),"a",Date.now()+60000);
+  const cached = async (path, status = 200, cookie = "__Host-kotoba=valid") => (await worker.fetch(
+    new Request(origin+path,{headers:{cookie}}), {DB,ASSETS:{fetch:async () => new Response("",{status})}},
+  )).headers.get("Cache-Control");
+  for (const path of ["/assets/r127.data-0123456789abcdef.js","/assets/lexicon-iuGgS2eY.js","/assets/index-D9i_gDDT.css"])
+    assert.equal(await cached(path), "private, max-age=31536000, immutable");
+  assert.equal(await cached("/assets/lexicon-iuGgS2eY.js",404), "private, no-store");
+  assert.equal(await cached("/assets/lexicon-iuGgS2eY.js",200,""), "private, no-store");
+  for (const path of ["/assets/dict/1.json","/assets/desktop-v1.json"]) assert.equal(await cached(path), "private, no-store");
+  DB.sql.close();
+});
+
 test("a database failure is reported as temporary and logged, while a bad request is not", async t => {
   const logged = t.mock.method(console, "error", () => undefined);
   const request = () => new Request("https://fluffest.com/api/today", {
