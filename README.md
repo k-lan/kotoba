@@ -149,7 +149,7 @@ The client buffers up to 24 cards and fetches upcoming audio. On entering review
 | --- | --- |
 | Space | Reveal or grade Good |
 | 1 | Grade Again |
-| 2 | Grade Good |
+| 2 or 3 | Grade Good |
 | R | Replay the recording |
 | ⌘Z or Ctrl+Z | Undo the last rating |
 
