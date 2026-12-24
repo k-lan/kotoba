@@ -263,5 +263,5 @@ test("review shortcuts follow the active side and leave editing and dialogs alon
   press("r", { saving: true });
   dialog = true;
   press(" ");
-  assert.deepEqual(events, ["flip", 2, 0, 2, "play", "cancel"]);
+  assert.deepEqual(events, ["flip", 2, 0, 2, 2, "play", "cancel"]);
 });
