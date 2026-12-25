@@ -35,6 +35,19 @@ test("private API and app bundles require a session", async () => {
   DB.sql.close();
 });
 
+test("the browser and home screen icons load without a session", async () => {
+  const DB = database();
+  const ASSETS = { fetch: async url => new Response(new URL(url).pathname) };
+  for (const path of ["/favicon.ico", "/apple-touch-icon.png"]) {
+    const response = await worker.fetch(new Request(origin + path), { DB, ASSETS });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), path);
+    assert.equal(response.headers.get("Content-Type"), "image/png");
+    assert.match(response.headers.get("Content-Security-Policy"), /img-src 'self' blob:/);
+  }
+  DB.sql.close();
+});
+
 test("only successful hashed files may stay in the browser cache", async () => {
   const DB = database();
   DB.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
