@@ -21,6 +21,29 @@ export function RecentLoading() {
   );
 }
 
+export function VideosLoading() {
+  return (
+    <Loading className="mt-12 sm:mt-16">
+      <div className="mb-2 flex min-h-11 items-center text-sm text-subtle">おすすめの動画</div>
+      <ul className="divide-y divide-ink/10">
+        {[0, 1, 2, 3].map((i) => (
+          <li key={i} className="flex items-center gap-3 px-1 py-2.5 sm:gap-5">
+            <span className="skeleton h-14 w-24 shrink-0 rounded-inner" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium"><Placeholder text="今日は雨が降っている。" /></span>
+              <span className="block text-sm"><Placeholder text="アニメ・全12話" /></span>
+            </span>
+            <span className="text-right">
+              <span className="block text-lg font-semibold"><Placeholder text="00%" /></span>
+              <span className="block text-xs"><Placeholder text="ちょうどいい" /></span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Loading>
+  );
+}
+
 export function StatsLoading() {
   return (
     <Loading>

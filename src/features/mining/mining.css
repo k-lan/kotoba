@@ -39,6 +39,8 @@
 }
 #mineLine.stage-button { margin-left: 8px; }
 #exitMining { position: absolute; top: 16px; left: 16px; background: #00000073; }
+#stage #understood { position: absolute; top: 20px; right: 16px; margin: 0; padding: 6px 14px; border-radius: 999px; background: #000000a6; font-size: 13px; animation: first-look 8s; }
+@keyframes first-look { from, to { opacity: 1; } }
 #transport {
   position: absolute;
   inset: auto 0 0;
@@ -48,9 +50,9 @@
   padding: 56px 16px 14px;
   background: linear-gradient(transparent, #000000b8);
 }
-#transport, #exitMining { transition: opacity 180ms ease-out; }
+#transport, #exitMining, #understood { transition: opacity 180ms ease-out; }
 #workspace[data-playing] #stage:not([data-active], :has(.subtitle-panel, :focus-visible)) { cursor: none; }
-#workspace[data-playing] #stage:not([data-active], :has(.subtitle-panel, :focus-visible)) :is(#transport, #exitMining) {
+#workspace[data-playing] #stage:not([data-active], :has(.subtitle-panel, :focus-visible)) :is(#transport, #exitMining, #understood) {
   opacity: 0;
   pointer-events: none;
 }

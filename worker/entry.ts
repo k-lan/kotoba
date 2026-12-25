@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import worker, { type Env } from "./index.ts";
 import { refill } from "./generated.ts";
+import { gather } from "./suggestions.ts";
 import { readKey } from "./keys.ts";
 import { speak, type Part } from "./speak.ts";
 import { exampleSentence, translationModel } from "./translate.ts";
@@ -9,6 +10,7 @@ export default {
   ...worker,
   scheduled(_, env, context) {
     context.waitUntil(refill(env));
+    context.waitUntil(gather(env));
   },
 } satisfies ExportedHandler<Env>;
 

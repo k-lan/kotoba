@@ -43,6 +43,22 @@ function waiting(db) {
     .run(JSON.stringify({ order: ["gen-sample3"], pairs: [], judged: [], written: ["gen-sample3"] }));
 }
 
+function suggested() {
+  const base = { episodes: 1, minutes: 0, genres: [], tags: [], rating: 80, speed: 300, at: 1 };
+  const videos = [
+    { ...base, id: 1, kind: "youtube", title: "雨の朝に散歩する", channel: "見本チャンネル", video: "sample_A-12", minutes: 12, words: [[60, "朝 雨"], [3, "傘"], [1, "散歩"]] },
+    { ...base, id: 2, kind: "anime", title: "見本の空", episodes: 12, minutes: 24, genres: [14], words: [[50, "朝 雨"], [3, "魔法"], [2, "剣士"]] },
+    { ...base, id: 3, kind: "drama", title: "駅前の食堂", episodes: 10, minutes: 45, speed: 400, words: [[50, "朝 雨"], [5, "厨房"], [4, "常連"]] },
+    { ...base, id: 4, kind: "film", title: "静かな港", minutes: 110, speed: 240, words: [[50, "朝 雨"], [1, "漁師"]] },
+    { ...base, id: 5, kind: "anime", title: "見本の海", episodes: 24, minutes: 24, genres: [14], words: [[50, "朝 雨"], [4, "航海"], [1, "帆"]] },
+    { ...base, id: 6, kind: "film", title: "法廷の夜", minutes: 130, words: [[40, "朝 雨"], [9, "弁護士"], [8, "証言"]] },
+  ];
+  return [
+    ["suggestions/shelf.json", JSON.stringify({ videos, next: {}, seen: [], similar: [], expanded: [] })],
+    ...videos.map(({ id }) => ["suggestions/cover/" + id, picture(id % 3)]),
+  ];
+}
+
 export function dictionaryAssets() {
   let heads;
   let words;
@@ -64,11 +80,13 @@ export function studyFixture({ sample = false, modelConfig = {}, assets } = {}) 
   const MEDIA = {
     put(key, bytes) { packs.set(key, bytes); },
     delete(key) { packs.delete(key); },
-    get(key, { range }) {
+    get(key, { range } = {}) {
       const pack = packs.get(key);
+      if (!range) return pack && { body: pack, json: async () => JSON.parse(pack) };
       return pack && { body: pack.slice(range.offset, range.offset + range.length) };
     },
   };
+  if (sample) for (const [key, value] of suggested()) packs.set(key, value);
   const token = crypto.randomUUID();
   try {
     const migrations = readdirSync("migrations").filter(name => name.endsWith(".sql")).sort();

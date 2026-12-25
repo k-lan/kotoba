@@ -1,4 +1,5 @@
-import { japaneseText, segmenter, type Token } from "../../contracts.ts";
+import { japaneseText, segmenter, type ReadWord, type Token } from "../../contracts.ts";
+import { derivable } from "./derive.ts";
 import { hidden, noise, soundCue, normalize, type Word } from "./data.ts";
 
 export function annotator(words: readonly Pick<Word, "word" | "reading" | "status" | "choice">[], common?: ReadonlySet<string>) {
@@ -28,6 +29,14 @@ export function annotator(words: readonly Pick<Word, "word" | "reading" | "statu
     return parts.length > 1 && parts.every(part => known.has(part) && !unknownTerms.has(part));
   }
 
+  const knows = (part: string) => known.has(part) && !unknownTerms.has(part);
+  const plain = new Map<string, boolean>();
+  function follows(text: string) {
+    let result = plain.get(text);
+    if (result === undefined) plain.set(text, result = !unknownTerms.has(normalize(text)) && derivable(text, knows));
+    return result;
+  }
+
   return (tokens: readonly Token[]) => {
     const sentence = tokens.map(token => token.text).join("");
     const quiet = new Set<number>();
@@ -37,7 +46,7 @@ export function annotator(words: readonly Pick<Word, "word" | "reading" | "statu
         for (let j = 0; j < match[0].length; j++) quiet.add(match.index + j);
       }
     }
-    const result: { text: string; unknown: boolean; lemma?: string; rare?: true }[] = [];
+    const result: ReadWord[] = [];
     let index = 0;
     for (let i = 0; i < tokens.length; i++) {
       const token = tokens[i];
@@ -65,7 +74,8 @@ export function annotator(words: readonly Pick<Word, "word" | "reading" | "statu
       }
       if (unknown && !include.has(normalize(lemma ?? text)) && (quiet.has(start) || noise(text))) unknown = false;
       const rare = unknown && common && ![lemma ?? text, text].some(value => common.has(normalize(value)));
-      result.push({ text, unknown, ...(lemma && { lemma }), ...(rare && { rare }) });
+      const clear = unknown && (follows(text) || !!lemma && follows(lemma));
+      result.push({ text, unknown, ...(lemma && { lemma }), ...(rare && { rare }), ...(clear && { plain: true }) });
       index += text.length;
     }
     return result;
