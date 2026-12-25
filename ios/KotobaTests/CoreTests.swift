@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import Kotoba
@@ -11,6 +12,25 @@ import Testing
     #expect(try core.request(true) == #"{"events":[],"library":true}"#)
     #expect(throws: (any Error).self) { try core.receive("not JSON") }
     #expect(try core.media().isEmpty)
+  }
+
+  @Test func recordingsLoadPlayAndShowBars() async throws {
+    let url = URL.temporaryDirectory.appending(path: UUID().uuidString + ".wav")
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 24000))
+    buffer.frameLength = 24000
+    for i in 0..<24000 { buffer.floatChannelData?[0][i] = Float(0.5 * sin(2 * Double.pi * 440 * Double(i) / 24000)) }
+    do {
+      let file = try AVAudioFile(forWriting: url, settings: format.settings)
+      try file.write(from: buffer)
+    }
+    #expect(Spectrum.read(url).contains { $0 > 0.5 })
+    let player = Player()
+    #expect(player.load(url))
+    #expect(player.play(from: 0.25))
+    #expect(player.fraction >= 0.25)
+    player.clear()
+    #expect(!player.isLoaded)
   }
 
   @Test func theListeningBarsFollowThePitch() {

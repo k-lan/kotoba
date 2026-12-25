@@ -141,9 +141,9 @@ struct ReviewView: View {
   private func answer(_ card: ReviewCard) -> some View {
     VStack(spacing: 24) {
       if let image {
-        Image(uiImage: image)
-          .resizable()
-          .aspectRatio(16 / 9, contentMode: .fill)
+        Color.surface
+          .aspectRatio(16 / 9, contentMode: .fit)
+          .overlay { Image(uiImage: image).resizable().scaledToFill() }
           .frame(maxWidth: 300)
           .clipShape(.rect(cornerRadius: 12))
           .accessibilityHidden(true)
@@ -178,10 +178,7 @@ struct ReviewView: View {
     VStack(spacing: 10) {
       Text("復習完了").font(.largeTitle).foregroundStyle(Color.oak)
       Text("今日の復習 \(Int(state.reviewed))回")
-      if let wake = state.wake {
-        Text("次の復習 · \(Date(timeIntervalSince1970: wake / 1000).formatted(.dateTime.month().day().hour().minute().locale(Locale(identifier: "ja_JP"))))")
-          .foregroundStyle(Color.subtle)
-      }
+      NextReview(wake: state.wake)
     }
   }
 
@@ -225,10 +222,23 @@ struct ReviewView: View {
         library.undo()
       }
       .disabled(!state.undoable)
+      .tint(.ink)
       Menu("メニュー", systemImage: "line.3.horizontal") {
         if state.shown { Button("カードを削除", systemImage: "trash", role: .destructive) { remove(.delete) } }
         PromptPicker(wordFirst: $wordFirst)
       }
+      .tint(.ink)
+    }
+  }
+}
+
+struct NextReview: View {
+  let wake: Double?
+
+  var body: some View {
+    if let wake {
+      Text("次の復習 · \(Date(timeIntervalSince1970: wake / 1000).formatted(.dateTime.month().day().hour().minute().locale(Locale(identifier: "ja_JP"))))")
+        .foregroundStyle(Color.subtle)
     }
   }
 }
@@ -237,7 +247,8 @@ private struct Wave: View {
   let player: Player
 
   var body: some View {
-    TimelineView(.animation(paused: !player.isPlaying)) { _ in
+    TimelineView(.animation(paused: !player.isPlaying)) { moment in
+      let _ = moment.date
       HStack(spacing: 5) {
         ForEach(0..<Spectrum.bands, id: \.self) { band in
           Capsule().fill(Color.oak).frame(width: 4, height: 4 + 48 * player.level(band))
@@ -256,7 +267,8 @@ private struct SeekBar: View {
   @State private var dragged: Double?
 
   var body: some View {
-    TimelineView(.animation(paused: !player.isPlaying)) { _ in
+    TimelineView(.animation(paused: !player.isPlaying)) { moment in
+      let _ = moment.date
       GeometryReader { space in
         ZStack(alignment: .leading) {
           Capsule().fill(Color.track)

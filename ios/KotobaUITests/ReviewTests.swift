@@ -31,6 +31,42 @@ final class ReviewTests: XCTestCase {
     app.navigationBars["残り\(due)枚"].waitForExistence(timeout: 5)
   }
 
+  private func post(_ path: String, _ body: String) async throws {
+    var request = URLRequest(url: URL(string: sample + path)!)
+    request.httpMethod = "POST"
+    request.httpBody = Data(body.utf8)
+    let (_, response) = try await URLSession.shared.data(for: request)
+    XCTAssertLessThan((response as? HTTPURLResponse)?.statusCode ?? 500, 300)
+  }
+
+  @MainActor func testZNewCards() async throws {
+    try await post("/api/generated", #"{"action":"switch","on":true}"#)
+    let text = #""ja":"申し込みには下の紙を用いてください。","target":"用いる""#
+    try await post("/api/edit", "{\"id\":\"gen-sample3\",\"before\":{" + text + #","definition":"もちいる\nto use; to make use of"},"after":{"# + text
+      + #","definition":"もちいる\n日本語[にほんご]の説明[せつめい]です。\nto use; to make use of"}}"#)
+    XCUIDevice.shared.appearance = .dark
+    defer { XCUIDevice.shared.appearance = .light }
+    let app = launch(sample, reset: true)
+    XCTAssertTrue(app.buttons["復習を始める"].waitForExistence(timeout: 30))
+    shot("dark-home")
+    app.buttons["復習を始める"].tap()
+    var found = false
+    for _ in 0..<9 where !found {
+      found = app.staticTexts["書き言葉"].waitForExistence(timeout: 2)
+      if found { shot("dark-written") }
+      tap(app)
+      XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
+      if !found { tap(app) }
+    }
+    XCTAssertTrue(found)
+    XCTAssertTrue(app.buttons["却下"].exists)
+    shot("dark-written-answer")
+    app.buttons["知っている"].tap()
+    XCTAssertTrue(app.buttons["知っている"].waitForNonExistence(timeout: 5))
+    app.buttons["直前の操作を取り消す"].tap()
+    XCTAssertTrue(app.staticTexts["書き言葉"].waitForExistence(timeout: 5))
+  }
+
   private func reviewed() async throws -> Int {
     struct Today: Decodable { let reviewed: Int }
     var request = URLRequest(url: URL(string: sample + "/api/today")!)
@@ -54,11 +90,16 @@ final class ReviewTests: XCTestCase {
     for due in stride(from: 5, to: 0, by: -1) {
       XCTAssertTrue(title(app, due))
       let hidden = app.otherElements["listening"].exists
+      if hidden { try await Task.sleep(for: .milliseconds(400)) }
       if fronts == 0 || hidden { shot(hidden ? "front-listening-\(due)" : "front-text-\(due)") }
       fronts += 1
       tap(app)
       XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
-      if due == 5 || hidden { shot("answer-\(due)") }
+      if due == 5 || hidden {
+        shot("answer-\(due)")
+        try await Task.sleep(for: .milliseconds(500))
+        shot("answer-later-\(due)")
+      }
       if due == 4 {
         tap(app, left: true)
         XCTAssertTrue(title(app, 3))

@@ -46,12 +46,15 @@ struct HomeView: View {
           .accessibilityIdentifier("due")
           Text("今日の復習 \(Int(state.reviewed))回").foregroundStyle(Color.subtle)
         }
-        Button { reviewing = true } label: {
-          Text("復習を始める").font(.headline).foregroundStyle(Color.onOak).frame(maxWidth: 260).padding(.vertical, 8)
+        if state.due > 0 {
+          Button { reviewing = true } label: {
+            Text("復習を始める").font(.headline).foregroundStyle(Color.onOak).frame(maxWidth: 260).padding(.vertical, 8)
+          }
+          .buttonStyle(.borderedProminent)
+          .buttonBorderShape(.capsule)
+        } else {
+          NextReview(wake: state.wake)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .disabled(state.due == 0)
         status
       }
       .animation(.default, value: state.due)
@@ -133,6 +136,7 @@ struct HomeView: View {
           }
         }
       }
+      .tint(.ink)
     }
   }
 }

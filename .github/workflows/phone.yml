@@ -26,7 +26,7 @@ jobs:
   test:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,14 +39,21 @@ jobs:
           for i in $(seq 60); do curl -sf -X POST http://localhost:5173/api/today > /dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/server.log"
           exit 1
-      - name: Test in the simulator
+      - name: Start the simulator
         run: |
           device=$(xcrun simctl list devices available iPhone -j | python3 -c 'import json,sys; print([d["udid"] for r in sorted(json.load(sys.stdin)["devices"].items()) for d in r[1]][-1])')
-          xcrun simctl bootstatus "$device" -b
-          set -o pipefail
-          xcodebuild test -project ios/Kotoba.xcodeproj -scheme Kotoba -destination "id=$device" \
-            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -quiet
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - name: Build
+        run: |
+          xcodebuild build-for-testing -project ios/Kotoba.xcodeproj -scheme Kotoba -destination "id=$DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Test
+        timeout-minutes: 12
+        run: |
+          xcrun simctl bootstatus "$DEVICE"
+          xcodebuild test-without-building -project ios/Kotoba.xcodeproj -scheme Kotoba -destination "id=$DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -parallel-testing-enabled NO
       - name: Collect screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/screenshots" || true
@@ -60,7 +67,7 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.APPLE_TEAM_ID != ''
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
