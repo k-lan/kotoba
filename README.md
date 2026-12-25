@@ -162,7 +162,7 @@ The client buffers up to 24 cards and fetches upcoming audio. On entering review
 
 ## Pitch accent
 
-Choose **発音**. Each round plays up to 20 words from your own cards. **下がる？** asks whether the pitch drops, and **どこで？** asks after which sound. A word that ends high and drops only on the next particle counts as 下がらない, because the two sound the same alone.
+Choose **発音**. Each round plays up to 20 words from your own cards. The question is whether the pitch drops. A word that ends high and drops only on the next particle counts as 下がらない, because the two sound the same alone.
 
 A round balances the patterns, so always choosing one answer doesn't score well. Words you missed come back first, a few per round, then new words, then the ones you heard longest ago. **最近の正答率** covers the last 100 answers at that level.
 
@@ -173,7 +173,11 @@ A recording plays only if `worker/checked.ts` lists it. Of 1,718 candidates in D
 - **Accent.** The deck, OpenJTalk's NAIST dictionary and UniDic all give the same single accent. Any disagreement, second accent or missing entry leaves the word out.
 - **Sound.** The pitch measured in the recording fits the listed accent better than every other possible one, by a margin, and still does when the word's edges shift by a quarter beat. The fall must also show between the beats themselves.
 
-These checks are automatic. Nobody has listened to every recording, and dictionaries can share a mistake. The accents are standard Tokyo ones. Each entry is the start of the SHA-256 of `clip:drop`, so a new recording or a changed accent stays silent until it is checked and added. The list also holds the 13 sample hums.
+These checks are automatic. Nobody has listened to every recording, and dictionaries can share a mistake. On 369 of Tofugu's WaniKani recordings, assuming the speakers used the dictionary accent, the sound check heard a drop in 6 of 243 flat words and none in 10 of 126 words with a drop.
+
+A second question, **どこで？**, asks after which sound the pitch drops. It is hidden because the sound check is weak there: it accepted a drop one beat too late in 16 of 51 chances. To show it once its recordings have been checked by ear, add `"place"` to `offered` in `src/features/pitch/pitch.tsx`.
+
+The accents are standard Tokyo ones. Each entry is the start of the SHA-256 of `clip:drop`, so a new recording or a changed accent stays silent until it is checked and added. The list also holds the 13 sample hums.
 
 | Key | Action |
 | --- | --- |

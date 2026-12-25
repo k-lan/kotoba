@@ -16,10 +16,12 @@ interface Props {
 
 type Reply = { word: PitchWord; correct: boolean; skipped?: boolean };
 
-const levels: { id: PitchLevel; word: string; help: string }[] = [
+const offered: PitchLevel[] = ["drop"];
+const allLevels: { id: PitchLevel; word: string; help: string }[] = [
   { id: "drop", word: "下がる？", help: "単語を聞いて、途中で音が下がるかどうかを選びます。" },
   { id: "place", word: "どこで？", help: "単語を聞いて、どの音のあとで下がるかを選びます。" },
 ];
+const levels = allLevels.filter(({ id }) => offered.includes(id));
 const shapeNames: Record<PitchShape, string> = { flat: "下がらない", first: "最初で下がる", middle: "途中で下がる" };
 
 function choices(level: PitchLevel, { reading }: PitchWord): { id: string; label: ReactNode; name?: string; matches: (drop: number) => boolean }[] {
@@ -163,7 +165,7 @@ function Quiz({ level, words, play, prepare, record, finish }: Pick<Props, "play
 }
 
 export function PitchPage({ play, stop, prepare, record }: Props) {
-  const [level, setLevel] = useState<PitchLevel>(() => (localStorage.getItem("pitchLevel") === "place" ? "place" : "drop"));
+  const [level, setLevel] = useState<PitchLevel>(() => levels.find(({ id }) => id === localStorage.getItem("pitchLevel"))?.id ?? "drop");
   const round = useQuery(pitchQuery(level));
   const [words, setWords] = useState<PitchWord[]>();
   const [result, setResult] = useState<Reply[]>();
@@ -218,7 +220,7 @@ export function PitchPage({ play, stop, prepare, record }: Props) {
       ) : (
         <>
           <h1 className="text-2xl font-semibold">アクセント</h1>
-          <Choices label="問題の種類" value={level} options={levels} className="mt-4 -ml-3" onChange={change} />
+          {levels.length > 1 && <Choices label="問題の種類" value={level} options={levels} className="mt-4 -ml-3" onChange={change} />}
           <p className="mt-2 text-subtle">{help}</p>
           {!!result?.length && (
             <section aria-label="結果" className="ui-enter mt-8 max-w-md rounded-panel bg-surface p-5">
