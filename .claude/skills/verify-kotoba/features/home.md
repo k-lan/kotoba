@@ -6,6 +6,7 @@ The home page shows what is due, the last seven days and the newest cards. The h
 
 - `home-count` shows cards left and reviews done today.
 - `home-recent` lists the newest cards and opens one in place. Words in the open card show the word pop-up.
+- `home-videos` suggests videos by how much of them you'd understand.
 - `nav` moves between 今日 and 単語帳. ⌘1 and ⌘2 do the same in the Mac app.
 - `links` opens YouTube, a video file or the form for a handwritten card. Mac app only.
 - `resume` lists the paused video under 続きを見る. Mac app only.
@@ -23,6 +24,7 @@ Preconditions: a new session. Five cards are due and three were added recently.
 
 - **Count.** `wait "復習を始める"`. `snapshot` shows 5 left and 0 / 5 済み.
 - **Recent card.** `click "昨日、新しい本を買いました。"`. `snapshot` shows its picture, audio player, 買う and the definition. `click "本" --role button` shows its pop-up. `press Escape`, then click the row again to close it.
+- **Videos.** `wait "おすすめの動画"`. Four rows show, the first at 96% ちょうどいい. `click "おすすめをすべて見る"` shows all six and the Jiten credit. `click "映画" --role radio` leaves two films, and `click "すべて" --role radio` brings the rest back. `click "見本の空"` shows its new words, 好き and 興味なし. `click "好き"` fills the heart. `click "興味なし"` removes the row. `click "雨の朝に散歩する"` has 見る too, which opens the video in the Mac app and a new tab on the website.
 - **Search.** `click "検索" --role searchbox`, then `type "朝"`. The page moves to `/words` and lists 朝 with its meaning.
 - **Navigate.** `click "単語帳" --role link`, then `click "今日" --role link`.
 - **Links.** In `open app`, `snapshot` shows YouTube, 動画ファイル and 手入力でカードを作る, and no 続きを見る. `click "手入力でカードを作る"`, type a sentence and save it: `wait "カードを保存しました"`, and the card is first in the list. `press Mod+z` removes it. Open the form again: `tap 40,400`, in the gray area, closes it. So do × and `press Escape`.

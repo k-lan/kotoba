@@ -131,7 +131,7 @@ test("conjugated forms use a dictionary verb for selection and knowledge without
   assert.equal((await segment("致します",[{ ...known, choice:"exclude" }]))[0].unknown,false);
   for (const [text,lemma] of [["書きませんでした","書く"],["食べちゃった","食べる"],["来ます","来る"],
     ["しましょう","する"],["おっしゃいます","おっしゃる"],["泳がなきゃ","泳ぐ"]]) {
-    assert.deepEqual((await segment(text+"。"))[0],{text,lemma,unknown:true});
+    assert.partialDeepStrictEqual((await segment(text+"。"))[0],{text,lemma,unknown:true});
     assert.equal((await segment(text+"。",[{word:lemma,reading:"",status:"KNOWN"}]))[0].unknown,false);
   }
   assert.equal((await segment("致、します"))[0].lemma,undefined);

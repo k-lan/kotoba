@@ -11,8 +11,13 @@ export const lines = [
   { text: "昨日、新しい本を買いました。", target: "買う", definition: "かう\nto buy\n\nI bought a new book yesterday." },
   { text: "明日も雨が降るそうです。", target: "降る", definition: "ふる\nto fall\n\nI hear it will rain tomorrow too." },
 ].map((line, i) => ({ ...line, start: 1 + i * 4, end: 4 + i * 4 }));
-const captions = [...lines, { text: "文字起こしの内容です。", start: 16, end: 17 }];
-const duration = 17;
+const captions = [
+  ...lines,
+  { text: "文字起こしの内容です。", start: 16, end: 17 },
+  { text: "この物語は、海の近くの小さな町で、毎日楽しく暮らしている家族の話です。", start: 17, end: 20 },
+  { text: "朝になると、父は船に乗って魚を取りに行き、母は庭で花を育てています。", start: 20, end: 23 },
+];
+const duration = 23;
 const speechFile = i => "tools/dev/speech/" + (i + 1) + ".mp3";
 export const speech = i => readFileSync(speechFile(i));
 

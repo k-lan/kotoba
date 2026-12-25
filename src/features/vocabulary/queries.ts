@@ -31,6 +31,12 @@ export function useCaptionAnnotator() {
   );
 }
 
+export function useSettledAnnotator() {
+  const { stats, variants } = useVocabulary();
+  const annotate = useCaptionAnnotator();
+  return stats.isPending || variants.isPending ? undefined : annotate;
+}
+
 export function previewMark(client: QueryClient, mark: WordMark) {
   const words = client.getQueryData(wordsQuery.queryKey)?.words;
   const applied = words && applyMark(words, mark, fields => ({ ...fields, id: "marked:" + fields.word }));

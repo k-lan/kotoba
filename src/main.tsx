@@ -17,7 +17,7 @@ import {
 } from "@tanstack/react-router";
 import type { Movie } from "./features/mining/index.ts";
 import { useYoutube, YoutubeAccount, UpdateButton, YoutubeTools } from "./features/desktop/index.ts";
-import { Celebration, DeletedLoading, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
+import { Celebration, DeletedLoading, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, VideosLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
   createCard,
@@ -30,6 +30,7 @@ import {
   statsQuery,
   useStudy,
 } from "./features/study/index.ts";
+import { loadVideos } from "./features/suggestions/index.ts";
 import {
   DictionaryView,
   findWord,
@@ -41,6 +42,7 @@ import {
   refineLines,
   splitLines,
   useCaptionAnnotator,
+  useSettledAnnotator,
   progressQuery,
   Words,
   wordsQuery,
@@ -63,6 +65,7 @@ const Stats = lazy(loadStats);
 const GeneratedCards = lazy(loadGenerated);
 const DeletedCards = lazy(loadDeleted);
 const RecentCards = lazy(loadRecentCards);
+const Videos = lazy(loadVideos);
 const Mining = lazy(() => import("./features/mining/index.ts"));
 const Links = lazy(() => import("./features/mining/index.ts").then(({ Links }) => ({ default: Links })));
 const mining = createRoute({ getParentRoute: () => root, path: "/mine", component: Mine });
@@ -478,6 +481,16 @@ function Home() {
     study: { card, refresh, busy, error, celebrated },
   } = usePage();
   const week = useQuery(statsQuery);
+  const annotate = useSettledAnnotator();
+  function watch(id: string) {
+    const link = "https://www.youtube.com/watch?v=" + id;
+    if (canMine) youtube.open(link);
+    else window.open(link, "_blank", "noopener");
+  }
+  const lists = <>
+    {staged(<VideosLoading />, (loading) => <Videos annotate={annotate} watch={watch} loading={loading} />)}
+    {recentCards}
+  </>;
   function start() {
     if (card?.due === 0) {
       if (canMine) youtube.open();
@@ -497,9 +510,9 @@ function Home() {
       week={<Week days={week.data} failed={!week.data && week.isError} />}
     >
       {canMine ? (
-        <Suspense fallback={<>{linksLoading}{recentCards}</>}>
+        <Suspense fallback={<>{linksLoading}{lists}</>}>
           <Links
-            youtube={youtube.open}
+            youtube={() => youtube.open()}
             resume={youtube.resume}
             progress={youtube.progress}
             movie={movie}
@@ -508,10 +521,10 @@ function Home() {
             save={save}
             undo={removeCreation}
           >
-            {recentCards}
+            {lists}
           </Links>
         </Suspense>
-      ) : recentCards}
+      ) : lists}
       {card?.celebrate && <Celebration close={() => void celebrated()} />}
     </HomePanel>
   );

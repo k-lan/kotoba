@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { clock } from "../../contracts.ts";
+import { clock, levelNames, percent, type Understanding } from "../../contracts.ts";
 import { groupCue, groupLimit, markLine, type Annotate, type Cue, type Group } from "./model.ts";
 
 type Parts = ReturnType<Annotate>;
@@ -58,6 +58,14 @@ export function useGroup(report: (text: string) => void, start: () => void) {
       return { cue, following: lines.slice(group.to + 1), texts: lines.slice(group.from, group.to + 1).map(line => line.text) };
     },
   };
+}
+
+export function Understood({ share, level, fresh }: Understanding) {
+  return (
+    <p id="understood" title="知っている単語の割合です。聞き取りやすさは含みません。">
+      理解 <strong>{percent(share)}</strong>・{levelNames[level]}・新しい語 {fresh.length}
+    </p>
+  );
 }
 
 function words(parts: Parts, colour: boolean) {

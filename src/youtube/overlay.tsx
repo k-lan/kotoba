@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useQuery } from "@tanstack/react-query";
 import {
   focusedLine, IconButton, locate, mineLabel, readSubtitles, recentClip, shortcut, SubtitleLine, SubtitlePanel,
-  trackTime, Transcript, typing, unknownWords, useCards, useGroup, useMeaning, useSubtitleSettings, useWords,
+  trackTime, Transcript, typing, Understood, unknownWords, useCards, useGroup, useMeaning, useSubtitleSettings, useWords,
   type Annotate, type Cue, type Lookup, type ReportTime, type Save, type SubtitleOption, type UndoCreation,
 } from "../features/mining/index.ts";
 import type { Marked } from "../features/vocabulary/index.ts";
@@ -223,7 +223,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
   const time = useCallback((node: HTMLElement) => trackTime(node, () =>
     active() && !video.paused && !video.seeking && video.readyState > 2 &&
       (node.dataset["japanese"] !== undefined || kana.test(document.title)), reportTime), [active, video, reportTime]);
-  const wordsIn = useWords(texts, line?.text, split, refine, paint);
+  const { wordsIn, understanding } = useWords(texts, line?.text, split, refine, paint);
   const parts = line && wordsIn(line.text);
   const rows = useMemo(() => (lines ?? []).map(cue => ({ ...cue, parts: wordsIn(cue.text) })), [lines, wordsIn]);
   const source = generated ? "generated" : external ? "external" : "youtube";
@@ -266,6 +266,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
         <IconButton icon="minimize" label="最小化" onClick={() => command("minimize")} />
         <IconButton icon="close" label="メニューを隠す" onClick={() => command("hide")} />
       </div>
+      {understanding && panel.menu !== "hidden" && <Understood {...understanding} />}
       {open && options && <SubtitlePanel options={choices} value={source} choose={choose} close={() => setOptions(false)}
         settings={settings} paintable={!!words.data} />}
       {notice && <div id="notice" role="status" onClick={() => report("")}>{notice}</div>}

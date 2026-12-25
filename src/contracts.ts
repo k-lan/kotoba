@@ -11,6 +11,7 @@ export const api = Object.freeze({
   word: "/api/word",
   generated: "/api/generated",
   deleted: "/api/deleted",
+  suggestions: "/api/suggestions",
   examples: "/api/examples",
   expressions: "/api/expressions",
   translate: "/api/translate",
@@ -46,6 +47,30 @@ export type GeneratedAction =
   | { action: "restore"; eventId: string };
 export type GeneratedCard = { id: string; ja: string; target: string; definition: string; audio: string };
 export type GeneratedState = { on: boolean; ready: GeneratedCard[] };
+
+export const videoKinds = Object.freeze(["youtube", "anime", "drama", "film"] satisfies ("youtube" | "anime" | "drama" | "film")[]);
+export type VideoKind = (typeof videoKinds)[number];
+export type SuggestedVideo = {
+  id: number;
+  kind: VideoKind;
+  title: string;
+  channel?: string;
+  video?: string;
+  minutes: number;
+  episodes: number;
+  genres: number[];
+  tags: string[];
+  rating: number;
+  speed: number;
+  words: [count: number, words: string][];
+  at: number;
+};
+export type SuggestionChoice = "like" | "hide";
+export type SuggestionAction =
+  | { action: "list" }
+  | { action: "cover"; id: number }
+  | { action: "choose"; id: number; choice: SuggestionChoice | null };
+export type Suggestions = { videos: SuggestedVideo[]; choices: Record<string, SuggestionChoice> };
 
 export type DeletedAction =
   | { action: "list" }
@@ -129,6 +154,32 @@ export function arrange(text: string, pieces: readonly WordPiece[] | undefined, 
   }
   return result;
 }
+
+export type ReadWord = { text: string; unknown: boolean; lemma?: string; rare?: true; plain?: true };
+export type Level = "easy" | "flow" | "stretch" | "hard";
+export type Understanding = { share: number; level: Level; fresh: { word: string; count: number }[] };
+export const levelNames = Object.freeze({ easy: "やさしい", flow: "ちょうどいい", stretch: "少し難しい", hard: "難しい" } satisfies Record<Level, string>);
+
+export function understand(words: Iterable<readonly [word: ReadWord, count: number]>): Understanding | undefined {
+  let total = 0;
+  let missed = 0;
+  const fresh = new Map<string, number>();
+  for (const [{ text, lemma, unknown, plain }, count] of words) {
+    if (!japaneseText.test(text)) continue;
+    total += count;
+    if (!unknown || plain) continue;
+    missed += count;
+    const word = lemma ?? text;
+    fresh.set(word, (fresh.get(word) ?? 0) + count);
+  }
+  if (total < 50) return;
+  const share = 1 - missed / total;
+  return {
+    share, level: share >= 0.975 ? "easy" : share >= 0.935 ? "flow" : share >= 0.88 ? "stretch" : "hard",
+    fresh: Array.from(fresh, ([word, count]) => ({ word, count })).sort((a, b) => b.count - a.count),
+  };
+}
+export const percent = (share: number) => Math.floor(share * 100) + "%";
 
 export type Insight = {
   examples: { sentence: string }[];

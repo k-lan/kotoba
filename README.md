@@ -5,6 +5,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 ## Navigation
 
 - **今日** shows the cards left today, the past week and recent cards. Open a recent card to see its sentence, image and audio. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
+- **おすすめの動画** on 今日 lists videos near your level. See [Suggested videos](#suggested-videos).
 - The Mac app adds quick links to **今日**: **YouTube**, **動画ファイル** for an MKV and **手入力でカードを作る**. Leaving a video for reviews or 単語帳 pauses it, and **続きを見る** returns to the same moment. New video cards store the clip time and source type. MKV names and file paths stay on the device.
 - **単語帳** holds the vocabulary list, with the dictionary one tap away. The large **語彙** and **言えなかった表現** counts above the list switch between your words and missed expressions. The search field in the header filters it from any page. **単語帳のみ** limits results to your own words. It starts on when you search from 単語帳 and off when you search from another page. The list shows 50 words a page. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
 - **メニュー** holds statistics, including [study time](#study-time), the audio-first setting, the appearance (system, light or dark) and sign-out.
@@ -367,6 +368,28 @@ Open **単語帳** and tap a number to see its records. Counts use normalized sp
 - Hide a term in its details to omit it from counts, search and subtitle colouring. Undo immediately or enter its spelling under **非表示の語** to restore it later. Imported ignores, obvious vocalizations and symbols are hidden by default. Dictionary membership is optional so slang and colloquial spellings count. Choices leave the original labels, cards, schedules and history intact.
 
 Migration 0012 adds a separate table for choices. It also indexes previously unlinked Japanese targets from graded mined cards, at migration time and on subsequent reviews. Ambiguous readings stay unresolved. An undone rating never contributes to the counts.
+
+### How much of a video you'll understand
+
+One estimate, `understand()` in `src/contracts.ts`, serves both suggestions and the videos you open. It is the share of spoken words you know, counting every repeat, with names left out. Words you are learning count as known. So does an unknown word made only of parts you know, such as 学園祭. It says nothing about listening speed or accents.
+
+| Share known | Label |
+| --- | --- |
+| 97.5% and up | やさしい |
+| 93.5% to 97.5% | ちょうどいい |
+| 88% to 93.5% | 少し難しい |
+| Below 88% | 難しい |
+
+The bands follow [a study of second-language viewing](https://www.cambridge.org/core/product/DFCA6605076705D5762C98F286D16B27) that found 95% coverage best and 80% the minimum. In the Mac app, a YouTube video or local file with Japanese subtitles shows the estimate when it opens, and again with the player controls.
+
+### Suggested videos
+
+**おすすめの動画** suggests YouTube videos, anime, drama and films. Those that are ちょうどいい come first, ordered by what you chose with **好き**, then by rating and fit. **好き** also brings in similar titles. **興味なし** hides a title. Open a row for its most frequent new words. Only YouTube videos have **見る**.
+
+- **Source:** titles, covers and word counts come from [Jiten](https://jiten.moe), under CC BY-SA 4.0. No key is needed. Requests contain nothing about you: the comparison with your words happens in the app.
+- **Limits:** Jiten allows 50 titles a day without an account and forbids bulk copying. The hourly timer adds up to six titles a run until there are 24, then one. A full list of 100 replaces its oldest title every six hours. If Jiten fails, the list stays as it is until the next hour.
+- **Storage:** the list is `suggestions/shelf.json` in R2, with covers under `suggestions/cover/`. Choices are `suggestionChoice` rows in `observations`. No migration is needed. Previews have no timer, so the section stays hidden there.
+- **Code:** `worker/suggestions.ts` collects titles and `src/features/suggestions` ranks them.
 
 ### Word history
 
