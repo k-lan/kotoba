@@ -151,10 +151,10 @@ function Quiz({ first, choose, play, prepare, record, finish }: Pick<Props, "pla
           <Button variant="link" size="sm" className="mt-2 text-subtle" onClick={() => skip(asked.clip, asked.word)}>音声がおかしい</Button>
         </div>
       )}
-      {!!replies.length && (
+      {!!counted.length && (
         <ul aria-label="これまでの答え" className="mt-6 flex w-full flex-wrap justify-center gap-2">
-          {replies.slice(-8).reverse().map(({ asked, pair, correct }, i) => (
-            <li key={replies.length - i}>
+          {counted.slice(-8).reverse().map(({ asked, pair, correct }, i) => (
+            <li key={counted.length - i}>
               <Button size="sm" aria-label={describe(pair.reading, asked.drop) + (correct ? "、正解" : "、不正解")} className={"font-card ring-1 " + (correct ? "ring-leaf" : "ring-danger")} onClick={() => void play(asked.clip, report)}>
                 <PitchLine reading={pair.reading} drop={asked.drop} />
               </Button>
