@@ -190,7 +190,7 @@ import Observation
   private func countMedia() {
     let names = (try? core.media()) ?? []
     mediaTotal = names.count
-    mediaLeft = names.count { !store.has($0) }
+    mediaLeft = names.filter { !store.has($0) }.count
   }
 
   private func download() {

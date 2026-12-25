@@ -21,8 +21,12 @@ enum Appearance: String, CaseIterable {
 }
 
 @main struct KotobaApp: App {
-  @State private var library = Result { @MainActor in try Library() }
+  @State private var library = KotobaApp.open()
   @AppStorage("appearance") private var appearance = Appearance.system
+
+  private static func open() -> Result<Library, any Error> {
+    do { return .success(try Library()) } catch { return .failure(error) }
+  }
 
   var body: some Scene {
     WindowGroup {

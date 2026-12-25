@@ -6,6 +6,7 @@ Run every command through `./run`. It finds Node 24 and pnpm, and installs depen
 | `./run control` | Drives the real Mac app or website with sample data, one command at a time. `--help` lists the commands |
 | `./run dev` | Web version. Uses the shared preview data where it has access, otherwise a sample deck, and prints which. Add `--mode sample` to force the sample deck |
 | `./run app` | Mac app with a sample library and a stand-in YouTube page. Add `--live` for real YouTube. Cards still go to the sample library |
+| `./run phone` | Writes the shared code the iPhone app needs and opens it in Xcode. `generate` only writes the code. `synced` records that the phone matches the web screens |
 
 After changing the interface, mining or `tools/desktop`, follow `.claude/skills/verify-kotoba/SKILL.md` to prove the change in the running app. Don't write a separate browser or Electron script. Say what you didn't verify.
 
@@ -15,7 +16,9 @@ The Mac app and mining are tested only on the user's Mac. In a cloud session, us
 
 `./run desktop` and the installed app, `~/Applications/復習.app`, use the real library. Don't create or grade cards there.
 
-`tools/checker.mjs` rejects code comments, `any`, type assertions, unlisted dependencies, unregistered effects and imports that skip a feature's `index.ts`.
+`tools/checker.mjs` rejects code comments, `any`, type assertions, unlisted dependencies, unregistered effects and imports that skip a feature's `index.ts`. `src/phone/` uses `shared.ts` instead.
+
+A rule the iPhone app also needs goes in the feature's `shared.ts`: no React, no browser APIs. `src/phone/core.ts` runs those files on the phone, and `worker/` may import them too. Don't write such a rule again in Swift. `ios/parity.json` says which features the phone has. When `./run check` reports a changed web screen, make the same change in `ios/Kotoba`, or decide that the phone doesn't need it, then run `./run phone synced`. Never run it only to pass the check. See **iPhone app** in `README.md`.
 
 No feature may exist only in local development. Mining runs only in the Mac app, so don't add a browser version for testing. Guard desktop features on `window.kotoba`, never on `localhost`.
 
