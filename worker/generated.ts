@@ -190,7 +190,7 @@ async function state(db: D1Database) {
 
 type Previous = { card: string; word: string; ja: string; suspended: number; revision: number; due: number; wordId?: string; mark?: { status: string; after_seq: number } | null };
 
-async function remove(db: D1Database, id: string, known: boolean) {
+export async function remove(db: D1Database, id: string, known: boolean, eventId: string = crypto.randomUUID()) {
   const row = await db.prepare(`SELECT c.target word,c.sentence ja,s.suspended,s.revision,s.due_ms due FROM cards c JOIN schedules s ON s.card_id=c.id
     WHERE c.id=? AND c.id GLOB 'gen-*' AND (s.suspended=0 OR s.revision=0)`).bind(id).first<Omit<Previous, "card">>();
   if (!row) return empty(409);
@@ -206,13 +206,12 @@ async function remove(db: D1Database, id: string, known: boolean) {
       db.prepare("INSERT OR REPLACE INTO word_marks(word_id,status,after_seq) VALUES(?,'KNOWN',coalesce((SELECT max(seq) FROM reviews),0))").bind(previous.wordId),
     );
   }
-  const eventId = crypto.randomUUID();
   await db.batch([...statements, event(db, eventId, known ? "generatedKnown" : "generatedReject", previous)]);
   await balance(db);
   return Response.json({ eventId });
 }
 
-async function restore(db: D1Database, eventId: string) {
+export async function restore(db: D1Database, eventId: string) {
   const payload = await db.prepare("SELECT payload FROM observations WHERE id=? AND kind IN ('generatedKnown','generatedReject')").bind(eventId).first<string>("payload");
   if (!payload) return empty(409);
   const { card, suspended, revision, due, wordId, mark }: Previous = JSON.parse(payload);

@@ -26,6 +26,7 @@ export const api = Object.freeze({
   create: "/api/create",
   undoCreation: "/api/create/undo",
   media: "/api/media",
+  phone: "/api/phone",
   logout: "/logout",
 });
 
@@ -77,6 +78,26 @@ export type DeletedAction =
   | { action: "delete"; id: string }
   | { action: "restore"; eventId: string };
 export type DeletedCard = CardFields & { eventId: string; at: number };
+
+export type PhoneRemoval = "known" | "reject" | "delete";
+export type PhoneEvent =
+  | { kind: "grade"; eventId: string; id: string; at: number; rating: 1 | 3; elapsedMs: number; evidence: object }
+  | { kind: "undo"; eventId: string }
+  | { kind: "remove"; eventId: string; id: string; removal: PhoneRemoval }
+  | { kind: "restore"; eventId: string; removal: PhoneRemoval };
+export type PhoneSync = { events: PhoneEvent[]; library: boolean };
+export type PhoneCard = CardFields & {
+  id: string;
+  due: number;
+  state: string;
+  audio: string;
+  image: string;
+  analysis: string | null;
+  written: number;
+  first: number | null;
+};
+export type PhoneLibrary = { at: number; weights: string; reviewed: number; slots: number; wake: number | null; cards: PhoneCard[] };
+export type PhoneReply = { skipped: number; library?: PhoneLibrary };
 
 export type StudyPath = (typeof api)[keyof typeof api];
 export const maxCardBytes = 8 * 1024 ** 2;

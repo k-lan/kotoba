@@ -8,8 +8,7 @@ async function list(db: D1Database) {
   return Response.json(results);
 }
 
-async function remove(db: D1Database, id: string) {
-  const eventId = crypto.randomUUID();
+export async function remove(db: D1Database, id: string, eventId: string = crypto.randomUUID()) {
   const [saved] = await db.batch([
     db.prepare(`INSERT INTO observations(id,session,kind,at_ms,payload)
       SELECT ?,'review','cardDeleted',?,json_object('card',c.id,'word',coalesce((SELECT o.lemma FROM live_contexts l
@@ -21,7 +20,7 @@ async function remove(db: D1Database, id: string) {
   return saved?.meta.changes ? Response.json({ eventId }) : empty(409);
 }
 
-async function restore(db: D1Database, eventId: string) {
+export async function restore(db: D1Database, eventId: string) {
   const [, removed] = await db.batch([
     db.prepare(`UPDATE schedules SET suspended=0,revision=revision-1 WHERE suspended=1
       AND card_id=(SELECT payload->>'$.card' FROM observations WHERE id=? AND kind='cardDeleted')`).bind(eventId),

@@ -1,0 +1,47 @@
+{
+  "features": {
+    "home": {
+      "home-count": "phone",
+      "home-recent": "web",
+      "home-videos": "web",
+      "nav": "web",
+      "links": "desktop",
+      "resume": "desktop",
+      "update": "desktop",
+      "nav-search": "web"
+    },
+    "menu": {
+      "menu-stats": "web",
+      "menu-generated": "web",
+      "menu-deleted": "web",
+      "menu-refresh": "phone",
+      "menu-prompt": "phone",
+      "menu-theme": "phone",
+      "menu-shake": "web",
+      "menu-logout": "phone"
+    },
+    "mine-mkv": "desktop",
+    "mine-youtube": "desktop",
+    "review": {
+      "reveal": "phone",
+      "grade": "phone",
+      "undo": "phone",
+      "finish": "phone",
+      "return": "phone",
+      "edit": "web",
+      "delete": "phone",
+      "popup": "web",
+      "tools": "web"
+    },
+    "vocabulary": "web"
+  },
+  "screens": {
+    "src/features/flashcards/review.tsx": "4043e7d9de6a0367",
+    "src/features/flashcards/media.tsx": "839fe1ce30ab30d9",
+    "src/features/flashcards/interactions.ts": "2dee2f180f3d7a61",
+    "src/features/flashcards/attempt.ts": "c863d20a1d02fcd5",
+    "src/features/flashcards/wave.ts": "96eab8998a59dedd",
+    "src/features/study/index.ts": "fa7d23151239d394",
+    "src/features/controls/menu.tsx": "1c73307bcb223a43"
+  }
+}

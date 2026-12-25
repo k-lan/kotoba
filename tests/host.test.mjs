@@ -19,7 +19,7 @@ test("private API and app bundles require a session", async () => {
   const DB = database();
   DB.sql.exec("INSERT INTO owner VALUES(1,'a','a',0)");
   DB.sql.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash("expired"),"a",Date.now()-1);
-  for (const path of ["/logout","/api/expressions","/api/dictionary","/api/create","/api/create/undo","/api/progress","/api/profile","/api/word","/api/events","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js","/dictionary-sw.js","/assets/offline/version.bin"]) {
+  for (const path of ["/logout","/api/expressions","/api/dictionary","/api/create","/api/create/undo","/api/phone","/api/progress","/api/profile","/api/word","/api/events","/api/edit","/api/today","/api/rate","/api/undo","/api/stats","/api/words","/api/media","/assets/app.js","/dictionary-sw.js","/assets/offline/version.bin"]) {
     const response = await worker.fetch(new Request(origin+path, {method:"POST",headers:{origin}}),{DB});
     assert.equal(response.status,401);
     assert.match(response.headers.get("Cache-Control"), /no-store/);

@@ -1,30 +1,32 @@
-import { fsrs, type Card, type Grade } from "ts-fsrs";
+import type { Card, Grade } from "ts-fsrs";
 import type { CardFields } from "../src/contracts.ts";
-import { active, day, dayStart, settle } from "./daily.ts";
+import { advance, day, dayStart, isFirstDay, rank, readState, scheduler, type Scheduled, type Scheduler } from "../src/features/study/shared.ts";
+import { active, settle } from "./daily.ts";
 import { empty, mediaTypes } from "./reply.ts";
 
-interface Row {
-  card_id: string;
-  skill: string;
-  revision: number;
-  state_json: string;
-  due_ms: number;
-}
+export type Row = Scheduled & { skill: string; revision: number };
+export const rowFields = "card_id id,skill,revision,due_ms due,state_json state";
 
-function state(row: Row): Card {
-  const card: Card = JSON.parse(row.state_json);
-  card.due = new Date(row.due_ms);
-  if (card.last_review) card.last_review = new Date(card.last_review);
-  return card;
-}
-
-async function model(db: D1Database) {
+export async function model(db: D1Database) {
   const weights = await db.prepare("SELECT weights FROM fsrs_models WHERE version='FSRS-6' LIMIT 1").first<string>("weights");
   if (!weights) throw new Error("Missing model");
-  return fsrs({ enable_fuzz: false, request_retention: 0.85, w: JSON.parse(weights) });
+  return { weights, scheduler: scheduler(weights) };
 }
 
-function summaryQuery(db: D1Database, now:number) {
+type SavedNote = { id: string; ja: string; target: string; definition: string; audio: string; image: string; detail: string | null; analysis: string | null; written: number; first: number | null };
+
+export async function notes(db: D1Database, ids: string[]) {
+  const { results } = await db.prepare(`SELECT c.id,c.sentence ja,c.target,c.definition,
+    coalesce(c.audio_key,'') audio,coalesce(c.image_key,'') image,d.detail,a.analysis,
+    EXISTS(SELECT 1 FROM observations o,json_each(o.payload,'$.written') w WHERE o.id='generatedOrder' AND w.value=c.id) written,
+    (SELECT min(r.reviewed_ms) FROM reviews r WHERE r.card_id=c.id AND r.event_json->>'$.undone' IS NULL) first
+    FROM cards c LEFT JOIN lookup_details d ON d.id=c.id LEFT JOIN live_contexts l ON l.card_id=c.id
+    LEFT JOIN language_analysis a ON a.context_id=l.id WHERE c.id IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(ids)).all<SavedNote>();
+  return new Map(results.map(({ id, ...note }) => [id, note]));
+}
+
+export function summaryQuery(db: D1Database, now:number) {
   return db.prepare(`SELECT
     (SELECT min(due_ms) FROM schedules WHERE ${active()} AND due_ms>?) wake,
     (SELECT count(*) FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL) reviewed`).bind(now,dayStart(now));
@@ -34,63 +36,36 @@ function earlier(first: number | null, second: number | null) {
   return first && second ? Math.min(first, second) : first ?? second;
 }
 
-function spread<T extends { row: Row; fresh: boolean }>(ranked: T[], from: number) {
-  const fresh = ranked.filter(item => item.fresh).values();
-  const others = ranked.filter(item => !item.fresh).values();
-  return ranked.flatMap((_, i) => {
-    const [first, second] = (from + i) % 4 === 3 ? [fresh, others] : [others, fresh];
-    const next = first.next();
-    const { value } = next.done ? second.next() : next;
-    return value ? [value] : [];
-  });
-}
-
-async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>>) {
-  const now = new Date();
-  const { slots, wake, celebrate } = await settle(db, +now);
+async function queue(db: D1Database, scheduler: Scheduler) {
+  const now = Date.now();
+  const { slots, wake, celebrate } = await settle(db, now);
   const [rows, totals] = await db.batch<Row | {wake:number|null;reviewed:number}>([
-    db.prepare("SELECT * FROM schedules WHERE " + active() + " AND due_ms<=? ORDER BY due_ms,card_id").bind(+now),
-    summaryQuery(db,+now),
+    db.prepare("SELECT " + rowFields + " FROM schedules WHERE " + active() + " AND due_ms<=? ORDER BY due_ms,card_id").bind(now),
+    summaryQuery(db,now),
   ]);
   const summary = totals?.results[0];
   if (!summary || !("reviewed" in summary)) throw new Error("Missing totals");
-  const scored: {row:Row;score:number;fresh:boolean}[] = [];
-  for (const row of rows?.results ?? []) {
-    if (!("card_id" in row)) continue;
-    const card = state(row);
-    const score = card.state === 2 ? scheduler.get_retrievability(card, now, false) : card.state === 0 ? -1 : -2;
-    scored.push({ row, score, fresh: card.state === 0 && row.card_id.startsWith("gen-") });
-  }
-  scored.sort((a,b) => a.score - b.score);
-  const ranked = spread(scored, summary.reviewed + slots);
+  const due = (rows?.results ?? []).filter(row => "id" in row);
+  const ranked = rank(scheduler, due, now, summary.reviewed + slots);
   const stats = { ...summary, due: ranked.length, wake: earlier(summary.wake, wake), ...(celebrate ? { celebrate } : {}) };
-  const first = ranked[0]?.row;
-  if (!first) return stats;
   const window = ranked.slice(0, 24);
-  const { results } = await db.prepare(`SELECT c.id,c.sentence ja,c.target,c.definition,
-    coalesce(c.audio_key,'') audio,coalesce(c.image_key,'') image,d.detail,a.analysis,
-    EXISTS(SELECT 1 FROM observations o,json_each(o.payload,'$.written') w WHERE o.id='generatedOrder' AND w.value=c.id) written,
-    NOT EXISTS(SELECT 1 FROM reviews r WHERE r.card_id=c.id AND r.reviewed_ms<? AND r.event_json->>'$.undone' IS NULL) firstDay
-    FROM cards c LEFT JOIN lookup_details d ON d.id=c.id LEFT JOIN live_contexts l ON l.card_id=c.id
-    LEFT JOIN language_analysis a ON a.context_id=l.id WHERE c.id IN (SELECT value FROM json_each(?))`)
-    .bind(dayStart(+now), JSON.stringify(window.map(({ row }) => row.card_id))).all<{ id: string }>();
-  const notes = new Map(results.map(({ id, ...note }) => [id, note]));
+  const saved = await notes(db, window.map(({ id }) => id));
   const grades: Grade[] = [1,2,3,4];
-  const intervals = (row:Row) => grades.map(grade => +scheduler.next(state(row), now, grade).card.due - +now);
-  const note = notes.get(first.card_id);
-  const upcoming = window.slice(1).map(({ row }) => {
-    const next = notes.get(row.card_id);
-    if (!next) throw new Error("Missing card");
-    return {...next,id:row.card_id,revision:row.revision,intervals:intervals(row)};
+  const [first, ...upcoming] = window.map(row => {
+    const note = saved.get(row.id);
+    if (!note) throw new Error("Missing card");
+    const { first, ...fields } = note;
+    return {
+      id: row.id, revision: row.revision, note: { ...fields, firstDay: Number(isFirstDay(first, now)) },
+      intervals: grades.map(grade => +advance(scheduler, row, now, grade).after.due - now),
+    };
   });
-  return {
-    ...stats, note, upcoming, id:first.card_id, revision:first.revision,
-    intervals: intervals(first),
-  };
+  if (!first) return stats;
+  return { ...stats, ...first, upcoming: upcoming.map(({ note, ...card }) => ({ ...note, ...card })) };
 }
 
 export async function today(db: D1Database) {
-  return Response.json(await queue(db,await model(db)));
+  return Response.json(await queue(db,(await model(db)).scheduler));
 }
 
 export async function stats(db: D1Database) {
@@ -126,31 +101,41 @@ export async function rate(db: D1Database, request: Request) {
   if (elapsedMs !== undefined && (!Number.isInteger(elapsedMs) || elapsedMs < 0 || elapsedMs > 60000))
     return empty(400);
   if (![1,2,3,4].includes(rating) || !Number.isInteger(revision)) return empty(400);
-  const now = new Date();
-  const row = await db.prepare("SELECT * FROM schedules WHERE card_id=? AND revision=? AND " + active() + " AND due_ms<=?")
-    .bind(id,revision,+now).first<Row>();
+  const now = Date.now();
+  const row = await db.prepare("SELECT " + rowFields + " FROM schedules WHERE card_id=? AND revision=? AND " + active() + " AND due_ms<=?")
+    .bind(id,revision,now).first<Row>();
   if (!row) return empty(409);
-  const scheduler = await model(db);
-  const before = state(row);
-  const { card, log } = scheduler.next(before, now, rating);
+  const { scheduler } = await model(db);
   const eventId = crypto.randomUUID();
+  if (!await record(db, scheduler, row, { eventId, at: now, rating, elapsedMs, evidence })) return empty(409);
+  return Response.json({eventId, next:await queue(db,scheduler).catch(() => undefined)});
+}
+
+type Review = { eventId: string; at: number; rating: Grade; elapsedMs?: number | undefined; evidence?: unknown };
+
+export async function record(db: D1Database, scheduler: Scheduler, row: Row, { eventId, at, rating, elapsedMs, evidence }: Review) {
+  const { before, after, log } = advance(scheduler, row, at, rating);
+  const { id, skill, revision } = row;
   const [event, changed] = await db.batch([
     db.prepare("INSERT INTO reviews(event_id,card_id,skill,reviewed_ms,rating,event_json) SELECT ?,card_id,skill,?,?,? FROM schedules WHERE card_id=? AND skill=? AND revision=? AND suspended=0")
-      .bind(eventId,+now,rating,JSON.stringify({before,after:card,log,revision,elapsedMs,evidence}),id,row.skill,revision),
+      .bind(eventId,at,rating,JSON.stringify({before,after,log,revision,elapsedMs,evidence}),id,skill,revision),
     db.prepare("UPDATE schedules SET due_ms=?,state_json=?,revision=revision+1 WHERE card_id=? AND skill=? AND revision=? AND suspended=0")
-      .bind(+card.due,JSON.stringify(card),id,row.skill,revision),
+      .bind(+after.due,JSON.stringify(after),id,skill,revision),
   ]);
-  if (!event?.meta.changes || !changed?.meta.changes) return empty(409);
-  return Response.json({eventId, next:await queue(db,scheduler).catch(() => undefined)});
+  return !!event?.meta.changes && !!changed?.meta.changes;
 }
 
 export async function undo(db: D1Database, request: Request) {
   const { eventId } = await request.json<{eventId:string}>();
+  return empty(await revert(db, eventId) ? 204 : 409);
+}
+
+export async function revert(db: D1Database, eventId: string) {
   const event = await db.prepare("SELECT card_id,skill,event_json FROM reviews WHERE event_id=? AND seq=(SELECT max(seq) FROM reviews)")
     .bind(eventId).first<{card_id:string;skill:string;event_json:string}>();
-  if (!event) return empty(409);
+  if (!event) return false;
   const { before, revision, undone }: {before:Card;revision:number;undone?:string} = JSON.parse(event.event_json);
-  if (undone || !Number.isInteger(revision)) return empty(409);
+  if (undone || !Number.isInteger(revision)) return false;
   const marker = crypto.randomUUID();
   const [, restored] = await db.batch([
     db.prepare(`UPDATE reviews SET event_json=json_set(event_json,'$.undone',?)
@@ -161,7 +146,7 @@ export async function undo(db: D1Database, request: Request) {
       AND EXISTS (SELECT 1 FROM reviews WHERE event_id=? AND json_extract(event_json,'$.undone')=?)`)
       .bind(+new Date(before.due),JSON.stringify(before),event.card_id,event.skill,eventId,marker),
   ]);
-  return empty(restored?.meta.changes ? 204 : 409);
+  return !!restored?.meta.changes;
 }
 
 function valid(fields: CardFields) {
@@ -191,15 +176,15 @@ export async function media(db: D1Database, bucket: R2Bucket, name: string) {
 }
 
 export async function forecasts(db:D1Database,wordId:string){
-  const {results}=await db.prepare(`SELECT s.* FROM word_contexts w
+  const {results}=await db.prepare(`SELECT s.card_id id,s.skill,s.revision,s.due_ms due,s.state_json state FROM word_contexts w
     JOIN live_contexts c ON c.id=w.context_id JOIN schedules s ON s.card_id=c.card_id
     WHERE w.word_id=? AND w.position=-1 AND ${active("s")} ORDER BY s.due_ms LIMIT 10`).bind(wordId).all<Row>();
   if(!results.length)return [];
-  const scheduler=await model(db);
+  const {scheduler}=await model(db);
   const now=new Date();
   return results.flatMap(row=>{
-    const card=state(row);
+    const card=readState(row);
     if(!card.last_review||card.state!==2)return [];
-    return [{skill:row.skill,due:row.due_ms,recall:Math.round(scheduler.get_retrievability(card,now,false)*100)}];
+    return [{skill:row.skill,due:row.due,recall:Math.round(scheduler.get_retrievability(card,now,false)*100)}];
   });
 }

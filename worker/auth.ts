@@ -32,6 +32,15 @@ export async function session(request: Request, db: D1Database) {
   return !!await db.prepare("SELECT 1 FROM sessions JOIN owner USING(credential) WHERE owner.id=1 AND digest=? AND expires>?").bind(await digest(value), Date.now()).first();
 }
 
+export async function renew(request: Request, response: Response, db: D1Database) {
+  const value = read(request, sessionName);
+  if (!value) return;
+  const expires = Date.now() + lifetime * 1000;
+  const { meta } = await db.prepare("UPDATE sessions SET expires=? WHERE digest=? AND expires<?")
+    .bind(expires, await digest(value), expires - 86400000).run();
+  if (meta.changes) response.headers.append("Set-Cookie", cookie(sessionName, value, lifetime));
+}
+
 export async function logout(request: Request, db: D1Database) {
   await db.prepare("DELETE FROM sessions WHERE digest=?").bind(await digest(read(request, sessionName) ?? "")).run();
   return new Response(null, { status: 204, headers: { "Set-Cookie": cookie(sessionName, "", 0) } });
