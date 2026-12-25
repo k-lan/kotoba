@@ -4,7 +4,7 @@ export function RecentLoading() {
   return (
     <Loading className="mt-12 pb-6 sm:mt-16">
       <div className="mb-2 flex min-h-11 items-center text-sm text-subtle">最近追加したカード</div>
-      <ul className="divide-y divide-ink/10">
+      <ul>
         {["今日は雨が降っている。", "駅の付近に店が多い。", "この本はとても厚いです。"].map((text) => (
           <li key={text}>
             <div className="flex min-h-14 items-center gap-3 px-1 sm:gap-4">
@@ -25,7 +25,7 @@ export function VideosLoading() {
   return (
     <Loading className="mt-12 sm:mt-16">
       <div className="mb-2 flex min-h-11 items-center text-sm text-subtle">おすすめの動画</div>
-      <ul className="divide-y divide-ink/10">
+      <ul>
         {[0, 1, 2, 3].map((i) => (
           <li key={i} className="flex items-center gap-3 px-1 py-2.5 sm:gap-5">
             <span className="skeleton h-14 w-24 shrink-0 rounded-inner" />
