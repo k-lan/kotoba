@@ -5,6 +5,7 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 ## Sub-features
 
 - `yt-captions` shows Japanese captions over the video.
+- `yt-understood` shows how much of the video you'd understand.
 - `yt-save` records the line and saves a card.
 - `yt-undo` removes the saved card.
 - `yt-mark` changes a word's color and state with `1` to `4`.
@@ -24,6 +25,7 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 Preconditions: `open app`. Without `--live`, every YouTube address shows the sample video.
 
 - **Open.** `go https://www.youtube.com/watch?v=sample_A-12`. Add `--view youtube` to every later command except `cards`. `wait "字幕とカード" --view youtube` succeeds when the overlay is ready.
+- **Estimate.** `wait "理解" --view youtube` finds the share, its label and the number of new words beside the launcher. After about eight seconds it fades.
 - **Pick a line.** `seek 5.5 --view youtube`. `wait "駅の前で友達を待っています" --view youtube` confirms the line.
 - **Resume.** Play the video for a few seconds, then `click "今日" --role link` in the main view. `eval "document.querySelector('video').paused" --view youtube` is `true`, and 続きを見る lists Sample video at that time. Playing it with `eval` while hidden pauses it again at once. Click the row: the same video returns, still paused. Then `go https://www.youtube.com/`, `click "今日" --role link` and click the row: the address has `v=` and `t=`.
 - **Save.** `press q --view youtube`, then `press 1 --view youtube` if it asks for a word, then `wait "カードを保存しました" --view youtube`. Saving replays the line, so it takes about four seconds.

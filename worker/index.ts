@@ -13,6 +13,7 @@ import { create, dictionaryTarget, savedCards, studying, undoCreation } from "./
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, media, rate, stats, today, undo } from "./study.ts";
+import { suggestions } from "./suggestions.ts";
 import { empty, oversized, textType } from "./reply.ts";
 
 export interface Env extends Bindings {
@@ -70,6 +71,7 @@ async function route(request: Request, env: Env, guard?: Guard) {
     if (path === api.profile) return profile(DB,request);
     if (path === api.generated) return generated(env, request);
     if (path === api.deleted) return deleted(DB, request);
+    if (path === api.suggestions) return suggestions(env, request);
     if (path === api.stats) return stats(DB);
     if (path === api.today && url.searchParams.has("images")) {
       const { results } = await DB.prepare(`SELECT c.image_key name FROM schedules s JOIN cards c ON c.id=s.card_id

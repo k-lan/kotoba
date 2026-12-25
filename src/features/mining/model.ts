@@ -1,4 +1,4 @@
-import { maxClipMs, type CardDraft, type CardMedia, type CardOrigin, type SaveResult, type Token } from "../../contracts.ts";
+import { maxClipMs, type CardDraft, type CardMedia, type CardOrigin, type ReadWord, type SaveResult, type Token } from "../../contracts.ts";
 export type Cue = { start: number; end: number; text: string };
 export type Clip = { start: number; end: number; frame: number };
 export type { CardMedia as Media } from "../../contracts.ts";
@@ -23,7 +23,7 @@ export type Source = {
 
 export type Save = (draft: CardDraft) => Promise<SaveResult>;
 export type UndoCreation = (receipt: string, source?: string) => Promise<boolean>;
-export type Annotate = (tokens: readonly Token[]) => { text: string; unknown: boolean; lemma?: string; rare?: true }[];
+export type Annotate = (tokens: readonly Token[]) => ReadWord[];
 export type Selection = { source: Source; cue: Cue; following: Cue[]; time: number; target: string; unknown?: string[] };
 
 export function unknownWords(lines: readonly ReturnType<Annotate>[]) {

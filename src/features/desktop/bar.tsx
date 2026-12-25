@@ -39,8 +39,8 @@ export function useYoutube(opened: () => void) {
     page: page?.visible ? page : undefined,
     marker: window.kotoba && <div id="desktop" ref={listen} hidden={!page?.visible} />,
     progress: page?.progress,
-    open() {
-      window.kotoba?.navigate("youtube");
+    open(link?: string) {
+      window.kotoba?.navigate(link ? "open" : "youtube", link);
     },
     resume() {
       window.kotoba?.navigate("resume");

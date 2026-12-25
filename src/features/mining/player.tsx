@@ -10,7 +10,7 @@ import { useWords } from "./split.ts";
 import { readSubtitles, synchronize } from "./subtitles.ts";
 import { shortcut, typing } from "./keys.ts";
 import {
-  focusedLine, IconButton, mineLabel, PanelSwitch, PanelValue, SubtitleLine, SubtitlePanel, Transcript, useGroup,
+  focusedLine, IconButton, mineLabel, PanelSwitch, PanelValue, SubtitleLine, SubtitlePanel, Transcript, Understood, useGroup,
   useSubtitleSettings, type SubtitleOption,
 } from "./captions.tsx";
 
@@ -82,7 +82,7 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
   });
   const cues = useMemo(() => synchronize(subs.data ?? [], Number(offset) || 0, info.duration), [subs.data, info.duration, offset]);
   const texts = useMemo(() => (subs.data ?? []).map(line => line.text), [subs.data]);
-  const wordsIn = useWords(texts, cues[stopped >= 0 ? stopped : cursor.current]?.text, split, refine, annotate);
+  const { wordsIn, understanding } = useWords(texts, cues[stopped >= 0 ? stopped : cursor.current]?.text, split, refine, annotate);
   const lines = useMemo(() => cues.map(line => ({ ...line, parts: wordsIn(line.text) })), [cues, wordsIn]);
   const { current, previous, next } = stopped >= 0 && lines[stopped]
     ? { current: stopped, previous: stopped - 1, next: stopped + 1 } : cursor;
@@ -241,6 +241,7 @@ export function Player({ markWord, dictionary, file, external, annotate, split, 
         {playback.error?.message ?? (compatible ? "変換中… 数分かかることがあります。" : "再生の準備中…")}
       </div>}
       <Control id="exitMining" icon="back" label="今日に戻る" disabled={busy} onClick={leave} />
+      {understanding && <Understood {...understanding} />}
       {failed && <p id="playFailure" role="alert">再生できません。互換モードをお試しください。</p>}
       {!lines.length && status && <p id="lineHint" role="status">{status}</p>}
       {line && settings.visible && <SubtitleLine parts={line.parts} colour={!!annotate && settings.colour}

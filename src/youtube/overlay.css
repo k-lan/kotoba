@@ -52,7 +52,7 @@ p, h2 { margin: 0; }
   gap: 8px;
   pointer-events: none;
 }
-#launcher, #tools, #notice {
+#launcher, #tools, #notice, #understood {
   pointer-events: auto;
   background: #141311eb;
   color: var(--ink);
@@ -77,6 +77,18 @@ p, h2 { margin: 0; }
   opacity: 0;
   transform: scale(.9);
 }
+#understood {
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 13px;
+  animation: first-look 8s;
+  transition: opacity 180ms ease-out;
+}
+#dock[data-menu="compact"] #understood { position: absolute; top: 5px; right: 52px; max-width: calc(100% - 52px); }
+:host-context(.ytp-autohide) #understood { opacity: 0; }
+@keyframes first-look { from, to { opacity: 1; } }
 #tools {
   display: flex;
   max-width: 100%;

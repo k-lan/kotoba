@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { segmenter, type SplitLines, type Token } from "../../contracts.ts";
+import { segmenter, understand, type ReadWord, type SplitLines, type Token } from "../../contracts.ts";
 import { findNames } from "./names.ts";
 import type { Annotate } from "./model.ts";
 
@@ -8,7 +8,7 @@ const batch = 40;
 const cached = { staleTime: Infinity, gcTime: 60_000, retry: false, networkMode: "always" } satisfies { networkMode: "always"; [key: string]: unknown };
 
 function draftWords(text: string) {
-  return Array.from(segmenter.segment(text), part => ({ text: part.segment, unknown: false }));
+  return Array.from(segmenter.segment(text), (part): ReadWord => ({ text: part.segment, unknown: false }));
 }
 
 export function batches(texts: readonly string[]) {
@@ -40,7 +40,7 @@ export function useWords(texts: readonly string[], shown: string | undefined, sp
     })),
     combine: results => results.map(result => result.data),
   });
-  return useMemo(() => {
+  const wordsIn = useMemo(() => {
     const lines = new Map<string, Token[]>();
     for (const [i, group] of groups.entries()) {
       for (const [j, tokens] of (checked[i] ?? ready[i] ?? []).entries()) {
@@ -55,4 +55,10 @@ export function useWords(texts: readonly string[], shown: string | undefined, sp
       return annotate ? annotate(tokens) : tokens.map(({ word: _, ...token }) => ({ ...token, unknown: false }));
     };
   }, [groups, ready, checked, now.data, shown, annotate]);
+  const settled = drafted && spoken && !!annotate;
+  const understanding = useMemo(
+    () => settled ? understand(texts.flatMap(text => wordsIn(text).map((word): [ReadWord, number] => [word, 1]))) : undefined,
+    [settled, texts, wordsIn],
+  );
+  return { wordsIn, understanding };
 }

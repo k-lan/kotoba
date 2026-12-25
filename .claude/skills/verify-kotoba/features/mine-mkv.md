@@ -5,6 +5,7 @@ Open a video with subtitles, pick a line and save it as a card with its audio an
 ## Sub-features
 
 - `mkv-open` loads the video and subtitles.
+- `mkv-understood` shows how much of the video you'd understand.
 - `mkv-resume` keeps the video open and paused while you review.
 - `mkv-save` saves the current line with one key.
 - `mkv-undo` removes the saved card.
@@ -22,6 +23,7 @@ Open a video with subtitles, pick a line and save it as a card with its audio an
 Preconditions: `open app`. FFmpeg and ffprobe are installed.
 
 - **Open.** On 今日, `load`. The sample has four spoken lines, starting at 1, 5, 9 and 13 seconds, and a silent one at 16.
+- **Estimate.** `wait "理解"` finds the share, its label and the number of new words over the video. It fades after about eight seconds of playing and returns with the controls.
 - **Pick a line.** `seek 5.5`. `wait "駅の前で友達を待っています"` confirms the line. `snapshot` lists subtitles word by word.
 - **Resume.** `seek 9.5`, then `click "今日に戻る"`. 続きを見る lists the file at 0:09, and the top bar is at the top of the window with no gap above it. `press q` and `press Space` do nothing to the video there. `click "復習を始める"`, `press Space`, `press Space`, `press Escape`, then click the file: it is paused at 9.5 with the same line. `menu CmdOrCtrl+1` also leaves. The × beside the file closes it and the row disappears.
 - **Save.** `press q`, then `press 1` if it asks for a word, then `wait "カードを保存しました"`.
