@@ -28,6 +28,7 @@ Preconditions: a new session. The sample has 13 words. Their recordings are hums
 
 ## Gotchas
 
+- Only recordings listed in `worker/checked.ts` play. A new sample word needs its key there, or it never appears.
 - The session is silent, so real recordings always need the user's ears.
 - A word with several listed accents is left out, unless they sound the same without a particle, such as 端 (はし).
 - A click in the first quarter second after opening the page can be lost, because the page transition still covers it. `sleep 1` before `click "始める"`.

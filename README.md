@@ -166,7 +166,14 @@ Choose **発音**. Each round plays up to 20 words from your own cards. **下が
 
 A round balances the patterns, so always choosing one answer doesn't score well. Words you missed come back first, a few per round, then new words, then the ones you heard longest ago. **最近の正答率** covers the last 100 answers at that level.
 
-Questions use single words with one listed accent and a recording. Phrases such as 参考になる are left out, because the listed accent covers only their first word. The accent comes from the deck's dictionary, so a speaker sometimes says a word differently. **音声がおかしい** removes that recording and its answers from the score.
+Questions use single words with one listed accent and a recording. Phrases such as 参考になる are left out, because the listed accent covers only their first word. **音声がおかしい** removes a recording and its answers from the score.
+
+A recording plays only if `worker/checked.ts` lists it. Of 1,718 candidates in December 2026, 489 passed both checks:
+
+- **Accent.** The deck, OpenJTalk's NAIST dictionary and UniDic all give the same single accent. Any disagreement, second accent or missing entry leaves the word out.
+- **Sound.** The pitch measured in the recording fits the listed accent better than every other possible one, by a margin, and still does when the word's edges shift by a quarter beat. The fall must also show between the beats themselves.
+
+These checks are automatic. Nobody has listened to every recording, and dictionaries can share a mistake. The accents are standard Tokyo ones. Each entry is the start of the SHA-256 of `clip:drop`, so a new recording or a changed accent stays silent until it is checked and added. The list also holds the 13 sample hums.
 
 | Key | Action |
 | --- | --- |

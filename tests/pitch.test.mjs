@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { accentDrops, moraOf } from "../src/contracts.ts";
-import { chooseWords, heardWords, pitchRound, scores } from "../worker/pitch.ts";
+import { chooseWords, heardWords, pitchRound, recordingKey, scores } from "../worker/pitch.ts";
 import { ingest } from "../worker/intelligence.ts";
 import { stats } from "../worker/study.ts";
 import { database } from "./database.mjs";
@@ -66,10 +66,13 @@ test("a round reads the deck's own recordings, saved answers and skipped clips",
   DB.sql.prepare("INSERT INTO lookup_details VALUES('card',?)").run(JSON.stringify([
     [token("魚", "さかな", "h", "fish.mp3"), "が", ["の", "の"], token("食べた", "たべる", "k2", "eat.mp3", "食べる")],
     [token("魚", "さかな", "h", "fish.mp3"), token("車", "くるま", "h", "missing.mp3")],
+    [token("机", "つくえ", "h", "unchecked.mp3"), token("朝", "あさ", "a", "changed.mp3")],
   ]));
   DB.sql.prepare("INSERT INTO lookup_details VALUES('word',?)").run(JSON.stringify(["魚", "さかな", "h", "", "", ""]));
-  for (const name of ["fish.mp3", "eat.mp3"]) DB.sql.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,'pack',0,1)").run(name);
-  const round = async () => (await pitchRound(DB, post({ level: "drop" }))).json();
+  for (const name of ["fish.mp3", "eat.mp3", "unchecked.mp3", "changed.mp3"]) DB.sql.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,'pack',0,1)").run(name);
+  const checked = new Set(await Promise.all([["fish.mp3", 0], ["eat.mp3", 2], ["changed.mp3", 0]].map(([clip, drop]) => recordingKey({ clip, drop }))));
+  const round = async () => (await pitchRound(DB, post({ level: "drop" }), checked)).json();
+  assert.deepEqual((await (await pitchRound(DB, post({ level: "drop" }))).json()).words, []);
   const first = await round();
   assert.deepEqual(first.words.map(({ word, clip, drop }) => [word, clip, drop]).toSorted(), [["食べる", "eat.mp3", 2], ["魚", "fish.mp3", 0]].toSorted());
   assert.deepEqual([first.today, first.scores], [0, []]);

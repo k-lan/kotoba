@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { accentDrops, moraOf, pitchLevels, pitchShape, type PitchLevel, type PitchRound, type PitchScore, type PitchShape, type PitchWord } from "../src/contracts.ts";
+import { checkedRecordings } from "./checked.ts";
 import { dayStart } from "./daily.ts";
-import { empty } from "./reply.ts";
+import { digest, empty } from "./reply.ts";
 
 const input = z.object({ level: z.enum(pitchLevels) });
 const length = 20;
@@ -31,6 +32,13 @@ export function heardWords(recordings: Recording[]) {
     return drop === undefined || mora < 2 || phrase.test(word) ? [] : [{ word, reading, meaning: meaning?.split(" · ")[0]?.trim() ?? "", clip, drop }];
   });
   return words.filter(({ clip }) => clips.get(clip)?.size === 1);
+}
+
+export const recordingKey = async ({ clip, drop }: Pick<PitchWord, "clip" | "drop">) => (await digest(clip + ":" + drop)).slice(0, 16);
+
+export async function checkedWords(words: PitchWord[], checked: ReadonlySet<string>) {
+  const keys = await Promise.all(words.map(recordingKey));
+  return words.filter((_, i) => checked.has(keys[i] ?? ""));
 }
 
 export function chooseWords(words: PitchWord[], answers: Answer[], level: PitchLevel, count = length, random = Math.random) {
@@ -72,7 +80,7 @@ export function scores(answers: Answer[], level: PitchLevel): PitchScore[] {
   });
 }
 
-export async function pitchRound(db: D1Database, request: Request) {
+export async function pitchRound(db: D1Database, request: Request, checked = checkedRecordings) {
   const parsed = input.safeParse(await request.json());
   if (!parsed.success) return empty(400);
   const { level } = parsed.data;
@@ -92,7 +100,7 @@ export async function pitchRound(db: D1Database, request: Request) {
   ]);
   const start = dayStart(Date.now());
   const round: PitchRound = {
-    words: chooseWords(heardWords(recordings.results), answers.results, level),
+    words: chooseWords(await checkedWords(heardWords(recordings.results), checked), answers.results, level),
     today: answers.results.filter(({ at }) => at >= start).length,
     scores: scores(answers.results, level),
   };
