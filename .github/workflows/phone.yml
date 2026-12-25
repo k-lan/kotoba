@@ -56,6 +56,10 @@ jobs:
         timeout-minutes: 12
         run: |
           xcrun simctl bootstatus "$DEVICE"
+          mkdir -p "$RUNNER_TEMP/screenshots"
+          xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "$RUNNER_TEMP/screenshots/review.mp4" &
+          recorder=$!
+          trap 'kill -INT $recorder; wait $recorder || true' EXIT
           xcodebuild test-without-building -project ios/Kotoba.xcodeproj -scheme Kotoba -destination "id=$DEVICE" \
             -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -parallel-testing-enabled NO
       - name: Collect screenshots

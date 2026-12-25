@@ -65,7 +65,7 @@ import Observation
   nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
     let finished = ObjectIdentifier(player)
     Task { @MainActor in
-      guard let current = self.player, ObjectIdentifier(current) == finished else { return }
+      guard let current = self.player, ObjectIdentifier(current) == finished, !current.isPlaying else { return }
       self.isPlaying = false
       self.hasFinished = true
     }
@@ -93,7 +93,10 @@ enum Spectrum {
     let hop = max(1, Int((step * rate).rounded()))
     let frames = (samples.count + hop - 1) / hop
     guard frames > 0, let transform = vDSP.FFT(log2n: vDSP_Length(power), radix: .radix2, ofType: DSPSplitComplex.self) else { return [] }
-    let window = (0..<size).map { Float(0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(size - 1))) }
+    let turns = vDSP.ramp(withInitialValue: Float(0), increment: 2 * Float.pi / Float(size - 1), count: size)
+    let window = vDSP.add(0.5, vDSP.multiply(-0.5, vForce.cos(turns)))
+    let silence = [Float](repeating: 0, count: size)
+    let padded = silence + samples + silence
     let ranges = (0..<bands).map { band in
       let from = max(1, Int((edges[band] * Double(size) / rate).rounded()))
       return from..<min(half, max(from + 1, Int((edges[band + 1] * Double(size) / rate).rounded())))
@@ -105,21 +108,20 @@ enum Spectrum {
     var imaginary = [Float](repeating: 0, count: half)
     var energy = [Float](repeating: 0, count: half)
     for frame in 0..<frames {
-      let start = frame * hop + hop / 2 - half
-      for i in 0..<half {
-        let (even, odd) = (start + 2 * i, start + 2 * i + 1)
-        real[i] = samples.indices.contains(even) ? samples[even] * window[2 * i] : 0
-        imaginary[i] = samples.indices.contains(odd) ? samples[odd] * window[2 * i + 1] : 0
-      }
+      let start = size + frame * hop + hop / 2 - half
+      let part = vDSP.multiply(padded[start..<(start + size)], window)
       real.withUnsafeMutableBufferPointer { r in
         imaginary.withUnsafeMutableBufferPointer { i in
           var split = DSPSplitComplex(realp: r.baseAddress!, imagp: i.baseAddress!)
+          part.withUnsafeBytes {
+            vDSP_ctoz($0.bindMemory(to: DSPComplex.self).baseAddress!, 2, &split, 1, vDSP_Length(half))
+          }
           transform.forward(input: split, output: &split)
           vDSP_zvmags(&split, 1, &energy, 1, vDSP_Length(half))
         }
       }
       for (band, range) in ranges.enumerated() where !range.isEmpty {
-        let level = sqrt(energy[range].reduce(0, +) / Float(range.count)) / Float(size / 2)
+        let level = vDSP.mean(energy[range]).squareRoot() / Float(half)
         levels[frame * bands + band] = level
         peaks[band] = max(peaks[band], level)
         loudest = max(loudest, level)

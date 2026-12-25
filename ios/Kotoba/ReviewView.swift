@@ -131,6 +131,7 @@ struct ReviewView: View {
       (Text(card.before) + Text(card.word).underline(color: .oak) + Text(card.after))
         .font(.custom("HiraMinProN-W3", size: 26, relativeTo: .title))
         .lineSpacing(16)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("front")
     }
     .padding(24)
@@ -162,6 +163,7 @@ struct ReviewView: View {
         .font(.title2)
         .lineSpacing(6)
         .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier("sentence")
       VStack(spacing: 10) {
         if !card.target.isEmpty { Text(card.target).font(.largeTitle).foregroundStyle(Color.oak) }

@@ -8,8 +8,9 @@ final class ReviewTests: XCTestCase {
     continueAfterFailure = false
   }
 
-  @MainActor private func launch(_ server: String, reset: Bool = false) -> XCUIApplication {
+  @MainActor private func launch(_ server: String, reset: Bool = false, arguments: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
+    app.launchArguments = arguments
     app.launchEnvironment["KOTOBA_SERVER"] = server
     if reset { app.launchEnvironment["KOTOBA_RESET"] = "1" }
     app.launch()
@@ -44,9 +45,7 @@ final class ReviewTests: XCTestCase {
     let text = #""ja":"申し込みには下の紙を用いてください。","target":"用いる""#
     try await post("/api/edit", "{\"id\":\"gen-sample3\",\"before\":{" + text + #","definition":"もちいる\nto use; to make use of"},"after":{"# + text
       + #","definition":"もちいる\n日本語[にほんご]の説明[せつめい]です。\nto use; to make use of"}}"#)
-    XCUIDevice.shared.appearance = .dark
-    defer { XCUIDevice.shared.appearance = .light }
-    let app = launch(sample, reset: true)
+    let app = launch(sample, reset: true, arguments: ["-appearance", "dark"])
     XCTAssertTrue(app.buttons["復習を始める"].waitForExistence(timeout: 30))
     shot("dark-home")
     app.buttons["復習を始める"].tap()
@@ -90,15 +89,12 @@ final class ReviewTests: XCTestCase {
     for due in stride(from: 5, to: 0, by: -1) {
       XCTAssertTrue(title(app, due))
       let hidden = app.otherElements["listening"].exists
-      if hidden { try await Task.sleep(for: .milliseconds(400)) }
       if fronts == 0 || hidden { shot(hidden ? "front-listening-\(due)" : "front-text-\(due)") }
       fronts += 1
       tap(app)
       XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
       if due == 5 || hidden {
         shot("answer-\(due)")
-        try await Task.sleep(for: .milliseconds(500))
-        shot("answer-later-\(due)")
       }
       if due == 4 {
         tap(app, left: true)

@@ -24,6 +24,7 @@ struct Japanese: View {
       RubyText(parts: parts, size: size)
     } else {
       Text(parts.map(\.text).joined()).font(.system(size: size)).lineSpacing(size * 0.3).multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
   }
 }
