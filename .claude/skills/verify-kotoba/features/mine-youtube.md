@@ -25,7 +25,7 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 Preconditions: `open app`. Without `--live`, every YouTube address shows the sample video.
 
 - **Open.** `go https://www.youtube.com/watch?v=sample_A-12`. Add `--view youtube` to every later command except `cards`. `wait "字幕とカード" --view youtube` succeeds when the overlay is ready.
-- **Estimate.** `wait "理解" --view youtube` finds the share, its label and the number of new words beside the launcher. After about eight seconds it fades.
+- **Estimate.** `wait "理解" --view youtube` finds the share, its label and the number of new words beside the launcher. It hides with YouTube's own controls once eight seconds have passed. The stand-in page never hides its controls, so run `eval "document.querySelector('#movie_player').classList.add('ytp-autohide')" --view youtube` and it goes. Remove the class afterwards.
 - **Pick a line.** `seek 5.5 --view youtube`. `wait "駅の前で友達を待っています" --view youtube` confirms the line.
 - **Resume.** Play the video for a few seconds, then `click "今日" --role link` in the main view. `eval "document.querySelector('video').paused" --view youtube` is `true`, and 続きを見る lists Sample video at that time. Playing it with `eval` while hidden pauses it again at once. Click the row: the same video returns, still paused. Then `go https://www.youtube.com/`, `click "今日" --role link` and click the row: the address has `v=` and `t=`.
 - **Save.** `press q --view youtube`, then `press 1 --view youtube` if it asks for a word, then `wait "カードを保存しました" --view youtube`. Saving replays the line, so it takes about four seconds.
@@ -39,7 +39,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Rare words.** `seek 16.5 --view youtube`, then `shot`: 文字起こし is oak and 内容 is green, in the line and in the transcript.
 - **Time.** Play the video for over 70 seconds, looping it with `seek 0 --view youtube` if it ends. `seek` pauses the video and Space doesn't play the stand-in, so resume with `eval "document.querySelector('video').play()" --view youtube`. Then `eval "fetch('/api/stats',{method:'POST'}).then(r=>r.json()).then(d=>d.at(-1))"` in the main view shows `watching` near 60000. Pause, click a word, leave it open for a few seconds and wait for the next minute: `mining` rises. Paused with nothing open adds nothing.
 - **Edit.** `press e --view youtube` opens the editor. `tap 30,300 --view youtube`, in the gray area, closes it and the video stays paused.
-- **Transcript.** `press g --view youtube` shows all five lines.
+- **Transcript.** `press g --view youtube` shows all seven lines.
 - **Fades.** At `--size 780x560`, with the transcript open, `shot` shows its lines fading into the panel edge instead of being cut off.
 - **Kept captions.** With `--live`, open a video that has Japanese captions. Within about ten seconds `captions/<video id>.json` in that copy's data folder holds `title`, `automatic`, `cues` and `savedMs`. Without `--live` nothing is saved, because the sample video isn't on YouTube.
 - **Proof.** `shot youtube-saved --view youtube`.
@@ -47,8 +47,9 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 ## Gotchas
 
 - In the transcript, a click on a word shows its meaning. Only the time beside it jumps. `click` hits the middle of the line, so to jump, click the line, `press Escape`, then `press Enter`.
+- The estimate needs at least 50 words of subtitles, so a very short video shows none.
 - With no caption on screen, `q` opens the editor on the last five seconds instead of saving.
-- Leave the sample before 7 seconds to see it under 続きを見る. A video within ten seconds of its end counts as finished.
+- Leave the sample before 13 seconds to see it under 続きを見る. A video within ten seconds of its end counts as finished.
 - The stand-in page ignores `t=` and starts at 0:00.
 - The stand-in page has no YouTube controls, ads or navigation. Use `--live` for those, and say so in the report.
 - Captions come from a fake yt-dlp unless `--live` is set.

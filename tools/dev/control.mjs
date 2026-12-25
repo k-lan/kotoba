@@ -21,7 +21,7 @@ const help = `Drive the real app with sample data. One session per checkout stay
   ./run control press <key>           q, Space, Escape, ArrowRight, Mod+z
   ./run control menu <item>           Choose an app menu item by label or shortcut: 今日, CmdOrCtrl+1 (app)
   ./run control go <path or URL>      /words, /review, or a YouTube link (app)
-  ./run control load [file]           Open a video from 今日. Defaults to the 17-second sample
+  ./run control load [file]           Open a video from 今日. Defaults to the 23-second sample
   ./run control wait "<text>"         Wait up to 15 seconds for text to appear
   ./run control seek <seconds>        Move the video, then pause
   ./run control cards                 Mined cards as stored in the library
