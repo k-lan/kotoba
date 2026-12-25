@@ -14,7 +14,7 @@ import { Japanese } from "../../words.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
 interface Props {
-  note: (Fields & { detail?: string | null; analysis?: string | null; written?: number }) | undefined;
+  note: (Fields & { detail?: string | null; analysis?: string | null; written?: number; firstDay?: number }) | undefined;
   audio: File | null | undefined;
   image: File | null | undefined;
   imagePending: boolean;
@@ -398,7 +398,9 @@ export function Review({
       {actions && (
         <footer className="ui-enter flex w-full shrink-0 justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <div id="generatedActions" className="flex gap-1">
-            <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => actions("known"))}>知っている</Button>
+            {!!note?.firstDay && (
+              <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => actions("known"))}>知っている</Button>
+            )}
             <Button variant="ghost" size="sm" disabled={saving} onClick={() => leave(() => actions("reject"))}>却下</Button>
           </div>
         </footer>
