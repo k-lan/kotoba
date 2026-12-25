@@ -59,6 +59,8 @@ The app builds from its own copy of the repository in `~/Library/Application Sup
 
 ### Building by hand
 
+The icon is こ, drawn in three files because each place crops it differently: `tools/desktop/icon.svg` for the Mac app, `tools/icons/favicon.svg` for browser tabs and `tools/icons/phone.svg` for the phone home screen. The build turns the last two into `/favicon.ico` and `/apple-touch-icon.png`, which load without signing in. Don't link them from `src/index.html`: installed Mac apps reject a hosted interface that links anything except its scripts and styles.
+
 Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker outputs, the local dictionary cache under `.build/`, and generated Cloudflare output and types. This leaves dependencies, local extensions, private data and the installed app in place. Run `pnpm check` again before a prebuilt deployment.
 
 `./run desktop` and the packaged app use the live library at `https://fluffest.com`. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.
@@ -426,8 +428,8 @@ The bands follow [a study of second-language viewing](https://www.cambridge.org/
 
 **おすすめの動画** suggests YouTube videos, anime, drama and films. Those that are ちょうどいい come first, ordered by what you chose with **好き**, then by rating and fit. **好き** also brings in similar titles. **興味なし** hides a title. Open a row for its most frequent new words. Only YouTube videos have **見る**.
 
-- **Source:** titles, covers and word counts come from [Jiten](https://jiten.moe), under CC BY-SA 4.0. No key is needed. Requests contain nothing about you: the comparison with your words happens in the app.
-- **Limits:** Jiten allows 50 titles a day without an account and forbids bulk copying. The hourly timer adds up to six titles a run until there are 24, then one. A full list of 100 replaces its oldest title every six hours. If Jiten fails, the list stays as it is until the next hour.
+- **Source:** titles, covers and word counts come from [Jiten](https://jiten.moe), under CC BY-SA 4.0. No key is needed. Word lists come 200 words at a time from the vocabulary address in [Jiten's API guide](https://jiten.moe/guides/using-the-api), because Jiten refuses its deck downloads (HTTP 418) from Cloudflare Workers. Don't work around a refusal: read [what Jiten allows](https://jiten.moe/guides/api-and-scraping) or ask on its Discord. Requests contain nothing about you: the comparison with your words happens in the app.
+- **Limits:** Jiten allows 50 titles a day and 120 requests a minute without an account, and forbids bulk copying. Requests are at least 0.75 seconds apart. The hourly timer adds up to six titles a run until there are 24, then one. A full list of 100 replaces its oldest title every six hours. If Jiten fails, the list stays as it is until the next hour.
 - **Storage:** the list is `suggestions/shelf.json` in R2, with covers under `suggestions/cover/`. Choices are `suggestionChoice` rows in `observations`. No migration is needed. Previews have no timer, so the section stays hidden there.
 - **Code:** `worker/suggestions.ts` collects titles and `src/features/suggestions` ranks them.
 

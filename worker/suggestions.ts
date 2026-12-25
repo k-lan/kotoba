@@ -10,6 +10,7 @@ const types = { anime: 1, drama: 2, film: 3, youtube: 11 } satisfies Record<Vide
 const room = { youtube: 48, anime: 20, drama: 16, film: 16 } satisfies Record<VideoKind, number>;
 const shelfKey = "suggestions/shelf.json";
 const firstName = 5000000;
+const pageSize = 200;
 const refreshMs = 6 * 3600000;
 
 const deck = z.object({
@@ -24,17 +25,20 @@ const page = z.object({ data: z.array(deck) });
 const detail = z.object({ data: z.object({ mainDeck: deck, subDecks: z.array(deck).nullish() }) });
 const similar = z.array(z.object({ deck: z.object({ deckId: z.number(), mediaType: z.number() }) }));
 
-const field = '"([^"]*(?:""[^"]*)*)"';
-const other = field.replace("([^", "(?:[^");
-const row = new RegExp("^" + [field, other, other, '"(\\d+)"', other, other, other, other, '"(\\d+)"'].join(",") + "\\r?$", "gm");
+const vocabulary = z.object({
+  totalItems: z.number(),
+  data: z.object({ words: z.array(z.object({ wordId: z.number(), mainReading: z.object({ text: z.string() }), occurrences: z.number() })) }),
+});
+type Entry = z.infer<typeof vocabulary>["data"]["words"][number];
 
-export function countWords(csv: string) {
+export function countWords(entries: readonly Entry[]) {
   const counts = new Map<number, string[]>();
-  for (const [, word = "", count, entry] of csv.matchAll(row)) {
-    if (!word || /\s/.test(word) || Number(entry) >= firstName) continue;
-    const words = counts.get(Number(count)) ?? [];
+  for (const { wordId, mainReading, occurrences } of entries) {
+    const word = mainReading.text.replace(/\[[^\]]*\]/g, "");
+    if (!word || /\s/.test(word) || wordId >= firstName) continue;
+    const words = counts.get(occurrences) ?? [];
     words.push(word);
-    counts.set(Number(count), words);
+    counts.set(occurrences, words);
   }
   return [...counts].sort(([a], [b]) => b - a).map(([count, words]): [number, string] => [count, words.join(" ")]);
 }
@@ -53,10 +57,30 @@ async function choices(db: D1Database) {
   return new Map([...latest].flatMap(([id, choice]): [string, SuggestionChoice][] => choice ? [[id, choice]] : []));
 }
 
-async function ask(send: typeof fetch, path: string, init: RequestInit = {}) {
-  const response = await send(site + path, { redirect: "manual", signal: AbortSignal.timeout(30000), ...init });
-  if (!response.ok) throw new Error("Jiten HTTP " + response.status);
+async function ask(send: typeof fetch, path: string) {
+  const response = await send(site + path, { redirect: "manual", signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(`Jiten HTTP ${response.status} for ${path}: ${(await response.text()).slice(0, 300)}`);
   return response;
+}
+
+function paced(send: typeof fetch, gapMs: number): typeof fetch {
+  let ready = 0;
+  return async (...input) => {
+    const wait = ready - Date.now();
+    ready = Math.max(ready, Date.now()) + gapMs;
+    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+    return send(...input);
+  };
+}
+
+async function wordsOf(send: typeof fetch, id: number) {
+  const entries = new Map<string, Entry>();
+  for (let offset = 0, total = 1; offset < total; offset += pageSize) {
+    const { totalItems, data } = vocabulary.parse(await (await ask(send, `${id}/vocabulary?sortBy=deckFreq&limit=${pageSize}&offset=${offset}`)).json());
+    for (const entry of data.words) entries.set(entry.wordId + " " + entry.mainReading.text, entry);
+    total = totalItems;
+  }
+  return countWords([...entries.values()]);
 }
 
 async function candidate(send: typeof fetch, shelf: Shelf, kind: VideoKind): Promise<{ item: Deck; channel?: Deck } | undefined> {
@@ -100,11 +124,7 @@ async function candidate(send: typeof fetch, shelf: Shelf, kind: VideoKind): Pro
 async function fetchVideo(send: typeof fetch, bucket: R2Bucket, { item, channel }: { item: Deck; channel?: Deck }): Promise<SuggestedVideo | undefined> {
   const kind = videoKinds.find(name => types[name] === item.mediaType);
   if (!kind) return;
-  const list = await ask(send, item.deckId + "/download", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ format: 2, downloadType: 1, order: 3, excludeExampleSentences: true }),
-  });
-  const words = countWords(await list.text());
+  const words = await wordsOf(send, item.deckId);
   if (words.reduce((sum, [count, text]) => sum + count * text.split(" ").length, 0) < 200) return;
   const cover = await send(`https://cdn.jiten.moe/${item.deckId}/cover.jpg`, { redirect: "manual", signal: AbortSignal.timeout(15000) }).catch(() => undefined);
   if (cover?.ok) await bucket.put("suggestions/cover/" + item.deckId, await cover.arrayBuffer());
@@ -121,7 +141,8 @@ async function fetchVideo(send: typeof fetch, bucket: R2Bucket, { item, channel 
   };
 }
 
-export async function gather({ DB, MEDIA }: Store, send: typeof fetch = (...input) => fetch(...input), now = Date.now()) {
+export async function gather({ DB, MEDIA }: Store, request: typeof fetch = (...input) => fetch(...input), now = Date.now(), gapMs = 750) {
+  const send = paced(request, gapMs);
   const [shelf, chosen] = await Promise.all([read(MEDIA), choices(DB)]);
   const hidden = ({ id }: { id: number }) => chosen.get(String(id)) === "hide";
   const before = shelf.videos.length;
@@ -149,8 +170,8 @@ export async function gather({ DB, MEDIA }: Store, send: typeof fetch = (...inpu
       const found = kind && await candidate(send, shelf, kind);
       changed = true;
       if (!found) continue;
-      shelf.seen.push(found.item.deckId);
       const video = await fetchVideo(send, MEDIA, found);
+      shelf.seen.push(found.item.deckId);
       if (video) shelf.videos.push(video);
     }
   } catch (error) {
