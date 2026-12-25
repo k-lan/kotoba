@@ -105,7 +105,7 @@ export default function Videos({ annotate, watch, loading }: {
       </div>
       {expanded && <Choices label="種類" value={kind} options={filters} className="mb-3 flex flex-wrap gap-1" onChange={(next) => smoothly(() => show(next))} />}
       {choice.isError && <p role="alert" className="mb-2 text-sm text-danger">保存できませんでした。もう一度お試しください。</p>}
-      <ul className="divide-y divide-ink/10">
+      <ul>
         {matching.slice(0, expanded ? many : few).map((video) => {
           const open = selected === video.id;
           return (
