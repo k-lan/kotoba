@@ -240,7 +240,7 @@ async function start() {
     { label: "ファイル", submenu: [{ role: "close" }] },
     { role: "editMenu" },
     { label: "表示", submenu: [
-      ...[["今日", "/"], ["単語帳", "/words"]].map(([label, to], i) => ({
+      ...[["今日", "/"], ["単語帳", "/words"], ["発音", "/pitch"]].map(([label, to], i) => ({
         label, accelerator: "CmdOrCtrl+" + (i + 1), click: () => { if (!login) local.send("tab", to); },
       })),
       { role: "togglefullscreen" },

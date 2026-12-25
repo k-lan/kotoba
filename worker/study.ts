@@ -96,7 +96,7 @@ export async function today(db: D1Database) {
 export async function stats(db: D1Database) {
   const start = dayStart(Date.now())-6*day;
   type Reviewed = {day:number;total:number;again:number;elapsed:number;timed:number};
-  type Studied = {day:number;watching:number|null;mining:number|null;dictionary:number|null};
+  type Studied = {day:number;watching:number|null;mining:number|null;dictionary:number|null;pitch:number|null};
   const [reviews, activity] = await db.batch<Reviewed | Studied>([
     db.prepare(`SELECT CAST((reviewed_ms-?)/86400000 AS INTEGER) AS day,count(*) AS total,sum(rating=1) AS again,
       sum(CASE WHEN duration>0 THEN min(duration,60000) ELSE 0 END) AS elapsed,
@@ -104,18 +104,19 @@ export async function stats(db: D1Database) {
       FROM (SELECT reviewed_ms,rating,CAST(coalesce(event_json->>'$.elapsedMs',event_json->>'$.time') AS INTEGER) AS duration
       FROM reviews WHERE reviewed_ms>=? AND json_extract(event_json,'$.undone') IS NULL) GROUP BY day`).bind(start,start),
     db.prepare(`SELECT CAST((at_ms-?)/86400000 AS INTEGER) AS day,sum(CASE WHEN activity='watching' THEN ms END) AS watching,
-      sum(CASE WHEN activity='mining' THEN ms END) AS mining,sum(CASE WHEN kind='dictionaryTime' THEN ms END) AS dictionary
+      sum(CASE WHEN activity='mining' THEN ms END) AS mining,sum(CASE WHEN kind='dictionaryTime' THEN ms END) AS dictionary,
+      sum(CASE WHEN kind='pitch' THEN ms END) AS pitch
       FROM (SELECT at_ms,kind,CASE kind WHEN 'time' THEN payload->>'$.activity' END AS activity,
-        max(0,min(CAST(payload->>'$.durationMs' AS INTEGER),CASE kind WHEN 'time' THEN 120000 ELSE 300000 END)) AS ms
-      FROM observations WHERE kind IN ('time','dictionaryTime') AND at_ms>=?) GROUP BY day`).bind(start,start),
+        max(0,min(CAST(payload->>'$.durationMs' AS INTEGER),CASE kind WHEN 'time' THEN 120000 WHEN 'pitch' THEN 60000 ELSE 300000 END)) AS ms
+      FROM observations WHERE kind IN ('time','dictionaryTime','pitch') AND at_ms>=?) GROUP BY day`).bind(start,start),
   ]);
   return Response.json(Array.from({length:7}, (_,i) => {
     const date = new Date(start+i*day+32400000).toISOString().slice(5,10);
-    const empty = {total:0,again:0,elapsed:0,timed:0,watching:0,mining:0,dictionary:0};
+    const empty = {total:0,again:0,elapsed:0,timed:0,watching:0,mining:0,dictionary:0,pitch:0};
     const reviewed = reviews?.results.find(row => row.day === i);
     const studied = activity?.results.find(row => row.day === i);
     const times = studied && "watching" in studied
-      ? {watching:studied.watching ?? 0,mining:studied.mining ?? 0,dictionary:studied.dictionary ?? 0} : {};
+      ? {watching:studied.watching ?? 0,mining:studied.mining ?? 0,dictionary:studied.dictionary ?? 0,pitch:studied.pitch ?? 0} : {};
     return {...empty,...reviewed,...times,day:date};
   }));
 }

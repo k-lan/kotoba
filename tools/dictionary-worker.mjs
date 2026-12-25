@@ -69,7 +69,7 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (request.mode === "navigate" && ["/", "/words", "/review", "/mine"].includes(url.pathname)) {
+  if (request.mode === "navigate" && ["/", "/words", "/review", "/mine", "/pitch"].includes(url.pathname)) {
     event.respondWith(fetch(request).catch(() => new Response(SHELL, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",

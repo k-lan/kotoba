@@ -1,5 +1,6 @@
 import { renderIcon, siteIcons } from "./tools/icons.mjs";
 import { dictionary, dictionaryPieces } from "./tools/dictionary.mjs";
+import { pairClips } from "./tools/pair-clips.mjs";
 import { recoverableImports } from "./tools/imports.mjs";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -18,7 +19,7 @@ export default async ({mode, command}) => {
     },
     optimizeDeps: { exclude: ["@johnmorrisdotca/jisho"] },
     build: { modulePreload:false, reportCompressedSize:false, outDir:"../.build/web",emptyOutDir:true },
-    plugins: [tailwindcss(), siteIcons(), dictionary(), dictionaryPieces(), recoverableImports(), {name:"dev-study",apply:"serve",async configureServer(server) {
+    plugins: [tailwindcss(), siteIcons(), dictionary(), dictionaryPieces(), pairClips(), recoverableImports(), {name:"dev-study",apply:"serve",async configureServer(server) {
       const { devStudy } = await import("./tools/dev/study.mjs");
       await devStudy(server);
     }}],

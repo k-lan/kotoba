@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { BookOpenIcon } from "@phosphor-icons/react/BookOpen";
 import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
-import { skillName, type Insight, type WordDetail } from "../../contracts.ts";
+import { accentDrops, skillName, type Insight, type WordDetail } from "../../contracts.ts";
 import { Button, smoothly, WordPopover } from "../../ui.tsx";
-import { Japanese, useWordMeaning, WordCard } from "../../words.tsx";
+import { Japanese, PitchLine, useWordMeaning, WordCard } from "../../words.tsx";
 
 interface Actions {
   dictionary: (term: string) => void;
@@ -13,49 +13,16 @@ interface Actions {
 }
 
 function Pitch({ reading, accent }: { reading: string; accent: string }) {
-  const mora = reading.match(/[ぁ-ゖァ-ヺー][ゃゅょャュョァィゥェォ]?/gu) ?? [];
-  const patterns = new Set<number>();
-  for (const tag of accent.split(",")) {
-    const drop =
-      tag === "h"
-        ? 0
-        : tag === "a"
-          ? 1
-          : tag === "o"
-            ? mora.length
-            : /^[kn]\d+$/.test(tag)
-              ? Number(tag.slice(1))
-              : -1;
-    if (drop >= 0 && drop <= mora.length) patterns.add(drop);
-  }
-  if (!patterns.size || mora.join("") !== reading) return <span>{reading}</span>;
-  return (
-    <>
-      {Array.from(patterns, (drop) => (
-        <span key={drop} className="flex items-center gap-2 text-lg">
-          <span>
-            {mora.map((part, i) => {
-              const high = drop === 1 ? i === 0 : i > 0 && (!drop || i < drop);
-              return (
-                <span
-                  key={i}
-                  className={high ? "border-t-2 border-oak" : "border-b-2 border-oak/50"}
-                >
-                  {part}
-                </span>
-              );
-            })}
-          </span>
-          <span
-            className="rounded-full bg-oak/10 px-2 font-sans text-xs text-oak"
-            aria-label={"アクセント型 " + drop}
-          >
-            {drop}
-          </span>
-        </span>
-      ))}
-    </>
-  );
+  const drops = accentDrops(reading, accent);
+  if (!drops.length) return <span>{reading}</span>;
+  return drops.map((drop) => (
+    <span key={drop} className="flex items-center gap-2 text-lg">
+      <PitchLine reading={reading} drop={drop} />
+      <span className="rounded-full bg-oak/10 px-2 font-sans text-xs text-oak" aria-label={"アクセント型 " + drop}>
+        {drop}
+      </span>
+    </span>
+  ));
 }
 
 export function Lookup({

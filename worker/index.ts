@@ -11,6 +11,7 @@ import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
 import { create, dictionaryTarget, savedCards, studying, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
+import { pairClip, pitchHistory } from "./pitch.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, media, rate, stats, today, undo } from "./study.ts";
 import { suggestions } from "./suggestions.ts";
@@ -70,6 +71,7 @@ async function route(request: Request, env: Env, guard?: Guard) {
       return expressions(DB, request, translationModel({ ...env, ANTHROPIC_API_KEY: await readKey(env, "ANTHROPIC_KEY") }));
     if (path === api.dictionary) return dictionaryHistory(DB);
     if (path === api.events) return ingest(DB,request);
+    if (path === api.pitch) return pitchHistory(DB);
     if (path === api.examples) return examples(DB, request);
     if (path === api.word) return insight(DB,request);
     if (path === api.progress) return progress(DB);
@@ -91,7 +93,10 @@ async function route(request: Request, env: Env, guard?: Guard) {
     if (path === api.edit) return edit(DB,request);
     if (path === api.undo) return undo(DB,request);
     if (path === api.rate) return rate(DB,request);
-    if (path === api.media) return media(DB,MEDIA,url.searchParams.get("name") ?? "");
+    if (path === api.media) {
+      const name = url.searchParams.get("name") ?? "";
+      return name.startsWith("pairs/") ? pairClip(ASSETS, name, request.url) : media(DB,MEDIA,name);
+    }
     if (path === api.wordChoice) return chooseWord(DB, request, async term =>
       ASSETS ? (await dictionaryTarget(term, ASSETS, request.url))?.hit[2] ?? "" : "");
     if (path === api.words) {

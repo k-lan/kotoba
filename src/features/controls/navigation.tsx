@@ -6,6 +6,7 @@ import { NavigationMenu } from "radix-ui";
 const destinations = [
   { to: "/", label: "今日", id: "today" },
   { to: "/words", label: "単語帳", id: "language" },
+  { to: "/pitch", label: "発音", id: "pitch" },
 ];
 
 export function Navigation({
