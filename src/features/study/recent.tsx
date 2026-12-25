@@ -63,7 +63,7 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
           </Button>
         )}
       </div>
-      <ul className="divide-y divide-ink/10">
+      <ul>
         {(expanded ? items : items.slice(0, 3)).map((card, i) => {
           const youtube = card.source.startsWith("youtube:");
           const Icon = youtube ? YoutubeLogoIcon : card.source === "mkv" ? FilmStripIcon : PencilSimpleIcon;
