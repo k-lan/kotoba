@@ -291,5 +291,10 @@ private struct SeekBar: View {
     .accessibilityElement()
     .accessibilityLabel("音声の再生位置")
     .accessibilityValue(Text(player.fraction, format: .percent.precision(.fractionLength(0))))
+    .accessibilityAdjustableAction { direction in
+      let next = player.fraction + (direction == .increment ? 0.1 : -0.1)
+      seeked()
+      player.play(from: next)
+    }
   }
 }
