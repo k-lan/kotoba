@@ -181,8 +181,8 @@ export function flip() {
   shown = true;
 }
 
-function act(event: PhoneEvent, card: PhoneCard) {
-  const entry: Entry = { event, at: Date.now(), card };
+function act(event: PhoneEvent, card: PhoneCard, at: number) {
+  const entry: Entry = { event, at, card };
   apply(entry);
   saved.entries.push(entry);
   saved.last = entry;
@@ -196,12 +196,12 @@ export function grade(correct: boolean) {
   act({
     kind: "grade", eventId: newId(), id: card.id, at: now, rating: correct ? 3 : 1, elapsedMs: timer.finish(),
     evidence: { ...attempt, lookups: 0, ended: now, session, device: "phone" },
-  }, card);
+  }, card, now);
 }
 
 export function remove(removal: PhoneRemoval) {
   const card = current === undefined ? undefined : cards.get(current);
-  if (card && shown) act({ kind: "remove", eventId: newId(), id: card.id, removal }, card);
+  if (card && shown) act({ kind: "remove", eventId: newId(), id: card.id, removal }, card, Date.now());
 }
 
 export function undo() {
