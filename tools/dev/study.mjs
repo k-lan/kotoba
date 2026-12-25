@@ -13,7 +13,7 @@ import { memoryD1 } from "./d1.mjs";
 import { answer } from "./http.mjs";
 import { headwords } from "../headwords.mjs";
 import { shards } from "../dictionary.mjs";
-import { lines, picture, speech } from "./media.mjs";
+import { hum, lines, picture, speech, spoken } from "./media.mjs";
 
 const stored = { ANTHROPIC_API_KEY: "ANTHROPIC_KEY", AZURE_SPEECH_KEY: "AZURE_KEY" };
 
@@ -115,6 +115,17 @@ async function sharedStudy() {
   };
 }
 
+function pronounced({ DB, MEDIA }) {
+  const tokens = spoken.map(([word, reading, accent, meaning], i) => {
+    const clip = "spoken" + i + ".wav";
+    const audio = hum(reading, accent);
+    MEDIA.put("v1/spoken/" + i, audio);
+    DB.sql.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,0,?)").run(clip, "spoken/" + i, audio.length);
+    return [word, reading, accent, meaning, clip, ""];
+  });
+  DB.sql.prepare("INSERT INTO lookup_details VALUES('spoken',?)").run(JSON.stringify([tokens, []]));
+}
+
 async function listening(fixture) {
   for (const [i, { text, target, definition }] of lines.slice(0, 3).entries()) {
     const form = new FormData();
@@ -153,6 +164,7 @@ function library(study, guarded) {
 export async function sampleLibrary(modelConfig = {}) {
   const fixture = studyFixture({ sample: true, modelConfig, assets: dictionaryAssets() });
   await listening(fixture);
+  pronounced(fixture);
   return library(fixture, url => url.startsWith(api.expressions) && modelConfig.ANTHROPIC_API_KEY);
 }
 

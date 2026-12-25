@@ -46,7 +46,7 @@ export const generate = (action: GeneratedAction) => post(api.generated, JSON.st
 
 export const changeDeleted = (action: DeletedAction) => post(api.deleted, JSON.stringify(action));
 
-export type Day = { day: string; total: number; again: number; elapsed: number; timed: number; watching: number; mining: number; dictionary: number };
+export type Day = { day: string; total: number; again: number; elapsed: number; timed: number; watching: number; mining: number; dictionary: number; pitch: number };
 
 export const statsQuery = queryOptions({
   queryKey: ["stats"],

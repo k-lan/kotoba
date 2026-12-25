@@ -33,7 +33,7 @@ export function StatsLoading() {
             </div>
           ))}
         </div>
-        {["視聴", "復習", "採集", "辞書"].map((label) => (
+        {["視聴", "復習", "採集", "辞書", "発音"].map((label) => (
           <div key={label} className="mt-3 grid grid-cols-[52px_1fr_84px] items-center gap-2 text-right tabular-nums">
             {label}
             <span className="h-2 rounded-full bg-track" />

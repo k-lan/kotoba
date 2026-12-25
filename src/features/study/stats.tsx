@@ -15,8 +15,8 @@ function summarize(days: Day[]) {
   };
 }
 
-const activities: [label: string, key: "watching" | "elapsed" | "mining" | "dictionary"][] = [
-  ["視聴", "watching"], ["復習", "elapsed"], ["採集", "mining"], ["辞書", "dictionary"],
+const activities: [label: string, key: "watching" | "elapsed" | "mining" | "dictionary" | "pitch"][] = [
+  ["視聴", "watching"], ["復習", "elapsed"], ["採集", "mining"], ["辞書", "dictionary"], ["発音", "pitch"],
 ];
 
 function duration(ms: number) {

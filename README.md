@@ -7,6 +7,7 @@ A single-owner Japanese review app. A Cloudflare Worker serves the passkey-prote
 - **今日** shows the cards left today, the past week and recent cards. Open a recent card to see its sentence, image and audio. Active sessions keep dictionary and vocabulary lookups in dialogs so the current card stays in place.
 - The Mac app adds quick links to **今日**: **YouTube**, **動画ファイル** for an MKV and **手入力でカードを作る**. Leaving a video for reviews or 単語帳 pauses it, and **続きを見る** returns to the same moment. New video cards store the clip time and source type. MKV names and file paths stay on the device.
 - **単語帳** holds the vocabulary list, with the dictionary one tap away. The large **語彙** and **言えなかった表現** counts above the list switch between your words and missed expressions. The search field in the header filters it from any page. **単語帳のみ** limits results to your own words. It starts on when you search from 単語帳 and off when you search from another page. The list shows 50 words a page. **未習得**, **学習中** and **習得済み** filter by estimated knowledge. **習熟度** filters by review performance. **言えなかった表現** saves an English prompt, context and notes independently of the review queue. Request Japanese suggestions when you want them.
+- **発音** trains your ear for [pitch accent](#pitch-accent).
 - **メニュー** holds statistics, including [study time](#study-time), the audio-first setting, the appearance (system, light or dark) and sign-out.
 
 ## Development
@@ -63,7 +64,7 @@ Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker
 
 Choose **ブラウザでログイン**, then **復習アプリにログイン** in the system browser and confirm your existing passkey. Electron requests a challenge from `/auth` and opens `/desktop`. The browser returns the signed response to a temporary loopback listener on this Mac. The listener closes after one response or three minutes. Only the dedicated study session receives the desktop cookie. Use **メニュー → ログアウト** to end that session. Your browser and YouTube sign-ins are separate.
 
-- **⌘1** and **⌘2** open 今日 and 単語帳. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
+- **⌘1**, **⌘2** and **⌘3** open 今日, 単語帳 and 発音. The app reads selected MKVs in place, prepares a temporary MP4, and streams it locally. Install FFmpeg and ffprobe for video files.
 - Choose **YouTube** on 今日. The tabs and word search stay on top. Opening 今日 or 単語帳 pauses the video, and **YouTube** returns to it. The app keeps the last video's ID, title and time in `watching.json` in its support folder on this Mac, so **続きを見る** works after quitting too. A video within ten seconds of its end is forgotten. An MKV stays open until you close it in **続きを見る**, open another or quit. Find videos with YouTube's own search or the signed-in account's history. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the top bar for mining controls. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザで開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
 - The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves bundled assets and local video on a private protocol. It forwards only approved study requests. YouTube runs in a separate sandboxed view.
 
@@ -122,7 +123,7 @@ These are best-effort activity records. They never assign grades, mark a word kn
 
 ### Study time
 
-**メニュー → 統計** shows today's study time, the last seven days and the split between 視聴, 復習, 採集 and 辞書. Days start at 04:00 Japan time.
+**メニュー → 統計** shows today's study time, the last seven days and the split between 視聴, 復習, 採集, 辞書 and 発音. Days start at 04:00 Japan time.
 
 | Activity | What counts |
 | --- | --- |
@@ -130,6 +131,7 @@ These are best-effort activity records. They never assign grades, mark a word kn
 | 採集 | Time with a word meaning, the card editor or a word choice open, or while a card is being saved. It stops after a minute without input |
 | 復習 | The active time saved with each grade, up to 60 seconds a card |
 | 辞書 | `dictionaryTime`, up to five minutes for each uninterrupted view |
+| 発音 | Time from one answer to the next, up to 60 seconds |
 
 The Mac app saves 視聴 and 採集 about once a minute as `time` rows in `observations`, with `activity`, `durationMs` and the video ID or `mine` as `source`. No migration is needed. Time before this was added can't be recovered. Quitting can lose up to the last minute. Speaking and anything outside Kotoba aren't recorded. A video left playing keeps counting. The meter is `src/features/mining/time.ts`.
 
@@ -156,6 +158,22 @@ The client buffers up to 24 cards and fetches upcoming audio. On entering review
 | 2 or 3 | Grade Good |
 | R | Replay the recording |
 | ⌘Z or Ctrl+Z | Undo the last rating |
+
+## Pitch accent
+
+Choose **発音**. Each round plays up to 20 words from your own cards. **下がる？** asks whether the pitch drops, and **どこで？** asks after which sound. A word that ends high and drops only on the next particle counts as 下がらない, because the two sound the same alone.
+
+A round balances the patterns, so always choosing one answer doesn't score well. Words you missed come back first, a few per round, then new words, then the ones you heard longest ago. **最近の正答率** covers the last 100 answers at that level.
+
+Questions use words with one listed accent and a recording. The accent comes from the deck's dictionary, so a speaker sometimes says a word differently. **音声がおかしい** removes that recording and its answers from the score.
+
+| Key | Action |
+| --- | --- |
+| 0 to 9 | Choose the answer with that number |
+| R | Play the word again |
+| Space or Enter | Next word |
+
+Answers are `pitch` rows in `observations` and removed recordings are `pitchSkip`. No migration is needed. They never change the review schedule or vocabulary estimates.
 
 ## Sentence mining
 

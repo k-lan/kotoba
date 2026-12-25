@@ -11,6 +11,7 @@ import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
 import { create, dictionaryTarget, savedCards, studying, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
+import { pitchRound } from "./pitch.ts";
 import { authenticate, logout, origin, session } from "./auth.ts";
 import { edit, media, rate, stats, today, undo } from "./study.ts";
 import { empty, oversized, textType } from "./reply.ts";
@@ -64,6 +65,7 @@ async function route(request: Request, env: Env, guard?: Guard) {
       return expressions(DB, request, translationModel({ ...env, ANTHROPIC_API_KEY: await readKey(env, "ANTHROPIC_KEY") }));
     if (path === api.dictionary) return dictionaryHistory(DB);
     if (path === api.events) return ingest(DB,request);
+    if (path === api.pitch) return pitchRound(DB,request);
     if (path === api.examples) return examples(DB, request);
     if (path === api.word) return insight(DB,request);
     if (path === api.progress) return progress(DB);

@@ -1,4 +1,4 @@
-export const pagePaths = ["/", "/review", "/mine", "/words"];
+export const pagePaths = ["/", "/review", "/mine", "/words", "/pitch"];
 
 export const api = Object.freeze({
   today: "/api/today",
@@ -21,6 +21,7 @@ export const api = Object.freeze({
   profile: "/api/profile",
   progress: "/api/progress",
   events: "/api/events",
+  pitch: "/api/pitch",
   cards: "/api/cards",
   create: "/api/create",
   undoCreation: "/api/create/undo",
@@ -61,6 +62,24 @@ export const undoWindowMs = 5 * 60_000;
 export const japaneseText = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 export const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
 export const kana = (text: string) => text.normalize("NFKC").replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+export const moraOf = (reading: string): string[] => reading.match(/[ぁ-ゖァ-ヺー][ゃゅょャュョァィゥェォ]?/gu) ?? [];
+
+export function accentDrops(reading: string, accent: string) {
+  const mora = moraOf(reading);
+  if (mora.join("") !== reading) return [];
+  const drops = accent.split(",").map((tag) =>
+    tag === "h" ? 0 : tag === "a" ? 1 : tag === "o" ? mora.length : /^[kn]\d+$/.test(tag) ? Number(tag.slice(1)) : -1);
+  return [...new Set(drops.filter((drop) => drop >= 0 && drop <= mora.length))];
+}
+
+export const pitchLevels = Object.freeze(["drop", "place"] satisfies ("drop" | "place")[]);
+export type PitchLevel = (typeof pitchLevels)[number];
+export type PitchShape = "flat" | "first" | "middle";
+export const pitchShape = (drop: number): PitchShape => (drop === 0 ? "flat" : drop === 1 ? "first" : "middle");
+export type PitchWord = { word: string; reading: string; meaning: string; clip: string; drop: number };
+export type PitchScore = { shape: PitchShape; total: number; correct: number };
+export type PitchRound = { words: PitchWord[]; today: number; scores: PitchScore[] };
+
 export const skillName = (skill: string) => (skill === "listening" ? "聞き取り" : "読解");
 export const clock = (seconds: number) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 export type WordDetail = readonly string[];

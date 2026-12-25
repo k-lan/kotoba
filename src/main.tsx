@@ -19,6 +19,7 @@ import type { Movie } from "./features/mining/index.ts";
 import { useYoutube, YoutubeAccount, UpdateButton, YoutubeTools } from "./features/desktop/index.ts";
 import { Celebration, DeletedLoading, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, Week } from "./features/controls/index.ts";
 import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
+import { PitchPage } from "./features/pitch/index.ts";
 import {
   createCard,
   undoCreation,
@@ -74,8 +75,9 @@ const words = createRoute({
   }),
   component: Language,
 });
+const pitch = createRoute({ getParentRoute: () => root, path: "/pitch", component: Pitch });
 const router = createRouter({
-  routeTree: root.addChildren([home, review, mining, words]),
+  routeTree: root.addChildren([home, review, mining, words, pitch]),
   defaultPendingMs: 0,
   defaultViewTransition: true,
 });
@@ -127,6 +129,12 @@ function useShell() {
       keepalive: true,
       body: JSON.stringify([event]),
     }).catch(() => undefined);
+  }
+  async function record(kind: string, data: object) {
+    const event = { ...data, id: crypto.randomUUID(), session, kind, at: Date.now() };
+    const saved = await fetch(api.events, { method: "POST", keepalive: true, body: JSON.stringify([event]) }).catch(() => undefined);
+    if (!saved?.ok) await queueLookups([event]).catch(() => undefined);
+    void client.invalidateQueries({ queryKey: statsQuery.queryKey });
   }
   function track(kind: string, detail: WordDetail) {
     const [surface, reading, accent, , , base] = detail;
@@ -268,6 +276,7 @@ function useShell() {
     showDictionary,
     closeDictionary,
     observe,
+    record,
     study,
     movie,
     watching,
@@ -414,6 +423,18 @@ function Language() {
     <LanguagePage view={tab} change={change} session={session} clean={cleanText}>
       <Vocabulary browse={change} />
     </LanguagePage>
+  );
+}
+
+function Pitch() {
+  const { actions, record } = usePage();
+  return (
+    <PitchPage
+      play={actions.pronounce}
+      stop={silence}
+      prepare={(clip) => void client.prefetchQuery(mediaQuery(clip))}
+      record={record}
+    />
   );
 }
 

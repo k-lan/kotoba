@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { arrange, japaneseText, overlay, type Furigana, type WordDetail, type WordPiece } from "./contracts.ts";
+import { arrange, japaneseText, moraOf, overlay, type Furigana, type WordDetail, type WordPiece } from "./contracts.ts";
 import { wordButton } from "./ui.tsx";
 
 type Meaning = { written: string; reading: string; meaning: string };
@@ -10,6 +10,17 @@ type Words = {
   read: (text: string) => Promise<WordPiece[]>;
   find: (text: string, reading?: string) => Promise<Meaning | null>;
 };
+
+export function PitchLine({ reading, drop }: { reading: string; drop: number }) {
+  return (
+    <span>
+      {moraOf(reading).map((part, i) => {
+        const high = drop === 1 ? i === 0 : i > 0 && (!drop || i < drop);
+        return <span key={i} className={high ? "border-t-2 border-oak" : "border-b-2 border-oak/50"}>{part}</span>;
+      })}
+    </span>
+  );
+}
 
 const longestPhrase = 20;
 const WordContext = createContext<Words | null>(null);
