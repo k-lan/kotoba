@@ -69,10 +69,11 @@ async function queue(db: D1Database, scheduler: Awaited<ReturnType<typeof model>
   const window = ranked.slice(0, 24);
   const { results } = await db.prepare(`SELECT c.id,c.sentence ja,c.target,c.definition,
     coalesce(c.audio_key,'') audio,coalesce(c.image_key,'') image,d.detail,a.analysis,
-    EXISTS(SELECT 1 FROM observations o,json_each(o.payload,'$.written') w WHERE o.id='generatedOrder' AND w.value=c.id) written
+    EXISTS(SELECT 1 FROM observations o,json_each(o.payload,'$.written') w WHERE o.id='generatedOrder' AND w.value=c.id) written,
+    NOT EXISTS(SELECT 1 FROM reviews r WHERE r.card_id=c.id AND r.reviewed_ms<? AND r.event_json->>'$.undone' IS NULL) firstDay
     FROM cards c LEFT JOIN lookup_details d ON d.id=c.id LEFT JOIN live_contexts l ON l.card_id=c.id
     LEFT JOIN language_analysis a ON a.context_id=l.id WHERE c.id IN (SELECT value FROM json_each(?))`)
-    .bind(JSON.stringify(window.map(({ row }) => row.card_id))).all<{ id: string }>();
+    .bind(dayStart(+now), JSON.stringify(window.map(({ row }) => row.card_id))).all<{ id: string }>();
   const notes = new Map(results.map(({ id, ...note }) => [id, note]));
   const grades: Grade[] = [1,2,3,4];
   const intervals = (row:Row) => grades.map(grade => +scheduler.next(state(row), now, grade).card.due - +now);
