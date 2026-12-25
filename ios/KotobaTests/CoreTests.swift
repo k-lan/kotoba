@@ -29,6 +29,14 @@ import Testing
     #expect(player.load(url))
     #expect(player.play(from: 0.25))
     #expect(player.fraction >= 0.25)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(player.fraction > 0.3)
+    for _ in 0..<50 where !player.hasFinished { try await Task.sleep(for: .milliseconds(100)) }
+    #expect(player.fraction == 1)
+    #expect(player.play())
+    #expect(player.fraction < 0.5)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(player.isPlaying && player.fraction > 0.05)
     player.clear()
     #expect(!player.isLoaded)
   }

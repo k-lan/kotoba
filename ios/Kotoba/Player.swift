@@ -6,9 +6,11 @@ import Observation
   private(set) var isLoaded = false
   private(set) var isPlaying = false
   private(set) var hasFinished = false
+  private(set) var position = 0.0
   @ObservationIgnored private var player: AVAudioPlayer?
   @ObservationIgnored private var levels: [Float] = []
   @ObservationIgnored private var loading: URL?
+  @ObservationIgnored private var following: Task<Void, Never>?
 
   func load(_ url: URL) -> Bool {
     clear()
@@ -26,6 +28,7 @@ import Observation
   }
 
   func clear() {
+    following?.cancel()
     player?.stop()
     player = nil
     loading = nil
@@ -33,6 +36,7 @@ import Observation
     isLoaded = false
     isPlaying = false
     hasFinished = false
+    position = 0
   }
 
   @discardableResult func play(from fraction: Double = 0) -> Bool {
@@ -41,24 +45,38 @@ import Observation
     try? audio.setCategory(.playback, mode: .spokenAudio)
     try? audio.setActive(true)
     player.currentTime = min(1, max(0, fraction)) * player.duration
+    position = player.currentTime
     hasFinished = false
     isPlaying = player.play()
+    follow(player)
     return isPlaying
   }
 
   func stop() {
+    following?.cancel()
     player?.pause()
     isPlaying = false
   }
 
+  private func follow(_ player: AVAudioPlayer) {
+    following?.cancel()
+    following = Task { [weak self] in
+      while !Task.isCancelled, player.isPlaying {
+        self?.position = player.currentTime
+        try? await Task.sleep(for: .milliseconds(16))
+      }
+      if !Task.isCancelled { self?.isPlaying = false }
+    }
+  }
+
   var fraction: Double {
     guard let player, player.duration > 0 else { return 0 }
-    return hasFinished ? 1 : min(1, player.currentTime / player.duration)
+    return hasFinished ? 1 : min(1, position / player.duration)
   }
 
   func level(_ band: Int) -> Double {
-    guard isPlaying, let player else { return 0 }
-    let index = Int(player.currentTime / Spectrum.step) * Spectrum.bands + band
+    guard isPlaying else { return 0 }
+    let index = Int(position / Spectrum.step) * Spectrum.bands + band
     return levels.indices.contains(index) ? Double(levels[index]) : 0
   }
 

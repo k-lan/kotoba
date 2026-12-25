@@ -32,6 +32,12 @@ final class ReviewTests: XCTestCase {
     app.navigationBars["残り\(due)枚"].waitForExistence(timeout: 5)
   }
 
+  @MainActor private func playedToTheEnd(_ app: XCUIApplication) -> Bool {
+    let bar = app.descendants(matching: .any).matching(identifier: "音声の再生位置").firstMatch
+    let finished = expectation(for: NSPredicate(format: "value == %@", "100%"), evaluatedWith: bar)
+    return XCTWaiter().wait(for: [finished], timeout: 15) == .completed
+  }
+
   private func post(_ path: String, _ body: String) async throws {
     var request = URLRequest(url: URL(string: sample + path)!)
     request.httpMethod = "POST"
@@ -90,11 +96,13 @@ final class ReviewTests: XCTestCase {
       XCTAssertTrue(title(app, due))
       let hidden = app.otherElements["listening"].exists
       if fronts == 0 || hidden { shot(hidden ? "front-listening-\(due)" : "front-text-\(due)") }
+      if hidden { XCTAssertTrue(playedToTheEnd(app)) }
       fronts += 1
       tap(app)
       XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
       if due == 5 || hidden {
         shot("answer-\(due)")
+        if hidden { XCTAssertTrue(playedToTheEnd(app)) }
       }
       if due == 4 {
         tap(app, left: true)

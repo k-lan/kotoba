@@ -249,15 +249,12 @@ private struct Wave: View {
   let player: Player
 
   var body: some View {
-    TimelineView(.animation(paused: !player.isPlaying)) { moment in
-      let _ = moment.date
-      HStack(spacing: 5) {
-        ForEach(0..<Spectrum.bands, id: \.self) { band in
-          Capsule().fill(Color.oak).frame(width: 4, height: 4 + 48 * player.level(band))
-        }
+    HStack(spacing: 5) {
+      ForEach(0..<Spectrum.bands, id: \.self) { band in
+        Capsule().fill(Color.oak).frame(width: 4, height: 4 + 48 * player.level(band))
       }
-      .frame(height: 56)
     }
+    .frame(height: 56)
     .accessibilityElement()
     .accessibilityLabel("聞き取り")
   }
@@ -269,28 +266,25 @@ private struct SeekBar: View {
   @State private var dragged: Double?
 
   var body: some View {
-    TimelineView(.animation(paused: !player.isPlaying)) { moment in
-      let _ = moment.date
-      GeometryReader { space in
-        ZStack(alignment: .leading) {
-          Capsule().fill(Color.track)
-          Capsule().fill(Color.oak).frame(width: space.size.width * (dragged ?? player.fraction))
-        }
-        .frame(height: 6)
-        .frame(maxHeight: .infinity)
-        .contentShape(.rect)
-        .gesture(
-          DragGesture(minimumDistance: 0)
-            .onChanged {
-              player.stop()
-              dragged = min(1, max(0, $0.location.x / max(1, space.size.width)))
-            }
-            .onEnded { _ in
-              seeked()
-              player.play(from: dragged ?? 0)
-              dragged = nil
-            })
+    GeometryReader { space in
+      ZStack(alignment: .leading) {
+        Capsule().fill(Color.track)
+        Capsule().fill(Color.oak).frame(width: space.size.width * (dragged ?? player.fraction))
       }
+      .frame(height: 6)
+      .frame(maxHeight: .infinity)
+      .contentShape(.rect)
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged {
+            player.stop()
+            dragged = min(1, max(0, $0.location.x / max(1, space.size.width)))
+          }
+          .onEnded { _ in
+            seeked()
+            player.play(from: dragged ?? 0)
+            dragged = nil
+          })
     }
     .frame(height: 44)
     .disabled(!player.isLoaded)
