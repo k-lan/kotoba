@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { Resvg } from "@resvg/resvg-js";
+import { renderIcon, siteIcons } from "./tools/icons.mjs";
 import { dictionary, dictionaryPieces } from "./tools/dictionary.mjs";
 import { recoverableImports } from "./tools/imports.mjs";
 import tailwindcss from "@tailwindcss/vite";
@@ -10,16 +9,16 @@ export default async ({mode, command}) => {
     const { cloudflare } = await import("@cloudflare/vite-plugin");
     return {plugins:[cloudflare()],publicDir:".build/web"};
   }
-  const icon = new Resvg(await readFile("tools/desktop/icon.svg"), { fitTo: { mode: "width", value: 128 } });
+  const icon = await renderIcon("tools/desktop/icon.svg", 128);
   return {
     root: "src",
     define: {
       DICTIONARY_OFFLINE: JSON.stringify(command === "build"),
-      REVIEW_ICON: JSON.stringify(icon.render().asPng().toString("base64")),
+      REVIEW_ICON: JSON.stringify(icon.toString("base64")),
     },
     optimizeDeps: { exclude: ["@johnmorrisdotca/jisho"] },
     build: { modulePreload:false, reportCompressedSize:false, outDir:"../.build/web",emptyOutDir:true },
-    plugins: [tailwindcss(), dictionary(), dictionaryPieces(), recoverableImports(), {name:"dev-study",apply:"serve",async configureServer(server) {
+    plugins: [tailwindcss(), siteIcons(), dictionary(), dictionaryPieces(), recoverableImports(), {name:"dev-study",apply:"serve",async configureServer(server) {
       const { devStudy } = await import("./tools/dev/study.mjs");
       await devStudy(server);
     }}],
