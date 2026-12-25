@@ -30,12 +30,10 @@ test("understanding weighs words by how often they are said", () => {
     assert.equal(understand([[word("朝", false), known], [word("剣", true), 100 - known]]).level, level);
 });
 
-const header = `"Word","ReadingFurigana","ReadingKana","Occurences","ReadingFrequency","PitchPositions","Definitions","ExampleSentence","JmDictWordId"\r\n`;
-const row = (word, count, id = 1000000) => `"${word}","${word}","よみ","${count}","1","0,2","say ""hi"",
-a, b","","${id}"\r\n`;
+const entry = (text, occurrences, wordId = 1000000) => ({ wordId, mainReading: { text }, occurrences });
 
-test("Jiten word lists keep counts and leave names out", () => {
-  assert.deepEqual(countWords(header + row("朝", 200) + row("虹夏", 41, 5579551) + row("剣", 2) + row("帆", 2)), [[200, "朝"], [2, "剣 帆"]]);
+test("Jiten word lists lose their readings, keep counts and leave names out", () => {
+  assert.deepEqual(countWords([entry("朝[あさ]", 200), entry("虹[にじ]夏[か]", 41, 5579551), entry("剣", 2), entry("言[い]う", 2)]), [[200, "朝"], [2, "剣 言う"]]);
 });
 
 function store() {
@@ -70,7 +68,11 @@ function jiten() {
         subDecks: [1, 2, 3, 4].map(i => item(Number(id) * 10 + i, 11, { runtimeSeconds: i === 4 ? 60 : 600, links: link })),
       } });
     }
-    if (action === "download") return new Response(header + row("朝", 200) + row("剣", 9));
+    if (action === "vocabulary") {
+      const at = Number(url.searchParams.get("offset"));
+      const words = [entry("朝[あさ]", 200), ...Array.from({ length: 199 }, (_, i) => entry("一[いち]" + i, 1)), entry("剣", 9)];
+      return Response.json({ totalItems: words.length, data: { words: words.slice(at, at + 200) } });
+    }
     return new Response(new Uint8Array([1]));
   }
   return { asked, send };
@@ -79,15 +81,15 @@ function jiten() {
 test("the shelf fills evenly, gives native channels first and never repeats a title", async () => {
   const env = store();
   const { asked, send } = jiten();
-  await gather(env, send);
+  await gather(env, send, Date.now(), 0);
   const { videos } = env.shelf();
   assert.equal(videos.length, 6);
   assert.deepEqual([...new Set(videos.map(({ kind }) => kind))].sort(), ["anime", "drama", "film", "youtube"]);
   assert.deepEqual({ ...videos[0], at: 0 }, {
     id: 9013, kind: "youtube", title: "題9013", channel: "題901", video: "abcdefghijk", minutes: 10, episodes: 1,
-    genres: [], tags: [], rating: 0, speed: 0, words: [[200, "朝"], [9, "剣"]], at: 0,
+    genres: [], tags: [], rating: 0, speed: 0, words: [[200, "朝"], [9, "剣"], [1, Array.from({ length: 199 }, (_, i) => "一" + i).join(" ")]], at: 0,
   });
-  await gather(env, send);
+  await gather(env, send, Date.now(), 0);
   const ids = env.shelf().videos.map(({ id }) => id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(asked.every(({ url, init }) => /(^|\.)jiten\.moe$/.test(url.hostname) && !init?.headers?.Authorization));
@@ -96,7 +98,7 @@ test("the shelf fills evenly, gives native channels first and never repeats a ti
 test("hidden titles leave, liked ones bring similar titles, and a Jiten failure keeps the shelf", async () => {
   const env = store();
   const { send } = jiten();
-  await gather(env, send);
+  await gather(env, send, Date.now(), 0);
   const post = body => suggestions(env, new Request("https://example.com", { method: "POST", body: JSON.stringify(body) }));
   const [hidden, liked] = env.shelf().videos.filter(({ kind }) => kind !== "youtube");
   assert.equal((await post({ action: "choose", id: hidden.id, choice: "hide" })).status, 204);
@@ -105,12 +107,13 @@ test("hidden titles leave, liked ones bring similar titles, and a Jiten failure 
   const listed = await (await post({ action: "list" })).json();
   assert.ok(!listed.videos.some(({ id }) => id === hidden.id));
   assert.equal(listed.choices[liked.id], "like");
-  await gather(env, send);
+  await gather(env, send, Date.now(), 0);
   const after = env.shelf();
   assert.ok(after.videos.some(({ id }) => id === 7001));
   assert.ok(!after.videos.some(({ id }) => id === hidden.id || id === 7002));
-  await gather(env, async () => new Response(null, { status: 429 }));
+  await gather(env, async () => new Response(null, { status: 429 }), Date.now(), 0);
   assert.equal(env.shelf().videos.length, after.videos.length);
+  assert.deepEqual(env.shelf().seen, after.seen);
   assert.equal((await post({ action: "cover", id: liked.id })).headers.get("Content-Type"), "image/jpeg");
   assert.equal((await post({ action: "cover", id: 1 })).status, 404);
 });
