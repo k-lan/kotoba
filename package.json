@@ -8,6 +8,7 @@
     "preview:database": "node tools/dev/shared/database.mjs",
     "app": "pnpm desktop:bundle && node tools/dev/app.mjs",
     "control": "node tools/dev/control.mjs",
+    "phone": "node tools/phone/phone.mjs",
     "samples": "vite --config tools/samples/vite.config.mjs",
     "clean": "node tools/clean.mjs",
     "desktop:bundle": "vite build && node tools/desktop/build.mjs",

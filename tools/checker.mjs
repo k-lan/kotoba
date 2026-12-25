@@ -54,7 +54,7 @@ export function createChecker() {
     ["src/features/mining/lookup.tsx", ["react", "@tanstack/react-query"]],
     ["worker/create.ts", ["../src/contracts.ts", "ts-fsrs", "./daily.ts", "./reply.ts"]],
     ["worker/preview.ts", ["../src/contracts.ts", "./reply.ts"]],
-    ["worker/index.ts", ["../src/contracts.ts", "./preview.ts", "./keys.ts", "./daily.ts", "./deleted.ts", "./generated.ts", "./translate.ts", "./subtitles.ts", "./words.ts", "./expressions.ts", "./explorer.ts", "./create.ts", "./intelligence.ts", "./auth.ts", "./study.ts", "./suggestions.ts", "./reply.ts"]],
+    ["worker/index.ts", ["../src/contracts.ts", "./preview.ts", "./keys.ts", "./daily.ts", "./deleted.ts", "./generated.ts", "./translate.ts", "./subtitles.ts", "./words.ts", "./expressions.ts", "./explorer.ts", "./create.ts", "./intelligence.ts", "./auth.ts", "./study.ts", "./phone.ts", "./suggestions.ts", "./reply.ts"]],
     ["worker/entry.ts", ["cloudflare:workers", "./suggestions.ts", "./index.ts", "./generated.ts", "./keys.ts", "./speak.ts", "./translate.ts"]],
     ["worker/expressions.ts", ["zod", "../src/contracts.ts", "./reply.ts", "./translate.ts"]],
     ["worker/suggestions.ts", ["zod", "../src/contracts.ts", "./reply.ts"]],
@@ -65,11 +65,13 @@ export function createChecker() {
     ["worker/words.ts", ["zod", "./reply.ts"]],
     ["worker/translate.ts", ["@ai-sdk/anthropic", "ai", "zod", "../src/contracts.ts", "./reply.ts"]],
     ["worker/auth.ts", ["@simplewebauthn/server", "./reply.ts"]],
-    ["worker/study.ts", ["ts-fsrs", "../src/contracts.ts", "./daily.ts", "./reply.ts"]],
+    ["src/features/study/shared.ts", ["ts-fsrs"]],
+    ["worker/phone.ts", ["zod", "../src/contracts.ts", "../src/features/study/shared.ts", "./daily.ts", "./deleted.ts", "./generated.ts", "./reply.ts", "./study.ts"]],
+    ["worker/study.ts", ["ts-fsrs", "../src/contracts.ts", "../src/features/study/shared.ts", "./daily.ts", "./reply.ts"]],
     ["worker/intelligence.ts", ["zod", "./daily.ts", "./reply.ts"]],
     ["worker/sentence.ts", ["ai", "zod", "../src/contracts.ts", "./translate.ts"]],
     ["worker/deleted.ts", ["../src/contracts.ts", "./reply.ts"]],
-    ["worker/daily.ts", ["./order.ts"]],
+    ["worker/daily.ts", ["../src/features/study/shared.ts", "./order.ts"]],
     ["worker/order.ts", ["ai", "zod", "../src/contracts.ts", "./daily.ts", "./translate.ts"]],
     ["worker/generated.ts", ["../src/contracts.ts", "./daily.ts", "./order.ts", "./create.ts", "./explorer.ts", "./keys.ts", "./sentence.ts", "./speak.ts", "./translate.ts", "./reply.ts"]],
     ["worker/explorer.ts", ["../src/contracts.ts", "./daily.ts", "./study.ts", "./reply.ts"]],
@@ -147,9 +149,10 @@ export function createChecker() {
             const target = relative(resolve("src"), resolve(dirname(file), path)).replaceAll("\\", "/");
             const owner = file.split("/")[2];
             const entry = file === "src/main.tsx" || file.startsWith("src/youtube/");
+            const shared = file.startsWith("src/phone/") && /^(?:phone\/[^/]+|features\/[^/]+\/shared)\.ts$/.test(target);
             const local = file.startsWith("src/youtube/") && target.startsWith("youtube/");
             const lookups = target === "lookup-queue.ts" && ["src/main.tsx", "src/features/vocabulary/activity.ts", "src/features/mining/dictionary.ts", "src/features/mining/time.ts"].includes(file);
-            if (!lookups && target !== "contracts.ts" && target !== "ui.tsx" && target !== "words.tsx" && (
+            if (!lookups && !shared && target !== "contracts.ts" && target !== "ui.tsx" && target !== "words.tsx" && (
               file.startsWith("src/features/")
                 ? !target.startsWith("features/" + owner + "/")
                 : !local && !(entry && /^features\/[^/]+\/index\.ts$/.test(target))

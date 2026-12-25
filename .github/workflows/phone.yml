@@ -1,0 +1,101 @@
+name: phone
+on:
+  push:
+    paths: &paths
+      - ios/**
+      - src/phone/**
+      - src/contracts.ts
+      - src/style.css
+      - src/features/*/shared.ts
+      - src/features/flashcards/*.ts
+      - tools/phone/**
+      - tools/dev/study.mjs
+      - worker/phone.ts
+      - worker/study.ts
+      - pnpm-lock.yaml
+      - .github/workflows/phone.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phone-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: ./run phone generate
+      - name: Start the sample library
+        run: |
+          ./run dev --mode sample > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 60); do curl -sf -X POST http://localhost:5173/api/today > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/server.log"
+          exit 1
+      - name: Start the simulator
+        run: |
+          device=$(xcrun simctl list devices available iPhone -j | python3 -c 'import json,sys; print([d["udid"] for r in sorted(json.load(sys.stdin)["devices"].items()) for d in r[1]][-1])')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - name: Build
+        run: |
+          xcodebuild build-for-testing -project ios/Kotoba.xcodeproj -scheme Kotoba -destination "id=$DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Build the release version for a real phone
+        run: |
+          xcodebuild build -project ios/Kotoba.xcodeproj -scheme Kotoba -configuration Release -destination generic/platform=iOS \
+            -derivedDataPath "$RUNNER_TEMP/release" CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Test
+        timeout-minutes: 20
+        run: |
+          xcrun simctl bootstatus "$DEVICE"
+          mkdir -p "$RUNNER_TEMP/screenshots"
+          xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "$RUNNER_TEMP/screenshots/review.mp4" &
+          recorder=$!
+          trap 'kill -INT $recorder; wait $recorder || true' EXIT
+          xcodebuild test-without-building -project ios/Kotoba.xcodeproj -scheme Kotoba -destination "id=$DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -parallel-testing-enabled NO
+      - name: Collect screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/screenshots" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: ignore
+  testflight:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.APPLE_TEAM_ID != ''
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: ./run phone generate
+      - name: Upload to TestFlight
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+          KEY_ID: ${{ vars.APPLE_KEY_ID }}
+          ISSUER: ${{ vars.APPLE_ISSUER_ID }}
+          KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          key="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s' "$KEY" > "$key")
+          sign=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild archive -project ios/Kotoba.xcodeproj -scheme Kotoba -destination generic/platform=iOS \
+            -archivePath "$RUNNER_TEMP/Kotoba.xcarchive" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${sign[@]}" -quiet
+          cp ios/ExportOptions.plist "$RUNNER_TEMP/options.plist"
+          plutil -insert teamID -string "$TEAM" "$RUNNER_TEMP/options.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Kotoba.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/options.plist" \
+            -exportPath "$RUNNER_TEMP/export" "${sign[@]}"

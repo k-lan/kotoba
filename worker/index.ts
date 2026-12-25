@@ -11,8 +11,9 @@ import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
 import { create, dictionaryTarget, savedCards, studying, undoCreation } from "./create.ts";
 import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
-import { authenticate, logout, origin, session } from "./auth.ts";
+import { authenticate, logout, origin, renew, session } from "./auth.ts";
 import { edit, media, rate, stats, today, undo } from "./study.ts";
+import { syncPhone } from "./phone.ts";
 import { suggestions } from "./suggestions.ts";
 import { empty, oversized, textType } from "./reply.ts";
 
@@ -48,7 +49,7 @@ async function route(request: Request, env: Env, guard?: Guard) {
     }
   } else if (request.method !== "GET" && request.method !== "HEAD") return empty(405);
   if (!guard) {
-    if (path === "/desktop" && request.method === "GET") return asset("/login.html");
+    if ((path === "/desktop" || path === "/phone") && request.method === "GET") return asset("/login.html");
     if (path === "/login.js") return asset(path);
   }
   if (icons.includes(path) && request.method !== "POST") {
@@ -83,6 +84,11 @@ async function route(request: Request, env: Env, guard?: Guard) {
         WHERE ${active("s")} AND s.due_ms<=? AND c.image_key<>'' ORDER BY s.due_ms,s.card_id`)
         .bind(Date.now()).all<{ name: string }>();
       return Response.json(results.map(r => r.name));
+    }
+    if (path === api.phone) {
+      const response = await syncPhone(DB, request);
+      if (!guard) await renew(request, response, DB);
+      return response;
     }
     if (path === api.today) return today(DB);
     if (path === api.undoCreation) return undoCreation(DB,MEDIA,request);

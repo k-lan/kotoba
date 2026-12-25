@@ -1,10 +1,11 @@
+import { day, dayStart } from "../src/features/study/shared.ts";
 import { pick } from "./order.ts";
 
+export { day, dayStart };
 export const ready = 50;
 const budget = 45 * 60000;
 const most = 30;
 const typical = { review: 17000, fresh: 45000 };
-export const day = 86400000;
 
 const on = "coalesce((SELECT payload->>'$.on' FROM observations WHERE kind='generatedCards' ORDER BY rowid DESC LIMIT 1),0)";
 
@@ -25,10 +26,6 @@ const wantedActive = wanted(" GROUP BY o.target HAVING count(DISTINCT o.id)>1");
 
 export const practiced = (event: string, attempt: string) =>
   `CASE ${event}event_json->>'$.evidence.prompt' WHEN 'text' THEN 'reading' WHEN 'audio' THEN 'listening' ELSE ${attempt}skill END skill`;
-
-export function dayStart(now: number) {
-  return Math.floor((now + 18000000) / day) * day - 18000000;
-}
 
 export async function enabled(db: D1Database) {
   return await db.prepare("SELECT " + on + " value").first<number>("value") === 1;

@@ -70,6 +70,41 @@ Choose **ブラウザでログイン**, then **復習アプリにログイン** 
 - Choose **YouTube** on 今日. The tabs and word search stay on top. Opening 今日 or 単語帳 pauses the video, and **YouTube** returns to it. The app keeps the last video's ID, title and time in `watching.json` in its support folder on this Mac, so **続きを見る** works after quitting too. A video within ten seconds of its end is forgotten. An MKV stays open until you close it in **続きを見る**, open another or quit. Find videos with YouTube's own search or the signed-in account's history. Japanese captions appear automatically when available. Click the subtitle icon in the player or **字幕とカード** in the top bar for mining controls. YouTube uses a separate persistent browser profile. The sign-in and consent pages have no mining access. If Google blocks embedded sign-in, **ブラウザで開く** opens YouTube in your default browser. Its session stays separate. Protected content is unsupported. Install yt-dlp for timed Japanese captions, or use visible captions or a subtitle file.
 - The app checks Homebrew and `~/.local/bin` for media tools. It runs no local AI. The same React features, scheduling logic and media capture code serve both desktop and web. The desktop shell serves bundled assets and local video on a private protocol. It forwards only approved study requests. YouTube runs in a separate sandboxed view.
 
+## iPhone app
+
+`ios/` holds a native SwiftUI app for reviews. It keeps the next seven days of due cards with their audio and pictures on the phone, so reviews work without a connection. New cards for the day arrive when it connects. Statistics, card editing, word pop-ups, the dictionary and mining stay on the website and the Mac app.
+
+### What is shared
+
+| Part | Where it lives | How the phone gets it |
+| --- | --- | --- |
+| Scheduling, card order, study day, card text, replay counts | `src/features/*/shared.ts` | `src/phone/core.ts` bundles them, and the app runs the bundle in JavaScriptCore |
+| Offline queue, undo and sync | `src/phone/core.ts` | The same bundle |
+| Data types | `src/phone/core.ts` and `src/contracts.ts` | `tools/phone/core.mjs` writes the Swift types and one typed method per exported function |
+| Colors | `src/style.css` | Written to Swift |
+| Screens, audio and files | `ios/Kotoba` | Written in Swift |
+
+`./run phone generate` writes the bundle, types and colors to `ios/Kotoba/Generated`, which Git ignores. A change that breaks the phone therefore fails its build.
+
+`ios/parity.json` gives every part in the feature map a place: `phone`, `web` or `desktop`. It also stores a fingerprint of each web screen that Swift copies. `./run check` fails when a part has no place or a copied screen changed. Update the Swift file or decide the phone doesn't need the change, then run `./run phone synced`.
+
+### Offline reviews
+
+The phone saves each action on disk with its own ID and the time it happened, and `/api/phone` applies them in order. The ID makes a retry harmless. A grade is skipped when the website reviewed the same card later, and the app says how many were skipped. The server works out every schedule again from the grade and its time. A sync extends the phone's sign-in by another week.
+
+Sign-in opens `/phone` in the system's sign-in sheet for the passkey and returns through the `fluffest` link scheme. The session is kept in the Keychain.
+
+### Testing and TestFlight
+
+The `phone` workflow builds the app on a GitHub Mac and reviews the sample library in the simulator: offline, across a restart, then syncing. Its screenshots are attached to the run. On a Mac, start `./run dev --mode sample`, then run the tests in Xcode.
+
+On `main` the workflow also uploads to TestFlight once these exist in the repository's Actions settings:
+
+- Variables `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_ISSUER_ID`
+- Secret `APPLE_API_KEY`: the contents of an App Store Connect team key (`.p8`) with the Admin role, which lets Apple manage the signing certificate
+
+The app record in App Store Connect uses the bundle ID `com.fluffest.kotoba`. A build expires after 90 days.
+
 ## Word marks, duplicates and undo
 
 The miner groups conjugated forms such as 致します, 食べちゃった and 知らねえ under 致す, 食べる and 知る for lookups, marks and card targets. The original subtitle remains intact. Hover over a subtitle word or open its lookup in the MKV or YouTube player. Use **1** for Unknown, **2** for Learning, **3** for Known, or **4** for Ignore. The same actions appear in the lookup. Select a phrase first to mark the whole phrase. Press a different number to correct a mark. Marks affect the vocabulary estimate and subtitle colouring without creating a card, grading a review or awarding listening credit. Later reviews can change the estimate. Ignore hides the term and leaves a reversible exclusion. Apply `migrations/0013_word_marks.sql` before deploying.

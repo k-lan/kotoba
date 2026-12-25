@@ -36,6 +36,10 @@ On a Mac the window is invisible, silent and can't take focus, so you don't need
 
 Interface changes appear in `web` without reopening. After changing code used by `app`, close and open again.
 
+## iPhone
+
+`control` can't open the iPhone app. Push the branch and read the `phone` workflow, which reviews the sample library in the simulator and attaches screenshots: `gh run download <run id> -n screenshots`. Look at them. Passkey sign-in, sound and a real phone always need the user.
+
 ## Doctor
 
 Run `./run control doctor` when anything looks wrong. It reports the session kind and open views. If a page is stuck, use `go /`. If that fails, close and open.

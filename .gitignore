@@ -18,3 +18,5 @@ dist-desktop/
 .pnpm-store/
 /dist-extension
 /dist-extension-local
+ios/Kotoba/Generated/
+xcuserdata/

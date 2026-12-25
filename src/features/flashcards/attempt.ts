@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audioVisibility, replay, silence } from "./audio.ts";
+import { countReplay, newAttempt } from "./shared.ts";
 import { attachTimer, reviewTimer } from "./timer.ts";
 
 export function useAttempt(
@@ -11,16 +12,7 @@ export function useAttempt(
   const slider = useRef<HTMLInputElement>(null);
   const wave = useRef<HTMLDivElement>(null);
   const [timer] = useState(reviewTimer);
-  const [attempt] = useState(() => ({
-    attempt: crypto.randomUUID(),
-    started: Date.now(),
-    prompt: listening ? "audio" : "text",
-    heard: false,
-    flipMs: -1,
-    hintMs: -1,
-    promptReplays: 0,
-    answerReplays: 0,
-  }));
+  const [attempt] = useState(() => newAttempt(crypto.randomUUID(), listening ? "audio" : "text", Date.now()));
   const [shown, reveal] = useState(false);
   const [status, report] = useState("");
   const mount = useCallback(
@@ -66,14 +58,12 @@ export function useAttempt(
 
   function seek(position: number) {
     if (!audio) return;
-    if (shown) attempt.answerReplays++;
-    else attempt.promptReplays++;
+    countReplay(attempt, shown, true);
     play(position);
   }
   function manualPlay() {
     if (!audio) return;
-    if (shown) attempt.answerReplays++;
-    else if (attempt.heard || !listening) attempt.promptReplays++;
+    countReplay(attempt, shown);
     play();
   }
   function flip() {

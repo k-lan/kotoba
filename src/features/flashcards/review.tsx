@@ -1,9 +1,9 @@
-import { annotated, around, type Analysis } from "./language.ts";
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
-import { alignWords, cleanText, definitionParts, editableDefinition } from "./definition.ts";
+import { alignWords, cleanText, editableDefinition } from "./definition.ts";
+import { cardText, frontText, promptFor } from "./shared.ts";
 import { trackPosition } from "./gestures.ts";
 import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
@@ -75,21 +75,14 @@ export function Review({
   const [submitted, setSubmitted] = useState<{ source: Fields; values: Fields }>();
   const note = submitted && submitted.source === source ? { ...source, ...submitted.values } : source;
   const pointer = useRef<PointerEvent | undefined>(undefined);
-  const listening = !wordFirst && !source?.written && !!(audio || audioPending);
+  const listening = promptFor(!!source?.written, !!(audio || audioPending), wordFirst) === "audio";
   const { wave, slider, progress, seek, timer, attempt, shown, status, mount, manualPlay, flip } =
     useAttempt(!!note, audio, listening, observe);
   const [earlier] = useState(() => lookups.current);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
-  const { details, analysis, target, definition, sentence, parts } = useMemo(() => {
-    const details: (string | string[])[][] = note?.detail ? JSON.parse(note.detail) : [];
-    const analysis: Analysis | undefined =
-      note?.analysis && (!submitted || submitted.source !== source) ? JSON.parse(note.analysis) : undefined;
-    const target = analysis?.target?.[0] ?? note?.target ?? "";
-    const definition = analysis?.definition ?? note?.definition ?? "";
-    const sentence = annotated(cleanText(note?.ja ?? ""), details[0], analysis);
-    return { details, analysis, target, definition, sentence, parts: definitionParts(definition) };
-  }, [note, submitted, source]);
+  const { details, analysis, target, definition, sentence, parts } = useMemo(() =>
+    cardText(note && (submitted && submitted.source === source ? { ...note, analysis: null } : note)), [note, submitted, source]);
   function rate(index: number) {
     if (!shown || saving || draft) return;
     fadeCopies(card);
@@ -134,7 +127,7 @@ export function Review({
       setError(reason instanceof Error ? reason.message : "保存できませんでした。");
     }
   }
-  const [before, word, after] = around(cleanText(note?.ja ?? ""), cleanText(target));
+  const front = frontText(note?.ja ?? "", target, !!note?.written, wordFirst);
   const editing = !!draft;
   const actions = shown && !draft ? remove : undefined;
   function turn() {
@@ -278,13 +271,9 @@ export function Review({
               <div className="ui-enter my-auto w-full max-w-[34rem] rounded-panel bg-surface px-[clamp(20px,6vw,48px)] pt-5 pb-[clamp(32px,8vw,56px)]">
                 <p className="mb-[clamp(24px,6vw,40px)] border-b border-oak-soft pb-3 text-sm text-subtle">書き言葉</p>
                 <h1 id="passage" className="font-written text-[clamp(24px,6vw,36px)] leading-loose whitespace-pre-line wrap-anywhere">
-                  {wordFirst && target ? cleanText(target) : (
-                    <>
-                      {before}
-                      {word && <span className="underline decoration-oak decoration-2 underline-offset-8">{word}</span>}
-                      {after}
-                    </>
-                  )}
+                  {front.before}
+                  {front.word && <span className="underline decoration-oak decoration-2 underline-offset-8">{front.word}</span>}
+                  {front.after}
                 </h1>
               </div>
             )}
@@ -293,7 +282,7 @@ export function Review({
                 id="passage"
                 className="ui-enter my-auto max-w-[24em] text-center font-card text-[clamp(30px,10vw,54px)] leading-snug whitespace-pre-line wrap-anywhere"
               >
-                {cleanText(target) || cleanText(note.ja)}
+                {front.before}
               </h1>
             )}
             <div
