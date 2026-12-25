@@ -1,16 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { accentDrops, moraOf } from "../src/contracts.ts";
-import { chooseWords, heardWords, pitchRound, recordingKey, scores } from "../worker/pitch.ts";
+import { nextQuestion, pairs } from "../src/features/pitch/pairs.ts";
+import { pairClip as clipFile } from "../tools/pair-clips.mjs";
+import { pairClip, pitchHistory, scores } from "../worker/pitch.ts";
 import { ingest } from "../worker/intelligence.ts";
 import { stats } from "../worker/study.ts";
 import { database } from "./database.mjs";
 
-const recording = (word, reading, accent, clip = word + ".mp3") => ({ word, reading, accent, clip, meaning: "a · b" });
-const word = (reading, drop) => ({ word: reading, reading, meaning: "", clip: reading + ".mp3", drop });
-const answer = ({ word, reading, drop }, correct, at = 1, level = "drop") => ({ word, reading, drop, correct, at, level });
-const post = body => new Request("https://fluffest.com/api/pitch", { method: "POST", body: JSON.stringify(body) });
+const post = body => new Request("https://fluffest.com/api/events", { method: "POST", body: JSON.stringify(body) });
+const answer = (clip, drop, correct, at = 1) => ({ clip, drop, correct, at });
+const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 test("small kana share a beat and accent tags give the beat before the drop", () => {
   assert.deepEqual(moraOf("きょうしつ"), ["きょ", "う", "し", "つ"]);
@@ -21,71 +22,93 @@ test("small kana share a beat and accent tags give the beat before the drop", ()
   assert.deepEqual(accentDrops("tamago", "h"), []);
 });
 
-test("only recordings with one audible answer become questions", () => {
-  const words = heardWords([
-    recording("魚", "さかな", "h"), recording("男", "おとこ", "o"), recording("端", "はし", "h,o"),
-    recording("電車", "でんしゃ", "h,a"), recording("木", "き", "a"), recording("何", "", "a"),
-    recording("参考になる", "さんこうになる", "h"), recording("キリがない", "きりがない", "h"), recording("転がる", "ころがる", "h"),
-    recording("薬", "やく", "a", "shared.mp3"), recording("役", "やく", "o", "shared.mp3"),
-  ]);
-  assert.deepEqual(words.map(({ word, drop, meaning }) => [word, drop, meaning]), [["魚", 0, "a"], ["男", 0, "a"], ["端", 0, "a"], ["転がる", 0, "a"]]);
-});
-
-test("a round balances the answers and brings back missed words", () => {
-  const flat = ["さかな", "くるま", "つくえ", "からだ", "こども", "とけい"].map(reading => word(reading, 0));
-  const early = ["いのち", "めがね", "みどり"].map(reading => word(reading, 1));
-  const late = ["たまご", "こころ", "おかし"].map(reading => word(reading, 2));
-  const words = [...flat, ...early, ...late];
-  const drops = chooseWords(words, [], "drop", 8).map(({ drop }) => drop);
-  assert.equal(drops.filter(drop => !drop).length, 4);
-  const places = chooseWords(words, [], "place", 9).map(({ drop }) => drop);
-  for (const drop of [0, 1, 2]) assert.equal(places.filter(value => value === drop).length, 3);
-  const history = [...flat.map((item, i) => answer(item, 1, i + 1)), answer(flat[3], 0, 50), answer(flat[4], 0, 51), answer(flat[4], 1, 52)];
-  for (let i = 0; i < 20; i++) {
-    const chosen = chooseWords(words, history, "drop", 4).filter(({ drop }) => !drop).map(({ word }) => word);
-    assert.deepEqual(chosen.toSorted(), ["からだ", "さかな"].toSorted());
+test("every pair has two accents, a recording for each and no unused recordings", () => {
+  const clips = pairs.flatMap(({ choices }) => choices.map(({ clip }) => clip));
+  assert.equal(new Set(clips).size, clips.length);
+  for (const { reading, choices: [flat, other] } of pairs) {
+    assert.equal(flat.drop, 0);
+    assert.ok(other.drop > 0 && other.drop < moraOf(reading).length, reading);
+    for (const { word, meaning, clip } of [flat, other]) assert.ok(word && meaning && clipFile("/" + clip)?.length > 1000, clip);
   }
-  assert.equal(new Set(chooseWords(words, history, "drop", 50).map(({ word }) => word)).size, words.length);
+  const files = readdirSync("tools/pairs", { recursive: true }).filter(name => name.endsWith(".mp3")).map(name => "pairs/" + name);
+  assert.deepEqual(files.toSorted(), clips.toSorted());
 });
 
-test("the place level leaves out words with only two beats", () => {
-  assert.deepEqual(chooseWords([word("みず", 0), word("さかな", 0)], [], "place").map(({ word }) => word), ["さかな"]);
+test("every pair matches the accents and words that were checked", () => {
+  const checked = new Set(["tofugu", "kanjialive"].flatMap(name =>
+    JSON.parse(readFileSync(`tools/pairs/${name}.json`, "utf8")).map(([word, reading, drop]) => [name, word, reading, drop].join())));
+  for (const { reading, choices } of pairs) for (const { word, drop, clip } of choices)
+    assert.ok(checked.has([clip.split("/")[1], word, reading, drop].join()), word);
 });
 
-test("scores use the last hundred answers at that level", () => {
-  const old = Array.from({ length: 30 }, (_, i) => answer(word("さかな", 0), 0, i));
-  const latest = Array.from({ length: 100 }, (_, i) => answer(word("たまご", i % 2 ? 2 : 1), i % 4 ? 1 : 0, 100 + i));
-  assert.deepEqual(scores([...old, ...latest, answer(word("さかな", 0), 1, 999, "place")], "drop"), [
+test("the order never hints at the answer, and a pair rests before it returns", () => {
+  const next = random(7);
+  const asked = [];
+  const readings = [];
+  let flat = 0;
+  for (let i = 0; i < 2000; i++) {
+    const question = nextQuestion(pairs, [], new Set(), asked, next);
+    assert.ok(!readings.slice(-6).includes(question.pair.reading));
+    readings.push(question.pair.reading);
+    if (question.asked.drop === 0) flat++;
+    asked.push(question.asked.clip);
+  }
+  assert.ok(flat > 900 && flat < 1100, String(flat));
+});
+
+test("missed pairs return more often, and removed recordings take their pair with them", () => {
+  const [missed, removed] = pairs;
+  const clips = missed.choices.map(({ clip }) => clip);
+  const history = pairs.flatMap(({ choices }, i) => choices.map(({ clip }) => ({ clip, correct: 1, at: 100 + i })));
+  history.push({ clip: clips[0], correct: 0, at: 999 });
+  const skipped = new Set([removed.choices[1].clip]);
+  const next = random(11);
+  const drawn = Array.from({ length: 1000 }, () => nextQuestion(pairs, history, skipped, [], next).pair);
+  const count = drawn.filter(pair => pair === missed).length;
+  assert.ok(count > 330 && count < 480, String(count));
+  assert.ok(!drawn.includes(removed));
+  assert.equal(nextQuestion([], [], new Set(), []), undefined);
+  assert.equal(nextQuestion([missed], [], new Set(), clips).pair, missed);
+});
+
+test("scores use the last hundred answers", () => {
+  const old = Array.from({ length: 30 }, (_, i) => answer("a", 0, 0, i));
+  const latest = Array.from({ length: 100 }, (_, i) => answer("b", i % 2 ? 2 : 1, i % 4 ? 1 : 0, 100 + i));
+  assert.deepEqual(scores([...old, ...latest]), [
     { shape: "first", total: 50, correct: 25 }, { shape: "middle", total: 50, correct: 50 },
   ]);
 });
 
-test("a round reads the deck's own recordings, saved answers and skipped clips", async () => {
+test("answers are kept, scored and timed, and removed recordings stop counting", async () => {
   const DB = database(...readdirSync("migrations").map(name => name.slice(0, -4)).filter(name => name !== "0004_host").sort());
-  const token = (term, reading, accent, clip, base = "") => [term, reading, accent, "gloss · other", clip, base];
-  DB.sql.prepare("INSERT INTO lookup_details VALUES('card',?)").run(JSON.stringify([
-    [token("魚", "さかな", "h", "fish.mp3"), "が", ["の", "の"], token("食べた", "たべる", "k2", "eat.mp3", "食べる")],
-    [token("魚", "さかな", "h", "fish.mp3"), token("車", "くるま", "h", "missing.mp3")],
-    [token("机", "つくえ", "h", "unchecked.mp3"), token("朝", "あさ", "a", "changed.mp3")],
-  ]));
-  DB.sql.prepare("INSERT INTO lookup_details VALUES('word',?)").run(JSON.stringify(["魚", "さかな", "h", "", "", ""]));
-  for (const name of ["fish.mp3", "eat.mp3", "unchecked.mp3", "changed.mp3"]) DB.sql.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,'pack',0,1)").run(name);
-  const checked = new Set(await Promise.all([["fish.mp3", 0], ["eat.mp3", 2], ["changed.mp3", 0]].map(([clip, drop]) => recordingKey({ clip, drop }))));
-  const round = async () => (await pitchRound(DB, post({ level: "drop" }), checked)).json();
-  assert.deepEqual((await (await pitchRound(DB, post({ level: "drop" }))).json()).words, []);
-  const first = await round();
-  assert.deepEqual(first.words.map(({ word, clip, drop }) => [word, clip, drop]).toSorted(), [["食べる", "eat.mp3", 2], ["魚", "fish.mp3", 0]].toSorted());
-  assert.deepEqual([first.today, first.scores], [0, []]);
-  const event = (id, kind, data) => ({ id, session: "s", kind, at: Date.now(), ...data });
-  const answered = event("a", "pitch", { word: "食べる", reading: "たべる", clip: "eat.mp3", drop: 2, level: "drop", answer: 0, correct: false, durationMs: 90000 });
-  for (let i = 0; i < 2; i++) await ingest(DB, post([answered]));
-  const second = await round();
-  assert.deepEqual([second.today, second.scores], [1, [{ shape: "middle", total: 1, correct: 0 }]]);
-  assert.equal((await (await stats(DB)).json()).at(-1).pitch, 60000);
-  await ingest(DB, post([event("b", "pitchSkip", { clip: "eat.mp3" })]));
-  const third = await round();
-  assert.deepEqual(third.words.map(({ word }) => word), ["魚"]);
-  assert.deepEqual([third.today, third.scores], [0, []]);
-  assert.equal((await pitchRound(DB, post({ level: "other" }))).status, 400);
+  const history = async () => (await pitchHistory(DB)).json();
+  assert.deepEqual(await history(), { today: 0, scores: [], last: [], skipped: [] });
+  const at = Date.now();
+  const event = (id, kind, data) => ({ id, session: "s", kind, at, level: "pair", ...data });
+  const rows = [
+    event("a", "pitch", { clip: "x-0", drop: 0, answer: 1, correct: false, durationMs: 90000 }),
+    event("b", "pitch", { clip: "x-0", drop: 0, answer: 0, correct: true, durationMs: 1000, at: at + 1 }),
+    event("c", "pitch", { clip: "x-1", drop: 1, answer: 0, correct: false, durationMs: 1000 }),
+    event("d", "pitch", { clip: "old", drop: 1, level: "drop", correct: true }),
+  ];
+  for (let i = 0; i < 2; i++) await ingest(DB, post(rows));
+  const first = await history();
+  assert.deepEqual([first.today, first.scores], [3, [{ shape: "flat", total: 2, correct: 1 }, { shape: "first", total: 1, correct: 0 }]]);
+  assert.deepEqual(first.last.toSorted((a, b) => a.clip.localeCompare(b.clip)), [{ clip: "x-0", correct: 1, at: at + 1 }, { clip: "x-1", correct: 0, at }]);
+  assert.equal((await (await stats(DB)).json()).at(-1).pitch, 62000);
+  await ingest(DB, post([event("e", "pitchSkip", { clip: "x-1" })]));
+  const second = await history();
+  assert.deepEqual([second.today, second.scores, second.skipped], [2, [{ shape: "flat", total: 2, correct: 1 }], ["x-1"]]);
   DB.sql.close();
+});
+
+test("recordings come from the app's own files and nothing else", async () => {
+  const seen = [];
+  const assets = { fetch: async url => (seen.push(url), new Response("sound")) };
+  const read = name => pairClip(assets, name, "https://fluffest.com/api/media");
+  const clip = await read("pairs/tofugu/ame-1.mp3");
+  assert.deepEqual([clip.status, clip.headers.get("Content-Type"), await clip.text()], [200, "audio/mpeg", "sound"]);
+  for (const name of ["pairs/../index.html", "pairs/tofugu/ame.mp3", "pairs/other/ame-1.mp3"]) assert.equal((await read(name)).status, 404);
+  assert.deepEqual(seen, ["https://fluffest.com/pairs/tofugu/ame-1.mp3"]);
+  assert.equal((await pairClip({ fetch: async () => new Response(null, { status: 404 }) }, "pairs/tofugu/none-1.mp3", "https://fluffest.com")).status, 404);
 });

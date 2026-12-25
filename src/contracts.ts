@@ -97,13 +97,10 @@ export function accentDrops(reading: string, accent: string) {
   return [...new Set(drops.filter((drop) => drop >= 0 && drop <= mora.length))];
 }
 
-export const pitchLevels = Object.freeze(["drop", "place"] satisfies ("drop" | "place")[]);
-export type PitchLevel = (typeof pitchLevels)[number];
 export type PitchShape = "flat" | "first" | "middle";
 export const pitchShape = (drop: number): PitchShape => (drop === 0 ? "flat" : drop === 1 ? "first" : "middle");
-export type PitchWord = { word: string; reading: string; meaning: string; clip: string; drop: number };
 export type PitchScore = { shape: PitchShape; total: number; correct: number };
-export type PitchRound = { words: PitchWord[]; today: number; scores: PitchScore[] };
+export type PitchHistory = { today: number; scores: PitchScore[]; last: { clip: string; correct: number; at: number }[]; skipped: string[] };
 
 export const skillName = (skill: string) => (skill === "listening" ? "聞き取り" : "読解");
 export const clock = (seconds: number) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");

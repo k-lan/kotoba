@@ -164,41 +164,44 @@ The client buffers up to 24 cards and fetches upcoming audio. On entering review
 
 ## Pitch accent
 
-Choose **発音**. Each round plays up to 20 words from your own cards. The question is whether the pitch drops. A word that ends high and drops only on the next particle counts as 下がらない, because the two sound the same alone.
+Choose **発音**. You see one reading, such as あめ, and hear one of two words that share it, such as 雨 and 飴. Choose the pitch line that matches. A round goes on until **終了**.
 
-A round balances the patterns, so always choosing one answer doesn't score well. Words you missed come back first, a few per round, then new words, then the ones you heard longest ago. **最近の正答率** covers the last 100 answers at that level.
-
-Questions use single words with one listed accent and a recording. Phrases such as 参考になる are left out, because the listed accent covers only their first word. **音声がおかしい** removes a recording and its answers from the score.
-
-A recording plays only if `worker/checked.ts` lists it. Of 1,718 candidates in December 2026, 489 passed both checks:
-
-- **Accent.** The deck, OpenJTalk's NAIST dictionary and UniDic all give the same single accent. Any disagreement, second accent or missing entry leaves the word out.
-- **Sound.** The pitch measured in the recording fits the listed accent better than every other possible one, by a margin, and still does when the word's edges shift by a quarter beat. The fall must also show between the beats themselves.
-
-These checks are automatic. Nobody has listened to every recording, and dictionaries can share a mistake. On 369 of Tofugu's WaniKani recordings, assuming the speakers used the dictionary accent, the sound check heard a drop in 6 of 243 flat words and none in 10 of 126 words with a drop.
-
-A second question, **どこで？**, asks after which sound the pitch drops. It is hidden because the sound check is weak there: it accepted a drop one beat too late in 16 of 51 chances. To show it once its recordings have been checked by ear, add `"place"` to `offered` in `src/features/pitch/pitch.tsx`.
-
-The accents are standard Tokyo ones. Each entry is the start of the SHA-256 of `clip:drop`, so a new recording or a changed accent stays silent until it is checked and added. The list also holds the 13 sample hums.
+A correct answer moves on by itself. After a miss, choose either word to compare the two, then **次へ**. Which of the two plays is always random. Pairs you missed return more often, then the ones you heard longest ago, and a reading rests for six questions. **最近の正答率** covers the last 100 answers.
 
 | Key | Action |
 | --- | --- |
-| 0 to 9 | Choose the answer with that number |
-| R | Play the word again |
-| Space or Enter | Next word |
+| 0, 1, 2 | Choose the line that drops after that beat, or 0 for none. After a miss, play that word |
+| R | Play the question again |
+| Space or Enter | Next question |
+
+### Pairs and recordings
+
+`src/features/pitch/pairs.ts` lists 43 pairs. They are native recordings from [Tofugu and Kanji alive](tools/pairs/CREDITS.md), not from the deck, which has no pair that passes these checks:
+
+- **Accent.** OpenJTalk's NAIST dictionary and UniDic give each word the same single accent. A second accent or a missing entry leaves the word out. A word that ends high and drops only on the next particle counts as 0, because the two sound the same alone.
+- **Sound.** `tools/pairs.py` measures the pitch of each beat. The flat word must rise and stay up, and the other must end at least 2.5 semitones below its peak. The two words must differ by at least 4 semitones from first beat to last.
+- **Voice.** Both words come from a deep voice or both from a high one, so the voice never gives the answer away. The files don't name their speakers.
+
+These checks are automatic, so a mistake is still possible. **音声がおかしい** removes a pair and its answers from the score. The accents are standard Tokyo ones. One of Tofugu's speakers has a Kansai accent. Those words are used only where the measured pitch matches Tokyo's.
+
+To add pairs, list recordings with checked accents, run `python tools/pairs.py candidates.json recordings/ clips/`, copy the clips to `tools/pairs` and add the words to `pairs.ts`. The website serves the clips from its own files, so nothing is written to the library's media.
+
+### Saved answers
 
 Every answer is a `pitch` row in `observations`, right or wrong, and rows are never overwritten. A failed save waits on the device and is retried.
 
 | Field | Meaning |
 | --- | --- |
 | `word`, `reading`, `clip` | What was played |
-| `drop` | The beat before the drop, or 0 for none, as listed at that moment |
-| `answer`, `correct`, `level` | Your choice, whether it matched and which question was asked. At `drop`, 1 means 下がる. At `place`, it is the beat you chose |
+| `drop` | The beat before the drop, or 0 for none |
+| `other`, `otherDrop` | The other word of the pair and its drop |
+| `answer`, `correct` | The drop you chose and whether it matched |
 | `answerMs`, `replays` | Time from the question to the answer, and replays before it |
 | `durationMs` | Study time since the previous answer, up to 60 seconds |
 | `round`, `position`, `at`, `session` | Where and when it happened |
+| `level` | Always `pair` |
 
-A round left early keeps the answers given so far. The question on screen isn't saved until you answer it. Removed recordings are `pitchSkip` rows. Their answers stay stored but are left out of the score. No migration is needed. They never change the review schedule or vocabulary estimates.
+The question on screen isn't saved until you answer it. Removed recordings are `pitchSkip` rows. Their answers stay stored but are left out of the score. No migration is needed. They never change the review schedule or vocabulary estimates.
 
 ## Sentence mining
 

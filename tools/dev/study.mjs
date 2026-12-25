@@ -13,7 +13,8 @@ import { memoryD1 } from "./d1.mjs";
 import { answer } from "./http.mjs";
 import { headwords } from "../headwords.mjs";
 import { shards } from "../dictionary.mjs";
-import { hum, lines, picture, speech, spoken } from "./media.mjs";
+import { pairClip } from "../pair-clips.mjs";
+import { lines, picture, speech } from "./media.mjs";
 
 const stored = { ANTHROPIC_API_KEY: "ANTHROPIC_KEY", AZURE_SPEECH_KEY: "AZURE_KEY" };
 
@@ -64,6 +65,8 @@ export function dictionaryAssets() {
   let words;
   return {
     async fetch(input) {
+      const clip = pairClip(new URL(input).pathname);
+      if (clip) return new Response(clip);
       const [, folder, page] = /^\/assets\/(heads|dict)\/(\d+)\.json$/.exec(new URL(input).pathname) ?? [];
       if (!folder) return new Response(null, { status: 404 });
       const body = folder === "dict" ? (words ??= shards())[page] : (await (heads ??= headwords())).get(Number(page)) ?? '{"entries":[]}';
@@ -124,24 +127,15 @@ async function sharedStudy() {
   return {
     close: () => server.close(),
     async handle(request) {
-      const { pathname, search } = new URL(request.url);
+      const { pathname, search, searchParams } = new URL(request.url);
+      const clip = pathname === api.media && pairClip("/" + searchParams.get("name"));
+      if (clip) return new Response(clip, { headers: { "Content-Type": "audio/mpeg" } });
       const headers = { origin: local };
       const type = request.headers.get("Content-Type");
       if (type) headers["Content-Type"] = type;
       return fetch(local + pathname + search, { method: "POST", headers, body: await request.arrayBuffer() });
     },
   };
-}
-
-function pronounced({ DB, MEDIA }) {
-  const tokens = spoken.map(([word, reading, accent, meaning], i) => {
-    const clip = "spoken" + i + ".wav";
-    const audio = hum(reading, accent);
-    MEDIA.put("v1/spoken/" + i, audio);
-    DB.sql.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,0,?)").run(clip, "spoken/" + i, audio.length);
-    return [word, reading, accent, meaning, clip, ""];
-  });
-  DB.sql.prepare("INSERT INTO lookup_details VALUES('spoken',?)").run(JSON.stringify([tokens, []]));
 }
 
 async function listening(fixture) {
@@ -182,7 +176,6 @@ function library(study, guarded) {
 export async function sampleLibrary(modelConfig = {}) {
   const fixture = studyFixture({ sample: true, modelConfig, assets: dictionaryAssets() });
   await listening(fixture);
-  pronounced(fixture);
   return library(fixture, url => url.startsWith(api.expressions) && modelConfig.ANTHROPIC_API_KEY);
 }
 
@@ -194,7 +187,7 @@ export async function hostedStudy(address, key) {
   await DB.prepare("SELECT 1").first();
   return {
     close() {},
-    handle: request => serve(request, { DB, MEDIA }, () => undefined),
+    handle: request => serve(request, { DB, MEDIA, ASSETS: dictionaryAssets() }, () => undefined),
   };
 }
 
