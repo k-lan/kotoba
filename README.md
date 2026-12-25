@@ -58,6 +58,8 @@ The app builds from its own copy of the repository in `~/Library/Application Sup
 
 ### Building by hand
 
+The icon is こ, drawn in three files because each place crops it differently: `tools/desktop/icon.svg` for the Mac app, `tools/icons/favicon.svg` for browser tabs and `tools/icons/phone.svg` for the phone home screen. The build turns the last two into `/favicon.ico` and `/apple-touch-icon.png`, which load without signing in. Don't link them from `src/index.html`: installed Mac apps reject a hosted interface that links anything except its scripts and styles.
+
 Use `pnpm clean` for a fresh build. It removes generated web, desktop and Worker outputs, the local dictionary cache under `.build/`, and generated Cloudflare output and types. This leaves dependencies, local extensions, private data and the installed app in place. Run `pnpm check` again before a prebuilt deployment.
 
 `./run desktop` and the packaged app use the live library at `https://fluffest.com`. Desktop study, vocabulary, mining, reviews, and undo use the same authenticated Worker as mobile. Cards and review data live in D1, and selected clips and images live in R2. An internet connection is required. Electron stores no local copy of the library.

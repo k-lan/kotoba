@@ -20,6 +20,7 @@ export interface Env extends Bindings {
   AI?: Ai;
 }
 declare const FILES: Record<string,string>;
+const icons = ["/favicon.ico", "/apple-touch-icon.png"];
 
 function asset(path: string) {
   const content = FILES[path];
@@ -49,6 +50,10 @@ async function route(request: Request, env: Env, guard?: Guard) {
   if (!guard) {
     if (path === "/desktop" && request.method === "GET") return asset("/login.html");
     if (path === "/login.js") return asset(path);
+  }
+  if (icons.includes(path) && request.method !== "POST") {
+    const { body, status } = await ASSETS.fetch(url);
+    return new Response(body, { status, headers: { "Content-Type": "image/png" } });
   }
   const page = pagePaths.includes(path);
   if (!guard && !await session(request, DB)) {
@@ -114,7 +119,7 @@ export async function serve(request: Request, env: Env, guard?: Guard) {
   });
   const hashed = response.ok && /^\/assets\/[\w.-]+-[\w-]{8,}\.(?:js|css)$/.test(new URL(request.url).pathname);
   response.headers.set("Cache-Control",hashed ? "private, max-age=31536000, immutable" : "private, no-store");
-  response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  response.headers.set("Content-Security-Policy","default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   response.headers.set("Referrer-Policy","same-origin");
   response.headers.set("X-Content-Type-Options","nosniff");
   return response;
