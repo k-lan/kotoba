@@ -11,6 +11,8 @@ const shapes: PitchShape[] = ["flat", "first", "middle"];
 export type Recording = { word: string; reading: string; accent: string; meaning: string | null; clip: string };
 export type Answer = { word: string; reading: string; drop: number; correct: number; level: string; at: number };
 
+const phrase = /.[をがに]\p{Script=Han}|.に(?:なる|する)$|.がない$/u;
+
 const same = ({ word, reading }: { word: string; reading: string }) => word + "\n" + reading;
 
 function shuffle<T>(items: T[], random: () => number) {
@@ -26,7 +28,7 @@ export function heardWords(recordings: Recording[]) {
     clips.set(clip, heard);
     for (const drop of drops) heard.add(drop);
     const [drop] = drops;
-    return drop === undefined || mora < 2 ? [] : [{ word, reading, meaning: meaning?.split(" · ")[0]?.trim() ?? "", clip, drop }];
+    return drop === undefined || mora < 2 || phrase.test(word) ? [] : [{ word, reading, meaning: meaning?.split(" · ")[0]?.trim() ?? "", clip, drop }];
   });
   return words.filter(({ clip }) => clips.get(clip)?.size === 1);
 }

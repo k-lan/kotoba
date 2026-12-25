@@ -25,9 +25,10 @@ test("only recordings with one audible answer become questions", () => {
   const words = heardWords([
     recording("魚", "さかな", "h"), recording("男", "おとこ", "o"), recording("端", "はし", "h,o"),
     recording("電車", "でんしゃ", "h,a"), recording("木", "き", "a"), recording("何", "", "a"),
+    recording("参考になる", "さんこうになる", "h"), recording("キリがない", "きりがない", "h"), recording("転がる", "ころがる", "h"),
     recording("薬", "やく", "a", "shared.mp3"), recording("役", "やく", "o", "shared.mp3"),
   ]);
-  assert.deepEqual(words.map(({ word, drop, meaning }) => [word, drop, meaning]), [["魚", 0, "a"], ["男", 0, "a"], ["端", 0, "a"]]);
+  assert.deepEqual(words.map(({ word, drop, meaning }) => [word, drop, meaning]), [["魚", 0, "a"], ["男", 0, "a"], ["端", 0, "a"], ["転がる", 0, "a"]]);
 });
 
 test("a round balances the answers and brings back missed words", () => {

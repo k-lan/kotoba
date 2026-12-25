@@ -1,6 +1,6 @@
 # Pitch accent
 
-発音 plays recordings of words from the deck and asks whether, or where, the pitch drops. Every answer is saved.
+発音 plays recordings of words from the deck and asks whether, or where, the pitch drops. Every answer is saved with its word, recording, choice and timing.
 
 ## Sub-features
 

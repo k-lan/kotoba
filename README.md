@@ -165,7 +165,7 @@ Choose **発音**. Each round plays up to 20 words from your own cards. **下が
 
 A round balances the patterns, so always choosing one answer doesn't score well. Words you missed come back first, a few per round, then new words, then the ones you heard longest ago. **最近の正答率** covers the last 100 answers at that level.
 
-Questions use words with one listed accent and a recording. The accent comes from the deck's dictionary, so a speaker sometimes says a word differently. **音声がおかしい** removes that recording and its answers from the score.
+Questions use single words with one listed accent and a recording. Phrases such as 参考になる are left out, because the listed accent covers only their first word. The accent comes from the deck's dictionary, so a speaker sometimes says a word differently. **音声がおかしい** removes that recording and its answers from the score.
 
 | Key | Action |
 | --- | --- |
@@ -173,7 +173,18 @@ Questions use words with one listed accent and a recording. The accent comes fro
 | R | Play the word again |
 | Space or Enter | Next word |
 
-Answers are `pitch` rows in `observations` and removed recordings are `pitchSkip`. No migration is needed. They never change the review schedule or vocabulary estimates.
+Every answer is a `pitch` row in `observations`, right or wrong, and rows are never overwritten. A failed save waits on the device and is retried.
+
+| Field | Meaning |
+| --- | --- |
+| `word`, `reading`, `clip` | What was played |
+| `drop` | The beat before the drop, or 0 for none, as listed at that moment |
+| `answer`, `correct`, `level` | Your choice, whether it matched and which question was asked. At `drop`, 1 means 下がる. At `place`, it is the beat you chose |
+| `answerMs`, `replays` | Time from the question to the answer, and replays before it |
+| `durationMs` | Study time since the previous answer, up to 60 seconds |
+| `round`, `position`, `at`, `session` | Where and when it happened |
+
+A round left early keeps the answers given so far. The question on screen isn't saved until you answer it. Removed recordings are `pitchSkip` rows. Their answers stay stored but are left out of the score. No migration is needed. They never change the review schedule or vocabulary estimates.
 
 ## Sentence mining
 

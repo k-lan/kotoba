@@ -67,6 +67,8 @@ function Quiz({ level, words, play, prepare, record, finish }: Pick<Props, "play
   const [picked, pick] = useState<string>();
   const [message, report] = useState("");
   const since = useRef(performance.now());
+  const shown = useRef(since.current);
+  const [round] = useState(() => crypto.randomUUID());
   const replays = useRef(0);
   const word = words[index];
   if (!word) return null;
@@ -82,7 +84,8 @@ function Quiz({ level, words, play, prepare, record, finish }: Pick<Props, "play
     const correct = option.matches(drop);
     void record("pitch", {
       word: word.word, reading, clip, drop, level, answer: Number(id), correct,
-      replays: replays.current, durationMs: Math.round(Math.min(60000, now - since.current)),
+      round, position: index + 1, replays: replays.current,
+      answerMs: Math.round(now - shown.current), durationMs: Math.round(Math.min(60000, now - since.current)),
     });
     since.current = now;
     setReplies([...replies, { word, correct }]);
@@ -93,6 +96,7 @@ function Quiz({ level, words, play, prepare, record, finish }: Pick<Props, "play
     const following = words[index + 1];
     if (!following) return finish(replies);
     replays.current = 0;
+    shown.current = performance.now();
     pick(undefined);
     setIndex(index + 1);
     void play(following.clip, report);
@@ -105,7 +109,7 @@ function Quiz({ level, words, play, prepare, record, finish }: Pick<Props, "play
   }
   function skip() {
     if (!reply) return;
-    void record("pitchSkip", { clip });
+    void record("pitchSkip", { word: word?.word, reading, clip, drop, level, round });
     setReplies([...replies.slice(0, -1), { ...reply, skipped: true }]);
   }
   useWindowKey((event) => {
