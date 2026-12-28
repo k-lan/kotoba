@@ -145,19 +145,48 @@ test("the hourly run fills fifty cards in five runs, then does nothing", async t
 });
 
 test("mined cards come first and new cards fill 45 minutes a day", async t => {
-  const { env, act, queue, mined, one } = setup(t);
+  const { DB, env, act, queue, mined, one } = setup(t);
   for (let i = 0; i < 4; i++) await make(env);
   const shown = () => one("SELECT count(*) FROM schedules WHERE card_id GLOB 'gen-*' AND suspended=0");
+  const nextDay = () => DB.sql.exec("UPDATE observations SET at_ms=at_ms-86400000 WHERE id='generatedLimit'");
   for (let i = 0; i < 4; i++) mined("mine-" + i);
   await act({ action: "switch", on: true });
   assert.equal((await queue()).due, 30);
   assert.equal(shown(), 26);
   for (let i = 0; i < 100; i++) mined("old-" + i, review);
+  assert.equal((await queue()).due, 130);
+  nextDay();
   assert.equal((await queue()).due, 122);
   assert.equal(shown(), 18);
   for (let i = 100; i < 160; i++) mined("old-" + i, review);
+  nextDay();
   assert.equal((await queue()).due, 164);
   assert.equal(shown(), 0);
+});
+
+test("new cards are set once a day, even when more are written or reviews drop out", async t => {
+  const { DB, env, act, queue, mined, one } = setup(t);
+  await make(env);
+  for (let i = 0; i < 100; i++) mined("old-" + i, review);
+  await act({ action: "switch", on: true });
+  let current = await queue();
+  assert.equal(current.due, 110);
+  const shown = () => one("SELECT count(*) FROM schedules WHERE card_id GLOB 'gen-*' AND suspended=0 AND revision=0");
+  for (let i = 0; i < 3; i++) await refill(env);
+  DB.sql.exec("UPDATE schedules SET suspended=1 WHERE card_id GLOB 'old-*' AND card_id>'old-2'");
+  current = await queue();
+  assert.equal(shown(), 10);
+  while (shown() > 4) {
+    const { next } = await (await rate(DB, { json: () => ({ id: current.id, revision: current.revision, rating: 4 }) })).json();
+    current = next;
+  }
+  await refill(env);
+  await queue();
+  assert.equal(shown(), 4);
+  DB.sql.exec("UPDATE observations SET at_ms=at_ms-86400000 WHERE id='generatedLimit'");
+  DB.sql.exec("UPDATE reviews SET reviewed_ms=reviewed_ms-86400000");
+  await queue();
+  assert.equal(shown(), 30);
 });
 
 test("the day's number of new cards follows real review times and holds while grading", async t => {

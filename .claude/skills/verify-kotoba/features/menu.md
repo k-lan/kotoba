@@ -29,7 +29,7 @@ Preconditions: a new session. Four generated cards are waiting and generation is
 - **Deleted cards.** `click "メニュー"`, `click "削除したカード"`. A new session shows 削除したカードはありません。 Delete a card in a [review](review.md) first, then open it again: the card is listed. `click "元に戻す"` empties the list. `press Escape`: the count is back to what it was.
 - **Prompt.** `click "メニュー"`, `click "音声付きカード"`. Open the menu again: the label has changed to 単語から.
 - **Theme.** `click "メニュー"`, `click "ダーク"`. `eval "document.documentElement.dataset.theme"` is `dark`. The menu stays open, so choose システム to put it back.
-- **Refresh.** `click "メニュー"`, `click "復習リストを更新"`. The count stays the same.
+- **Refresh.** `click "メニュー"`, `click "復習リストを更新"`. The count stays the same. With 復習に加える on, grade a card first: the count drops by one and refreshing adds no new card, because the day's new cards are set once.
 - **Proof.** `shot stats`, `shot generated` and `shot dark`.
 
 ## Gotchas
