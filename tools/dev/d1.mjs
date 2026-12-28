@@ -9,7 +9,7 @@ export function memoryD1() {
       let args = [];
       return {
         bind(...values) { args = values; return this; },
-        first(key) { const row = statement.get(...args); return key ? row?.[key] : row; },
+        first(key) { const row = statement.get(...args) ?? null; return key && row ? row[key] : row; },
         all() { return {results:statement.all(...args)}; },
         run() { return statement.columns().length ? this.all() : {meta:statement.run(...args)}; },
       };

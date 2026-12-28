@@ -49,6 +49,15 @@ async function allowance(db: D1Database, start: number) {
   return Math.max(0, Math.min(most, Math.floor((budget - reviews * review) / fresh)));
 }
 
+async function savedLimit(db: D1Database, start: number) {
+  return db.prepare("SELECT payload->>'$.limit' value FROM observations WHERE id='generatedLimit' AND at_ms>=?").bind(start).first<number>("value");
+}
+
+function saveLimit(db: D1Database, now: number, limit: number) {
+  return db.prepare("INSERT OR REPLACE INTO observations(id,session,kind,at_ms,payload) VALUES('generatedLimit','generated','generatedLimit',?,?)")
+    .bind(now, JSON.stringify({ limit })).run();
+}
+
 const idle = { slots: 0, wake: null, celebrate: false };
 
 export function settle(db: D1Database, now: number) {
@@ -71,11 +80,16 @@ export async function balance(db: D1Database, now = Date.now()) {
     (SELECT max(CASE kind WHEN 'generatedFinished' THEN 1 ELSE 2 END) FROM observations WHERE kind IN ('generatedFinished','generatedCelebrated')) finished`)
     .bind(start, now).first<{ started: number; passed: number; waiting: number; finished: number | null }>();
   if (!row) throw new Error("Missing totals");
-  const room = await allowance(db, start) - row.started - row.waiting;
+  const taken = row.started + row.waiting;
+  const saved = await savedLimit(db, start);
+  const limit = saved ?? await allowance(db, start);
+  const room = limit - taken;
+  let added = 0;
   if (room > 0) {
     const { results } = await db.prepare(`SELECT c.id,c.target,coalesce(x.raw->>'$.targetReading','') reading FROM cards c
       JOIN schedules s ON s.card_id=c.id JOIN contexts x ON x.id=c.id
       WHERE ${usable} AND c.id IN (SELECT value FROM json_each(?1)) ORDER BY (SELECT key FROM json_each(?1) WHERE value=c.id)`).bind(JSON.stringify(await pick(db, now, room))).all<{ id: string; target: string; reading: string }>();
+    added = results.length;
     if (results.length) {
       await db.batch(results.flatMap(({ id, target, reading }, i) => [
         db.prepare("UPDATE schedules SET suspended=0,due_ms=? WHERE card_id=? AND revision=0").bind(now - results.length + i, id),
@@ -89,6 +103,8 @@ export async function balance(db: D1Database, now = Date.now()) {
       WHERE s.card_id GLOB 'gen-*' AND s.suspended=0 AND s.revision=0 ORDER BY s.due_ms DESC,c.rowid DESC LIMIT ?)`)
       .bind(-room).run();
   }
+  const total = Math.min(limit, taken + added);
+  if (saved === null && (total || !limit)) await saveLimit(db, now, total);
   const left = await db.prepare(`SELECT
     (SELECT count(*) FROM cards c JOIN schedules s ON s.card_id=c.id WHERE ${usable}) spare,
     (SELECT count(*) FROM schedules WHERE card_id GLOB 'gen-*' AND suspended=0 AND revision=0) unseen`)
