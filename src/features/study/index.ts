@@ -5,6 +5,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { changeDeleted, generate, hold, post, preloadImages, queue, mediaQuery, statsQuery, type Today } from "./queries.ts";
 
 export { hold, mediaQuery, statsQuery, type Today };
+export const loadCardDetail = () => import("./detail.tsx");
 export const loadRecentCards = () => import("./recent.tsx");
 export const loadGenerated = () => import("./generated.tsx");
 export const loadDeleted = () => import("./deleted.tsx");

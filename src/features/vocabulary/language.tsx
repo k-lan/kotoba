@@ -16,12 +16,14 @@ export function LanguagePage({
   children,
   session,
   clean,
+  showCard,
 }: {
   view: string | undefined;
   change: (view: string) => void;
   children: ReactNode;
   session: string;
   clean: (text: string) => string;
+  showCard: ComponentProps<typeof Dictionary>["showCard"];
 }) {
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-[calc(var(--container-page)+3rem)] flex-1 flex-col px-4 pt-4 pb-3 sm:px-6 sm:pt-10 compact:pt-0">
@@ -38,7 +40,7 @@ export function LanguagePage({
         {view === "expressions" ? (
           <Expressions />
         ) : view === "dictionary" ? (
-          <DictionaryView session={session} clean={clean} source="vocabulary" />
+          <DictionaryView session={session} clean={clean} showCard={showCard} source="vocabulary" />
         ) : (
           children
         )}

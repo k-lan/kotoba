@@ -51,3 +51,30 @@ test("ingestion preserves raw data, retries safely, separates reading variants a
   assert.equal(db.sql.prepare("SELECT count(*) n FROM reviews").get().n, 2);
   db.sql.close();
 });
+
+test("a word's cards include targets, tokens and untokenized sentences, but not other readings or deleted cards", async () => {
+  const { wordCards } = await import("../worker/intelligence.ts");
+  const { cardSearch, usesWord } = await import("../src/features/vocabulary/uses.ts");
+  const { studyFixture } = await import("../tools/dev/study.mjs");
+  const { DB, close } = studyFixture({ sample: true });
+  const add = (id, sentence, target) => DB.sql.prepare("INSERT INTO cards(id,sentence,target,created_ms) VALUES(?,?,?,1)").run(id, sentence, target);
+  add("mine-1", "雨の本を買った", "買う");
+  add("mine-2", "雨が好き", "雨");
+  add("mine-3", "雨だ", "雨");
+  DB.sql.exec(`INSERT INTO observations(id,session,kind,at_ms,payload) VALUES('x','s','cardDeleted',1,'{"card":"mine-3"}')`);
+  const find = async (word, exclude) => (await (await wordCards(DB, post({ ...cardSearch(word), reading: word.reading, exclude }))).json())
+    .map(({ id, fit }) => [id, fit]);
+  const rain = { written: "雨", reading: "あめ", others: [], kana: false };
+  assert.deepEqual(await find(rain), [["mine-2", "target"], ["雨", "target"], ["mine-1", "possible"]]);
+  assert.deepEqual(await find(rain, "mine-2"), [["雨", "target"], ["mine-1", "possible"]]);
+  assert.deepEqual(await find({ ...rain, reading: "さめ" }), [["mine-2", "target"], ["mine-1", "possible"]]);
+  assert.deepEqual(await find({ written: "厚い", reading: "あつい", others: [], kana: false }), []);
+  assert.equal((await wordCards(DB, post({ forms: [] }))).status, 400);
+  assert.deepEqual(cardSearch({ written: "元", reading: "もと", others: ["本", "元"], kana: false }), { forms: ["元"], stems: ["元"] });
+  assert.deepEqual(cardSearch({ written: "申し込む", reading: "もうしこむ", others: [], kana: false }).stems, ["申し込"]);
+  assert.deepEqual(cardSearch({ written: "すごい", reading: "すごい", others: [], kana: true }).stems, ["すご"]);
+  const bought = [{ text: "買った", detail: ["買った", "", "", "", "", "買う"] }];
+  assert.equal(usesWord(bought, ["買う"]), true);
+  assert.equal(usesWord(bought, ["買収"]), false);
+  close();
+});

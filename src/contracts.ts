@@ -9,6 +9,7 @@ export const api = Object.freeze({
   words: "/api/words",
   wordChoice: "/api/words/choice",
   word: "/api/word",
+  wordCards: "/api/word/cards",
   generated: "/api/generated",
   deleted: "/api/deleted",
   suggestions: "/api/suggestions",
@@ -237,5 +238,7 @@ export type SavedCard = CardFields & {
   startMs: number | null;
   created: number;
 };
+
+export type WordCard = SavedCard & { fit: "target" | "sentence" | "possible" };
 
 export type CardPage = { items: SavedCard[]; next: number | null };

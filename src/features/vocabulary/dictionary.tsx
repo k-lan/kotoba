@@ -1,5 +1,6 @@
 import { connected, prepareDictionary, watchConnection, type Download } from "./offline.ts";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { SavedCard } from "../../contracts.ts";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
@@ -19,6 +20,7 @@ type Props = {
   session: string;
   source: string;
   clean: (text: string) => string;
+  showCard?: ((card: SavedCard) => ReactNode) | undefined;
 };
 const date = (at: number) =>
   new Date(at).toLocaleString("ja-JP", {
@@ -71,7 +73,7 @@ function useDictionaryResults(query: string, tab: string, section: string, commo
   return { terms, browsing, byReading, directory, heads, common, hits, visible };
 }
 
-export default function Dictionary({ card, initial = "", initialHit, session, source, clean }: Props) {
+export default function Dictionary({ card, initial = "", initialHit, session, source, clean, showCard }: Props) {
   const online = useSyncExternalStore(watchConnection, connected);
   const [download, progress] = useState<Download>();
   const [retryDownload, retryInstall] = useState(0);
@@ -268,6 +270,8 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
             choose={choose}
             follow={follow}
             clean={clean}
+            card={card}
+            showCard={showCard}
             totals={words.find((w) => w.lemma === current.word.written && w.reading === current.word.reading)}
             back={back}
           />

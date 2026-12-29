@@ -1,5 +1,5 @@
 import { queueLookups, startLookupSync } from "./lookup-queue.ts";
-import { api, type MarkWord, type WordDetail } from "./contracts.ts";
+import { api, type MarkWord, type SavedCard, type WordDetail } from "./contracts.ts";
 import { Dialog, Loading, useSearchQuery } from "./ui.tsx";
 import { WordProvider } from "./words.tsx";
 import { Activity, lazy, Suspense, useEffect, useCallback, useEffectEvent, createContext, useContext, useRef, useState, type ReactNode } from "react";
@@ -18,8 +18,9 @@ import {
 import type { Movie } from "./features/mining/index.ts";
 import { useYoutube, YoutubeAccount, UpdateButton, YoutubeTools } from "./features/desktop/index.ts";
 import { Celebration, DeletedLoading, GeneratedLoading, HomePanel, Login, Lookup, Menu, Navigation, RecentLoading, StatsLoading, VideosLoading, Week } from "./features/controls/index.ts";
-import { Review, cleanText, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
+import { Review, cleanText, editableDefinition, listenForShake, prepareAudio, requestShake, pronounce, silence } from "./features/flashcards/index.ts";
 import {
+  loadCardDetail,
   createCard,
   undoCreation,
   mediaQuery,
@@ -65,6 +66,7 @@ const Stats = lazy(loadStats);
 const GeneratedCards = lazy(loadGenerated);
 const DeletedCards = lazy(loadDeleted);
 const RecentCards = lazy(loadRecentCards);
+const CardDetail = lazy(loadCardDetail);
 const Videos = lazy(loadVideos);
 const Mining = lazy(() => import("./features/mining/index.ts"));
 const Links = lazy(() => import("./features/mining/index.ts").then(({ Links }) => ({ default: Links })));
@@ -91,6 +93,8 @@ function usePage() {
   if (!page) throw new Error("画面を開けませんでした。");
   return page;
 }
+
+const showCard = (card: SavedCard) => <Suspense fallback={null}><CardDetail card={{ ...card, definition: editableDefinition(card.definition) }} /></Suspense>;
 
 const session = crypto.randomUUID();
 const showMiner = () => {
@@ -366,6 +370,7 @@ function Shell() {
             initialHit={page.dictionary.hit}
             session={session}
             clean={cleanText}
+            showCard={showCard}
             source={reviewing && !dialog ? "review" : "vocabulary"}
           />
         </Dialog>
@@ -414,7 +419,7 @@ function Language() {
     if (next === "expressions") clear();
   }
   return (
-    <LanguagePage view={tab} change={change} session={session} clean={cleanText}>
+    <LanguagePage view={tab} change={change} session={session} clean={cleanText} showCard={showCard}>
       <Vocabulary browse={change} />
     </LanguagePage>
   );
