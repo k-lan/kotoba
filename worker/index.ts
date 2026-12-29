@@ -10,7 +10,7 @@ import { chooseWords } from "./words.ts";
 import { expressions } from "./expressions.ts";
 import { chooseWord, examples, progress, profile } from "./explorer.ts";
 import { create, dictionaryTarget, savedCards, studying, undoCreation } from "./create.ts";
-import { dictionaryHistory, ingest, insight } from "./intelligence.ts";
+import { dictionaryHistory, ingest, insight, wordCards } from "./intelligence.ts";
 import { authenticate, logout, origin, renew, session } from "./auth.ts";
 import { edit, media, rate, stats, today, undo } from "./study.ts";
 import { syncPhone } from "./phone.ts";
@@ -73,6 +73,7 @@ async function route(request: Request, env: Env, guard?: Guard) {
     if (path === api.events) return ingest(DB,request);
     if (path === api.examples) return examples(DB, request);
     if (path === api.word) return insight(DB,request);
+    if (path === api.wordCards) return wordCards(DB,request);
     if (path === api.progress) return progress(DB);
     if (path === api.profile) return profile(DB,request);
     if (path === api.generated) return generated(env, request);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { WordCard } from "../src/contracts.ts";
 import { practiced, shown } from "./daily.ts";
 import { empty, oversized } from "./reply.ts";
 
@@ -59,6 +60,34 @@ export async function insight(db: D1Database, request: Request) {
       .bind(id),
   ]);
   return Response.json({ examples: examples?.results, history: history?.results });
+}
+
+const spelling = z.string().min(1).max(100);
+const cardWord = z.object({
+  reading: z.string().max(100), forms: z.array(spelling).min(1).max(30), stems: z.array(spelling).max(30), exclude: z.string().nullish(),
+});
+
+export async function wordCards(db: D1Database, request: Request) {
+  if (oversized(request, 32768)) return empty(413);
+  const parsed = cardWord.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return empty(400);
+  const { reading, forms, stems, exclude } = parsed.data;
+  const { results } = await db.prepare(`WITH uses AS MATERIALIZED (
+      SELECT context_id,max(reading IN ('',?1)) same,max(position<0 AND reading IN ('',?1)) target
+      FROM occurrences WHERE lemma IN (SELECT value FROM json_each(?2)) GROUP BY context_id
+    ), found AS (
+      SELECT c.*,CASE WHEN u.target THEN 'target' WHEN u.same THEN 'sentence'
+        WHEN u.same IS NULL AND EXISTS (SELECT 1 FROM json_each(?3) s WHERE instr(c.sentence,s.value)>0) THEN 'possible' END fit
+      FROM cards c JOIN live_contexts l ON l.card_id=c.id LEFT JOIN uses u ON u.context_id=l.id
+      WHERE c.id<>?4 AND ${shown("c.id")}
+        AND NOT EXISTS (SELECT 1 FROM observations WHERE kind='cardDeleted' AND payload->>'$.card'=c.id)
+    )
+    SELECT f.id,f.sentence ja,f.target,f.definition,f.audio_key audio,f.image_key image,f.created_ms created,
+      coalesce(x.source,'card') source,x.raw->>'$.startMs' startMs,f.fit
+    FROM found f LEFT JOIN contexts x ON x.id=f.id WHERE f.fit IS NOT NULL
+    ORDER BY f.fit='target' DESC,f.fit='sentence' DESC,f.created_ms DESC,f.id LIMIT 200`)
+    .bind(reading, JSON.stringify(forms), JSON.stringify(stems), exclude ?? "").all<WordCard>();
+  return Response.json(results);
 }
 
 export async function dictionaryHistory(db: D1Database) {

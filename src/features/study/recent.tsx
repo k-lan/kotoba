@@ -1,37 +1,20 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
 import { api, clock, type CardPage, type SavedCard } from "../../contracts.ts";
-import { Button, Crossfade, fileSource, smoothly } from "../../ui.tsx";
+import { Button, Crossfade, smoothly } from "../../ui.tsx";
 import { Japanese } from "../../words.tsx";
-import { mediaQuery, post } from "./queries.ts";
+import CardDetail from "./detail.tsx";
+import { post } from "./queries.ts";
 
 function stamp(card: SavedCard) {
   if (card.startMs === null)
     return new Date(card.created).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" });
   return clock(card.startMs / 1000);
-}
-
-function Detail({ card }: { card: SavedCard }) {
-  const image = useQuery(mediaQuery(card.image ?? ""));
-  const audio = useQuery(mediaQuery(card.audio ?? ""));
-  const frame = useMemo(() => image.data ? fileSource(image.data) : undefined, [image.data]);
-  const clip = useMemo(() => audio.data ? fileSource(audio.data) : undefined, [audio.data]);
-  return (
-    <div className="flex flex-col gap-3 px-2 pt-1 pb-5 text-sm sm:pl-10">
-      {card.target && <strong className="font-card text-xl font-medium text-oak"><Japanese text={card.target} /></strong>}
-      {card.definition && <p className="whitespace-pre-line wrap-anywhere"><Japanese text={card.definition} /></p>}
-      {image.isLoading && <span className="skeleton aspect-video h-48 max-w-full rounded-panel" />}
-      {frame && <img className="ui-enter max-h-48 max-w-full self-start rounded-panel" ref={frame} alt="カードの画像" />}
-      {(clip || audio.isLoading) && <audio controls className="max-w-full" ref={clip} />}
-      {(image.error || audio.error) && <p role="alert">メディアを読み込めませんでした。</p>}
-      <time className="text-subtle">{new Date(card.created).toLocaleString("ja-JP")}</time>
-    </div>
-  );
 }
 
 export default function RecentCards({ loading }: { loading: ReactNode }) {
@@ -89,7 +72,7 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
                 <span className="pointer-events-none relative w-11 text-right text-sm tabular-nums">{stamp(card)}</span>
                 <span className="pointer-events-none relative">{open ? <CaretDownIcon /> : <CaretRightIcon />}</span>
               </div>
-              {open && <Detail card={card} />}
+              {open && <CardDetail card={card} />}
             </li>
           );
         })}

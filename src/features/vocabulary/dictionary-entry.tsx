@@ -1,13 +1,15 @@
 import { BackButton, Button, LoadingRows, Retry, rowHighlight } from "../../ui.tsx";
 import { Japanese, WordLink } from "../../words.tsx";
-import { skillName } from "../../contracts.ts";
+import { skillName, type SavedCard } from "../../contracts.ts";
 import { connected, watchConnection } from "./offline.ts";
-import { useCallback, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { CardsIcon } from "@phosphor-icons/react/Cards";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { definition, exampleCredit, forms, referenceOf, related, type Hit } from "./lexicon.ts";
 import { measureTime, useViews, type RecordActivity, type Totals } from "./activity.ts";
 import { stored } from "./data.ts";
+import { useWordCards, WordCards } from "./cards.tsx";
 import { lookupHistory, seconds } from "./learning.ts";
 
 const heading = "mt-6 mb-2 text-sm font-medium text-subtle";
@@ -108,12 +110,16 @@ export function DictionaryEntry({
   follow,
   totals,
   clean,
+  card,
+  showCard,
 }: Omit<ListProps, "hits" | "source"> & {
   hit: Hit;
   back: () => void;
   follow: (term: string, reading?: string) => void;
   totals: Totals | undefined;
   clean: (text: string) => string;
+  card: string | undefined;
+  showCard: ((card: SavedCard) => ReactNode) | undefined;
 }) {
   const { word, path } = hit;
   const { written, reading, id } = word;
@@ -150,6 +156,16 @@ export function DictionaryEntry({
       (!s.onlyReadings.length || s.onlyReadings.includes(reading)) &&
       (!s.onlyForms.length || s.onlyForms.includes(written) || written === reading),
   );
+  const settled = !details.isPending;
+  const spelled = useMemo(() => online && settled && showCard ? {
+    written, reading,
+    others: entry?.forms.map((form) => form.text) ?? [],
+    kana: !!entry?.senses.some((sense) => sense.marks.includes("uk")),
+  } : undefined, [online, settled, showCard, written, reading, entry]);
+  const cards = useWordCards(spelled, card, clean);
+  const cardList = useRef<HTMLHeadingElement>(null);
+  const sentences = new Set(cards.data?.map((item) => item.ja));
+  const ownExamples = cards.isPending ? [] : personal.data?.examples.map((e) => clean(e.sentence)).filter((sentence) => !sentences.has(sentence)) ?? [];
   const examples = details.data?.examples.filter((e) => senses?.some((s) => s.number === e.sense));
   function crossReference(raw: string) {
     const ref = referenceOf(raw);
@@ -169,6 +185,13 @@ export function DictionaryEntry({
           {written !== reading && <span className="text-subtle">{reading}</span>}
           {word.common && <Common />}
         </h2>
+        {!!cards.data?.length && (
+          <Button size="sm" className="ui-enter ml-auto shrink-0 text-oak" aria-label={"カード" + cards.data.length + "枚を見る"}
+            onClick={() => cardList.current?.scrollIntoView({ block: "center", behavior: "smooth" })}>
+            <CardsIcon size={16} />
+            <span className="hidden sm:inline">カード</span>{cards.data.length}枚
+          </Button>
+        )}
       </div>
       {path.length > 0 && (
         <p className="mb-2 text-sm text-oak">
@@ -214,6 +237,13 @@ export function DictionaryEntry({
           </li>
         ))}
       </ol>
+      {showCard && !!cards.data?.length && (
+        <>
+          <h3 ref={cardList} className={heading}>自分のカード</h3>
+          <WordCards cards={cards.data} show={showCard} />
+        </>
+      )}
+      {online && <Retry query={cards}>自分のカードを再取得</Retry>}
       {!!conjugations.length && (
         <>
           <h3 className={heading}>活用・縮約形</h3>
@@ -259,7 +289,7 @@ export function DictionaryEntry({
           ))}
         </>
       )}
-      {(!!personal.data?.examples.length || !!personal.data?.history.length) && (
+      {(!!ownExamples.length || !!personal.data?.history.length) && (
         <>
           <h3 className={heading}>自分の用例・復習</h3>
           {personal.data?.history.map((h) => (
@@ -267,9 +297,9 @@ export function DictionaryEntry({
               {skillName(h.skill)}　正解 {h.passed} / {h.total}
             </p>
           ))}
-          {personal.data?.examples.map((e) => (
-            <p key={e.sentence} className="mt-2 font-card text-lg">
-              <Japanese text={clean(e.sentence)} />
+          {ownExamples.map((sentence) => (
+            <p key={sentence} className="mt-2 font-card text-lg">
+              <Japanese text={sentence} />
             </p>
           ))}
         </>
