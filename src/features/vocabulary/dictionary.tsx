@@ -357,6 +357,7 @@ export default function Dictionary({ card, initial = "", initialHit, session, so
                     record={record}
                     trackViews={!recordPending}
                     choose={choose}
+                    card={card}
                   />
                 </Crossfade>
                 {query && terms.data && !count && !heads.isFetching && (

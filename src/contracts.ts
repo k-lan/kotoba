@@ -239,6 +239,6 @@ export type SavedCard = CardFields & {
   created: number;
 };
 
-export type WordCard = SavedCard & { fit: "target" | "sentence" | "possible" };
+export type WordCard = SavedCard & { word: number };
 
 export type CardPage = { items: SavedCard[]; next: number | null };
