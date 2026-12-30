@@ -69,10 +69,12 @@ export function searchWords({ data, counts, expressions, progress, terms, query,
   const parts = !statusMatch && terms?.length ? terms : undefined;
   const profile = ({ word }: Hit) =>
     data?.bySpelling.get(key({ word: word.written, reading: word.reading }));
+  const unowned = ({ word }: Hit) => !noise(word.written) && !data?.suppressed.has(normalize(word.written)) && matches();
   const sentence = own ? undefined : parts?.filter(hit => {
     const w = profile(hit);
-    return w ? matches(w) : !noise(hit.word.written) && !data?.suppressed.has(normalize(hit.word.written)) && matches();
+    return w ? matches(w) : unowned(hit);
   });
+  const missing = own ? distinct((parts ?? []).filter(hit => !profile(hit) && unowned(hit)), hit => hit.word.written) : [];
   const linked = sentence && new Set(sentence.map(profile));
   const identify = (word: { id: string }) => counts.keys.get(word.id) ?? word.id;
   const seen = new Set([...linked ?? []].flatMap(item => item ? [identify(item)] : []));
@@ -95,5 +97,5 @@ export function searchWords({ data, counts, expressions, progress, terms, query,
     hits.sort((a, b) => score(b) - score(a));
     sentence?.sort((a, b) => score(profile(b)) - score(profile(a)));
   }
-  return { hits, sentence, profile, extra, count };
+  return { hits, sentence, missing, profile, extra, count };
 }
