@@ -52,29 +52,30 @@ test("ingestion preserves raw data, retries safely, separates reading variants a
   db.sql.close();
 });
 
-test("a word's cards include targets, tokens and untokenized sentences, but not other readings or deleted cards", async () => {
+test("a word's cards are found by index and match its spelling and reading, without deleted cards", async () => {
   const { wordCards } = await import("../worker/intelligence.ts");
-  const { cardSearch, usesWord } = await import("../src/features/vocabulary/uses.ts");
+  const { spelled } = await import("../src/features/vocabulary/spelling.ts");
   const { studyFixture } = await import("../tools/dev/study.mjs");
   const { DB, close } = studyFixture({ sample: true });
   const add = (id, sentence, target) => DB.sql.prepare("INSERT INTO cards(id,sentence,target,created_ms) VALUES(?,?,?,1)").run(id, sentence, target);
   add("mine-1", "雨の本を買った", "買う");
   add("mine-2", "雨が好き", "雨");
   add("mine-3", "雨だ", "雨");
+  add("mine-4", "きれいな花", "きれい");
   DB.sql.exec(`INSERT INTO observations(id,session,kind,at_ms,payload) VALUES('x','s','cardDeleted',1,'{"card":"mine-3"}')`);
-  const find = async (word, exclude) => (await (await wordCards(DB, post({ ...cardSearch(word), reading: word.reading, exclude }))).json())
-    .map(({ id, fit }) => [id, fit]);
-  const rain = { written: "雨", reading: "あめ", others: [], kana: false };
-  assert.deepEqual(await find(rain), [["mine-2", "target"], ["雨", "target"], ["mine-1", "possible"]]);
-  assert.deepEqual(await find(rain, "mine-2"), [["雨", "target"], ["mine-1", "possible"]]);
-  assert.deepEqual(await find({ ...rain, reading: "さめ" }), [["mine-2", "target"], ["mine-1", "possible"]]);
-  assert.deepEqual(await find({ written: "厚い", reading: "あつい", others: [], kana: false }), []);
-  assert.equal((await wordCards(DB, post({ forms: [] }))).status, 400);
-  assert.deepEqual(cardSearch({ written: "元", reading: "もと", others: ["本", "元"], kana: false }), { forms: ["元"], stems: ["元"] });
-  assert.deepEqual(cardSearch({ written: "申し込む", reading: "もうしこむ", others: [], kana: false }).stems, ["申し込"]);
-  assert.deepEqual(cardSearch({ written: "すごい", reading: "すごい", others: [], kana: true }).stems, ["すご"]);
-  const bought = [{ text: "買った", detail: ["買った", "", "", "", "", "買う"] }];
-  assert.equal(usesWord(bought, ["買う"]), true);
-  assert.equal(usesWord(bought, ["買収"]), false);
+  const queries = [];
+  const db = { prepare: (sql) => { queries.push(sql); return DB.prepare(sql); } };
+  const find = async (words, exclude) => (await (await wordCards(db, post({ words, exclude }))).json()).map(({ word, id }) => [word, id]);
+  const plain = (written, reading, forms = [written], senses = []) => spelled({ written, reading, forms, senses });
+  const rain = plain("雨", "あめ");
+  assert.deepEqual(await find([plain("本", "ほん"), rain, plain("買う", "かう")]), [[2, "mine-1"], [1, "mine-2"], [1, "雨"]]);
+  assert.deepEqual(await find([rain], "mine-2"), [[0, "雨"]]);
+  assert.deepEqual(await find([plain("雨", "さめ")]), [[0, "mine-2"]]);
+  assert.deepEqual(await find([plain("厚い", "あつい")]), []);
+  assert.deepEqual(await find([plain("綺麗", "きれい", ["綺麗", "奇麗"], [{ marks: ["uk"], glosses: [] }])]), [[0, "mine-4"]]);
+  assert.deepEqual(plain("元", "もと", ["元", "本"]).forms, ["元"]);
+  assert.equal((await wordCards(db, post({ words: [] }))).status, 400);
+  const plan = DB.sql.prepare("EXPLAIN QUERY PLAN " + queries[0]).all("[]", "").map((step) => step.detail);
+  assert.deepEqual(plan.filter((step) => /^SCAN/.test(step) && !/VIRTUAL TABLE/.test(step)), []);
   close();
 });

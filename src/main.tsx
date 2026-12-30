@@ -213,6 +213,7 @@ function useShell() {
   }
   function cardsChanged() {
     study.refresh();
+    void client.invalidateQueries({ queryKey: ["learning", "cards"] });
     if (!client.isMutating({ mutationKey: ["word-mark"] })) void client.invalidateQueries({ queryKey: wordsQuery.queryKey });
   }
   const onCreation = useEffectEvent(cardsChanged);

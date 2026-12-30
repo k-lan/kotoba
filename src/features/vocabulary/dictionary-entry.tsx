@@ -9,7 +9,8 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { definition, exampleCredit, forms, referenceOf, related, type Hit } from "./lexicon.ts";
 import { measureTime, useViews, type RecordActivity, type Totals } from "./activity.ts";
 import { stored } from "./data.ts";
-import { useWordCards, WordCards } from "./cards.tsx";
+import { useWordCards, useWordStates, WordCards } from "./cards.tsx";
+import { spelled } from "./spelling.ts";
 import { lookupHistory, seconds } from "./learning.ts";
 
 const heading = "mt-6 mb-2 text-sm font-medium text-subtle";
@@ -39,6 +40,22 @@ function Common() {
   );
 }
 
+function Owned() {
+  return (
+    <span className="ui-enter flex items-center gap-1 rounded-full bg-ink/8 px-2 py-0.5 text-xs font-medium">
+      <CardsIcon size={13} />カード
+    </span>
+  );
+}
+
+function State({ name }: { name: string | undefined }) {
+  return name && (
+    <span className={"rounded-full px-2 py-0.5 text-xs font-medium " + (name === "未習得" ? "bg-ink/5 text-subtle" : "bg-leaf/10 text-leaf")}>
+      {name}
+    </span>
+  );
+}
+
 type ListProps = {
   hits: Hit[];
   query: string;
@@ -56,16 +73,23 @@ export function Results({
   extra,
   trackViews = true,
   offset = 0,
+  card,
 }: ListProps & {
+  card?: string | undefined;
   trackViews?: boolean;
   offset?: number;
   extra?: (hit: Hit) => ReactNode;
 }) {
   const observe = useViews(hits, query, source, trackViews ? record : undefined, offset);
+  const words = useMemo(() => hits.map((hit) => spelled(hit.word)), [hits]);
+  const { cards } = useWordCards(words, card);
+  const state = useWordStates();
+  const owned = new Set(cards.map((item) => item.word));
   return (
     <ul ref={observe}>
       {hits.map((hit, i) => {
         const { word, path } = hit;
+        const aside = extra?.(hit);
         return (
           <li key={word.id + "/" + word.reading} data-rank={offset + i + 1} className={"flex items-center " + rowHighlight}>
             <Button
@@ -81,6 +105,8 @@ export function Results({
                     <span className="text-sm text-subtle">{word.reading}</span>
                   )}
                   {word.common && <Common />}
+                  {!aside && <State name={state?.(word.written, word.reading)} />}
+                  {owned.has(i) && <Owned />}
                 </span>
                 {path.length > 0 && (
                   <span className="mt-1 block text-xs text-oak">
@@ -93,7 +119,7 @@ export function Results({
               </span>
               <CaretRightIcon className="text-subtle" />
             </Button>
-            {extra?.(hit)}
+            {aside}
           </li>
         );
       })}
@@ -156,15 +182,12 @@ export function DictionaryEntry({
       (!s.onlyReadings.length || s.onlyReadings.includes(reading)) &&
       (!s.onlyForms.length || s.onlyForms.includes(written) || written === reading),
   );
-  const settled = !details.isPending;
-  const spelled = useMemo(() => online && settled && showCard ? {
-    written, reading,
-    others: entry?.forms.map((form) => form.text) ?? [],
-    kana: !!entry?.senses.some((sense) => sense.marks.includes("uk")),
-  } : undefined, [online, settled, showCard, written, reading, entry]);
-  const cards = useWordCards(spelled, card, clean);
+  const words = useMemo(() => showCard ? [spelled(word, entry?.senses.some((sense) => sense.marks.includes("uk")))] : [], [showCard, word, entry]);
+  const state = useWordStates();
+  const cards = useWordCards(words, card);
+  const own = cards.cards.map((item) => ({ ...item, ja: clean(item.ja), target: clean(item.target) }));
   const cardList = useRef<HTMLHeadingElement>(null);
-  const sentences = new Set(cards.data?.map((item) => item.ja));
+  const sentences = new Set(own.map((item) => item.ja));
   const ownExamples = cards.isPending ? [] : personal.data?.examples.map((e) => clean(e.sentence)).filter((sentence) => !sentences.has(sentence)) ?? [];
   const examples = details.data?.examples.filter((e) => senses?.some((s) => s.number === e.sense));
   function crossReference(raw: string) {
@@ -184,12 +207,13 @@ export function DictionaryEntry({
           <strong className="font-card text-4xl text-oak"><WordLink detail={[written, reading]}>{written}</WordLink></strong>
           {written !== reading && <span className="text-subtle">{reading}</span>}
           {word.common && <Common />}
+          <State name={state?.(written, reading)} />
         </h2>
-        {!!cards.data?.length && (
-          <Button size="sm" className="ui-enter ml-auto shrink-0 text-oak" aria-label={"カード" + cards.data.length + "枚を見る"}
+        {own.length > 0 && (
+          <Button size="sm" className="ui-enter ml-auto shrink-0 text-oak" aria-label={"カード" + own.length + "枚を見る"}
             onClick={() => cardList.current?.scrollIntoView({ block: "center", behavior: "smooth" })}>
             <CardsIcon size={16} />
-            <span className="hidden sm:inline">カード</span>{cards.data.length}枚
+            <span className="hidden sm:inline">カード</span>{own.length}枚
           </Button>
         )}
       </div>
@@ -237,10 +261,10 @@ export function DictionaryEntry({
           </li>
         ))}
       </ol>
-      {showCard && !!cards.data?.length && (
+      {showCard && own.length > 0 && (
         <>
           <h3 ref={cardList} className={heading}>自分のカード</h3>
-          <WordCards cards={cards.data} show={showCard} />
+          <WordCards cards={own} show={showCard} />
         </>
       )}
       {online && <Retry query={cards}>自分のカードを再取得</Retry>}
@@ -308,7 +332,7 @@ export function DictionaryEntry({
       {!!compounds.data?.length && (
         <>
           <h3 className={heading}>同じ漢字を使う言葉</h3>
-          <Results hits={compounds.data} query={query} choose={choose} record={record} source="compound" />
+          <Results hits={compounds.data} query={query} choose={choose} record={record} source="compound" card={card} />
         </>
       )}
       <Retry query={compounds}>関連語を再取得</Retry>

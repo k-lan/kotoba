@@ -9,7 +9,8 @@ Search and browse known words, look words up in the dictionary and keep missed e
 - `words-search` filters from the header on any page. 単語帳のみ hides dictionary words that you don't have.
 - `words-pages` moves through the list 50 words at a time.
 - `dictionary` finds entries by Japanese, romaji or English.
-- `dictionary-cards` lists your cards that use the word under its meanings, with their number beside the word.
+- `dictionary-cards` marks words that you have a card for with a カード badge in every word list, and lists those cards in the word's entry.
+- `dictionary-state` shows 学習中, 習得済み or 未習得 beside a dictionary word that is in your 単語帳, in lists and in its entry.
 - `expressions` saves something you couldn't say. The large 語彙 and 言えなかった表現 counts above the list switch between the two. 練習候補 narrows the notes to terms worth practising.
 
 ## How to get to it (user POV)
@@ -29,7 +30,7 @@ Preconditions: any session. The library knows 朝 and 雨.
 - **Kanji candidates.** Choosing 怠ける for a typed なまける can empty the field and fill it again at once. From `/`, focus the header search, `type "なまける"` and `wait "怠ける"`. Then use `eval` to set the field to an empty string and to 怠ける through the native `value` setter, with a bubbling `input` event after each and no pause between. `snapshot` still shows the 怠ける dictionary entry, not the whole 単語帳. Repeat on `/words?tab=dictionary`.
 - **Pages.** The sample has two words, so no page controls show. Add over 50 with `eval` posting to `/api/words/choice`, reload, then `click "次のページ"`.
 - **Dictionary.** `go "/words?tab=dictionary"`, click the search field shown by `snapshot`, then `type "taberu"` and `wait "食べる"`. Open the entry and click a word in 例文: the word pop-up opens. Its 辞書 button opens that word.
-- **Your cards.** In the dictionary, `type "買う"`, `wait "買う"` and `press Enter`. `click "カード1枚を見る"` scrolls to 自分のカード, and `click "昨日、新しい本を買いました。"` opens the card with its picture and audio. Look up 本 too: the same card shows without 覚える言葉, because 本 is only in its sentence. In a review, the card being reviewed is left out.
+- **Your cards.** In the dictionary, `type "買う"` and `wait "買う"`: the row has カード beside Common. `press Enter`. `click "カード1枚を見る"` scrolls to 自分のカード, and `click "昨日、新しい本を買いました。"` opens the card with its picture and audio. Its heading and row also say 学習中. Look up 本 too: it has no badge or card, because 本 is only in that card's sentence. In a review, the card being reviewed is left out.
 - **Expressions.** On `/words`, `click "言えなかった表現" --role radio`. The counts stay in place, the chosen one turns brown and the form shows, because the list is empty. Fill in the English and `click "保存のみ"` to open the saved note, then `click "リストに戻る"`. The count is now 1. `click "練習候補"` shows the practice terms and a second click returns to the notes. `click "語彙" --role radio` returns to the words, with no expressions above them. Switching to 言えなかった表現 clears a header search.
 - **Proof.** `shot words` and `shot dictionary`.
 

@@ -56,6 +56,18 @@ export function coverage(words: Word[], progress: Progress | undefined, variants
   return { states, listening, keys, members, heard, estimate };
 }
 
+export function wordStates(words: Word[], progress: Progress | undefined, variants: Map<string,string>) {
+  const { states, members } = coverage(words, progress, variants);
+  return (written: string, reading: string) => {
+    for (const sound of [reading, ""]) {
+      const exact = spelling({ word: written, reading: sound });
+      const member = members.get(variants.get(exact) ?? exact)?.[0];
+      if (member) return states.get(member.id);
+    }
+    return undefined;
+  };
+}
+
 export function captionWords(words: Word[], progress: Progress | undefined, variants?: Map<string,string>) {
   const { states, members } = coverage(words, progress, variants);
   const result = words.map(word => {

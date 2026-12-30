@@ -13,7 +13,7 @@ import { loadAsset, segmenter } from "../../contracts.ts";
 import { distinct } from "./data.ts";
 import { loadExamples } from "@johnmorrisdotca/jisho/examples";
 
-export type Word = Pick<JishoWord, "id" | "written" | "reading" | "forms" | "kinds" | "common" | "meaning">;
+export type Word = Pick<JishoWord, "id" | "written" | "reading" | "forms" | "kinds" | "common" | "meaning"> & Partial<Pick<JishoWord, "senses">>;
 export { referenceOf };
 export type Hit = { word: Word; path: readonly string[]; surface?: string };
 const options = { mode: "unfiltered", limit: 20 } satisfies Parameters<typeof findByMeaning>[1];
