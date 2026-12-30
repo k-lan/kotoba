@@ -7,7 +7,7 @@ interface Note extends CardFields {
   audio: string;
   image: string;
   written?: number;
-  firstDay?: number;
+  unseen?: number;
 }
 
 export interface Today {

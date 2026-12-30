@@ -353,21 +353,20 @@ test("a graded card can still be marked known, and undoing that keeps its progre
     assert.deepEqual(schedule(), before);
     assert.equal(one("SELECT count(*) FROM word_marks"), 0);
   };
+  const unseen = async () => {
+    DB.sql.exec("UPDATE schedules SET due_ms=0");
+    return (await queue()).note.unseen;
+  };
+  assert.equal(await unseen(), 1);
   const { eventId } = await grade(3);
+  assert.equal(await unseen(), 0);
   assert.equal((await undo(DB, { json: () => ({ eventId }) })).status, 204);
+  assert.equal(await unseen(), 1);
   await known();
   await grade(1);
   await known();
   assert.equal(one("SELECT count(*) FROM reviews"), 2);
-  const firstDay = async () => {
-    DB.sql.exec("UPDATE schedules SET due_ms=0");
-    return (await queue()).note.firstDay;
-  };
-  assert.equal(await firstDay(), 1);
-  DB.sql.exec("UPDATE reviews SET reviewed_ms=reviewed_ms-86400000 WHERE event_json->>'$.undone' IS NOT NULL");
-  assert.equal(await firstDay(), 1);
-  DB.sql.exec("UPDATE reviews SET reviewed_ms=reviewed_ms-86400000 WHERE event_json->>'$.undone' IS NULL");
-  assert.equal(await firstDay(), 0);
+  assert.equal(await unseen(), 0);
 });
 
 test("a rejected word gets one different sentence, and a second rejection ends it", async t => {
