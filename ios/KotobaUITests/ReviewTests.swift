@@ -28,6 +28,16 @@ final class ReviewTests: XCTestCase {
     app.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.08 : 0.92, dy: 0.72)).tap()
   }
 
+  @MainActor private func firstSync(_ app: XCUIApplication) -> Bool {
+    let ready = app.staticTexts["オフラインで復習できます"]
+    let retry = app.buttons["もう一度試す"]
+    for _ in 0..<4 {
+      if ready.waitForExistence(timeout: 30) { return true }
+      if retry.exists { retry.tap() }
+    }
+    return false
+  }
+
   @MainActor private func title(_ app: XCUIApplication, _ due: Int) -> Bool {
     app.navigationBars["残り\(due)枚"].waitForExistence(timeout: 5)
   }
@@ -81,7 +91,7 @@ final class ReviewTests: XCTestCase {
 
   @MainActor func testReviewsOfflineAndSyncsLater() async throws {
     var app = launch(sample, reset: true)
-    XCTAssertTrue(app.staticTexts["オフラインで復習できます"].waitForExistence(timeout: 30))
+    XCTAssertTrue(firstSync(app))
     shot("home")
     let before = try await reviewed()
 

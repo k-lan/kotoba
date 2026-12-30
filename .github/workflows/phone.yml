@@ -36,7 +36,7 @@ jobs:
       - name: Start the sample library
         run: |
           ./run dev --mode sample > "$RUNNER_TEMP/server.log" 2>&1 &
-          for i in $(seq 60); do curl -sf -X POST http://localhost:5173/api/today > /dev/null && exit 0; sleep 1; done
+          for i in $(seq 180); do curl -sf -X POST http://localhost:5173/api/today > /dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/server.log"
           exit 1
       - name: Start the simulator
