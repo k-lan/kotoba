@@ -9,8 +9,6 @@ export function dayStart(now: number) {
   return Math.floor((now + 18000000) / day) * day - 18000000;
 }
 
-export const isFirstDay = (first: number | null, now: number) => first === null || first >= dayStart(now);
-
 export function scheduler(weights: string) {
   return fsrs({ enable_fuzz: false, request_retention: 0.85, w: JSON.parse(weights) });
 }

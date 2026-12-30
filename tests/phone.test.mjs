@@ -156,7 +156,10 @@ test("removing and restoring cards reaches the server", async t => {
   const core = phone();
   await sync(core);
   while (!core.state().card.removable) answer(core);
+  answer(core, false);
+  core.undo();
   const { due, card } = core.state();
+  assert.equal(card.removable, true);
   core.flip();
   core.remove("known");
   assert.equal(core.state().due, due - 1);
@@ -212,7 +215,7 @@ test("the front follows the prompt setting and missing audio", async t => {
     show({ ...card, id: "gen-a", first });
     return core.state().card.removable;
   };
-  assert.deepEqual([null, Date.now(), Date.now() - 86400000].map(removable), [true, true, false]);
+  assert.deepEqual([null, Date.now()].map(removable), [true, false]);
   show({ ...card, written: 1 });
   const { prompt, before, word } = core.state().card;
   assert.deepEqual([prompt, before, word], ["written", "申し込みには紙を", "用い"]);

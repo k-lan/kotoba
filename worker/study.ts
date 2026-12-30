@@ -1,6 +1,6 @@
 import type { Card, Grade } from "ts-fsrs";
 import type { CardFields } from "../src/contracts.ts";
-import { advance, day, dayStart, isFirstDay, rank, readState, scheduler, type Scheduled, type Scheduler } from "../src/features/study/shared.ts";
+import { advance, day, dayStart, rank, readState, scheduler, type Scheduled, type Scheduler } from "../src/features/study/shared.ts";
 import { active, settle } from "./daily.ts";
 import { empty, mediaTypes } from "./reply.ts";
 
@@ -56,7 +56,7 @@ async function queue(db: D1Database, scheduler: Scheduler) {
     if (!note) throw new Error("Missing card");
     const { first, ...fields } = note;
     return {
-      id: row.id, revision: row.revision, note: { ...fields, firstDay: Number(isFirstDay(first, now)) },
+      id: row.id, revision: row.revision, note: { ...fields, unseen: Number(first === null) },
       intervals: grades.map(grade => +advance(scheduler, row, now, grade).after.due - now),
     };
   });

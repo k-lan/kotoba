@@ -1,6 +1,6 @@
 import type { Furigana, PhoneCard, PhoneEvent, PhoneLibrary, PhoneRemoval, PhoneReply, PhoneSync } from "../contracts.ts";
 import { cardText, cleanText, countReplay, frontText, newAttempt, promptFor, reviewTimer, type Attempt, type Prompt } from "../features/flashcards/shared.ts";
-import { advance, dayStart, isFirstDay, rank, scheduler, type Scheduler } from "../features/study/shared.ts";
+import { advance, dayStart, rank, scheduler, type Scheduler } from "../features/study/shared.ts";
 
 declare const newId: () => string;
 
@@ -103,13 +103,13 @@ function present(id: string | undefined) {
 
 const prompt = (card: PhoneCard) => promptFor(!!card.written, !!card.audio && !silent, wordFirst);
 
-function face(card: PhoneCard, now: number): ReviewCard {
+function face(card: PhoneCard): ReviewCard {
   const { target, parts } = cardText(card);
   return {
     key: card.id + "-" + turn, audio: card.audio, image: card.image, prompt: prompt(card),
     ...frontText(card.ja, target, !!card.written, wordFirst),
     sentence: cleanText(card.ja), target: cleanText(target), definition: parts,
-    removable: card.id.startsWith("gen-") && isFirstDay(card.first, now),
+    removable: card.id.startsWith("gen-") && card.first === null,
   };
 }
 
@@ -137,7 +137,7 @@ export function state(): ReviewState {
   const card = current === undefined ? undefined : cards.get(current);
   const waits = [...cards.values()].map(card => card.due).concat(library?.wake ?? []).filter(at => at > now);
   return {
-    ready: !!library, ...(card && { card: face(card, now) }), shown, due: due.length, reviewed,
+    ready: !!library, ...(card && { card: face(card) }), shown, due: due.length, reviewed,
     wake: waits.length ? Math.min(...waits) : null, undoable: !!last, unsent: entries.length - sent,
   };
 }
