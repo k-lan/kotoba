@@ -16,7 +16,6 @@ export type ReviewCard = {
   target: string;
   definition: Furigana[];
   removable: boolean;
-  markable: boolean;
 };
 export type ReviewState = {
   ready: boolean;
@@ -106,12 +105,11 @@ const prompt = (card: PhoneCard) => promptFor(!!card.written, !!card.audio && !s
 
 function face(card: PhoneCard, now: number): ReviewCard {
   const { target, parts } = cardText(card);
-  const removable = card.id.startsWith("gen-");
   return {
     key: card.id + "-" + turn, audio: card.audio, image: card.image, prompt: prompt(card),
     ...frontText(card.ja, target, !!card.written, wordFirst),
     sentence: cleanText(card.ja), target: cleanText(target), definition: parts,
-    removable, markable: removable && isFirstDay(card.first, now),
+    removable: card.id.startsWith("gen-") && isFirstDay(card.first, now),
   };
 }
 

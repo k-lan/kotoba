@@ -565,7 +565,7 @@ function Study() {
       canUndo={!!last}
       observe={observe}
       grade={(index, ms, data) => study.grade(index, ms, { ...data, session })}
-      remove={card?.note && card.id.startsWith("gen-") ? study.remove : undefined}
+      remove={card?.note?.firstDay && card.id.startsWith("gen-") ? study.remove : undefined}
       discard={study.discard}
       undo={undo}
       back={back}

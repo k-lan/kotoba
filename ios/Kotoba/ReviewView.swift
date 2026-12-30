@@ -187,7 +187,7 @@ struct ReviewView: View {
   @ViewBuilder private var actions: some View {
     if state.shown, let card = state.card, card.removable {
       HStack(spacing: 8) {
-        if card.markable { Button("知っている") { remove(.known) } }
+        Button("知っている") { remove(.known) }
         Button("却下") { remove(.reject) }
       }
       .buttonStyle(.bordered)
