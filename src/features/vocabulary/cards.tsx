@@ -1,31 +1,40 @@
-import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useQueries } from "@tanstack/react-query";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { api, type SavedCard, type WordCard } from "../../contracts.ts";
 import { Button, rowHighlight, smoothly } from "../../ui.tsx";
 import { Japanese } from "../../words.tsx";
-import { cardSearch, usesWord, type Spelled } from "./uses.ts";
+import { wordStates } from "./coverage.ts";
 import { post } from "./learning.ts";
-import { readSentence } from "./queries.ts";
+import { connected, watchConnection } from "./offline.ts";
+import { useVocabulary } from "./queries.ts";
+import type { Spelled } from "./spelling.ts";
 
 const shortList = 3;
+const batch = 40;
 
-export function useWordCards(word: Spelled | undefined, exclude: string | undefined, clean: (text: string) => string) {
-  return useQuery({
-    enabled: !!word,
-    queryKey: ["learning", "cards", word, exclude],
-    queryFn: async () => {
-      if (!word) return [];
-      const { forms, stems } = cardSearch(word);
-      const found = await post<WordCard[]>(api.wordCards, { reading: word.reading, forms, stems, exclude });
-      const checked = await Promise.all(found.map(async (card) => {
-        const ja = clean(card.ja);
-        const uses = card.fit !== "possible" || usesWord(await readSentence(ja), forms);
-        return uses ? [{ ...card, ja, target: clean(card.target) }] : [];
-      }));
-      return checked.flat();
-    },
+export function useWordStates() {
+  const online = useSyncExternalStore(watchConnection, connected);
+  const { data, stats: { data: progress }, keys } = useVocabulary(online);
+  return useMemo(() => data && progress && keys && wordStates(data.words, progress, keys), [data, progress, keys]);
+}
+
+export function useWordCards(words: readonly Spelled[], exclude: string | undefined) {
+  const online = useSyncExternalStore(watchConnection, connected);
+  const groups = Array.from({ length: Math.ceil(words.length / batch) }, (_, i) => words.slice(i * batch, (i + 1) * batch));
+  return useQueries({
+    queries: groups.map((group) => ({
+      enabled: online,
+      queryKey: ["learning", "cards", group, exclude],
+      queryFn: () => post<WordCard[]>(api.wordCards, { words: group, exclude }),
+    })),
+    combine: (results) => ({
+      cards: results.flatMap(({ data = [] }, i) => data.map((card) => ({ ...card, word: card.word + i * batch }))),
+      isPending: results.some((result) => result.isPending),
+      error: results.find((result) => result.error)?.error ?? null,
+      refetch: () => Promise.all(results.filter((result) => result.error).map((result) => result.refetch())),
+    }),
   });
 }
 
@@ -51,7 +60,6 @@ export function WordCards({ cards, show }: { cards: WordCard[]; show: (card: Sav
                 <span className={"pointer-events-none relative min-w-0 flex-1 font-card text-lg " + (open ? "py-2 wrap-anywhere [&>span]:pointer-events-auto" : "truncate")}>
                   {open ? <Japanese text={card.ja} /> : card.ja}
                 </span>
-                {card.fit === "target" && <span className="pointer-events-none relative shrink-0 text-xs text-leaf">覚える言葉</span>}
                 <span className="pointer-events-none relative text-subtle">{open ? <CaretDownIcon /> : <CaretRightIcon />}</span>
               </div>
               {open && show(card)}

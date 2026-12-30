@@ -6,10 +6,10 @@ import { captionWords, variantKeys } from "./coverage.ts";
 import { applyMark, indexWords, variantsQuery, wordsQuery } from "./data.ts";
 import { post, progressQuery, summarize } from "./learning.ts";
 
-export function useVocabulary() {
-  const { data, error } = useQuery(wordsQuery);
-  const stats = useQuery(progressQuery);
-  const variants = useQuery(variantsQuery);
+export function useVocabulary(enabled = true) {
+  const { data, error } = useQuery({ ...wordsQuery, enabled });
+  const stats = useQuery({ ...progressQuery, enabled });
+  const variants = useQuery({ ...variantsQuery, enabled });
   const keys = useMemo(
     () => data && variants.data && variantKeys(data.words, variants.data),
     [data, variants.data],

@@ -215,3 +215,17 @@ test("vocabulary pages run across every result list and stay within the last pag
   assert.deepEqual(pageSlots(100, 193), [1, undefined, 99, 100, 101, undefined, 193]);
   assert.deepEqual(pageSlots(193, 193), [1, undefined, 189, 190, 191, 192, 193]);
 });
+
+test("a dictionary word finds its status by reading, variant spelling or a missing reading", async () => {
+  const { wordStates } = await import("../src/features/vocabulary/coverage.ts");
+  const words = [
+    { id: "a", word: "発行", reading: "はっこう", status: "KNOWN" },
+    { id: "b", word: "買う", reading: "", status: "DECK" },
+    { id: "c", word: "綺麗", reading: "きれい", status: "UNKNOWN" },
+  ];
+  const find = wordStates(words, undefined, new Map([["奇麗\nきれい", "v"], ["綺麗\nきれい", "v"]]));
+  assert.equal(find("発行", "はっこう"), "習得済み");
+  assert.equal(find("買う", "かう"), "学習中");
+  assert.equal(find("奇麗", "きれい"), "未習得");
+  assert.equal(find("本", "ほん"), undefined);
+});
