@@ -202,6 +202,10 @@ test("vocabulary search ranks exact spellings and counts each visible group once
   assert.equal(mine.count, 1);
   assert.equal(find("itasu", "習得済み", [hit], true).count, 0);
   assert.equal(find("端", "すべて", [unowned], true).count, 0);
+  assert.deepEqual(mine.missing, [unowned]);
+  assert.deepEqual(find("itasu", "すべて", [hit], true).missing, []);
+  assert.deepEqual(find("itasu", "習得済み", [unowned], true).missing, []);
+  assert.deepEqual(find("itasu", "すべて", [unowned]).missing, []);
 });
 
 test("vocabulary pages run across every result list and stay within the last page", async () => {

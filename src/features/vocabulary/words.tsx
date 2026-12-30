@@ -141,7 +141,7 @@ export function Words({
       onClick={() => update.mutate({ id: word.id, choice: "exclude" })}>{siblings && siblings.length > 1 ? "この表記を非表示にする" : "非表示にする"}</Button>
     {update.isError && <span role="alert">保存できませんでした</span>}
   </Entry>;
-  const { hits, sentence, profile, extra, count } = searchWords({
+  const { hits, sentence, missing, profile, extra, count } = searchWords({
     data, counts, expressions, progress, query, terms: terms.data?.hits, group, statusFilter, sort, own,
   });
   const { page, pages, ranges: [extraRange = [], sentenceRange = [], hitRange = []] } = pageOf(
@@ -366,6 +366,12 @@ export function Words({
         <ul key={group + sort}>
           <WordRows words={shown.hits} access={access} status={status} />
         </ul>
+        {count > 0 && missing.length > 0 && page === pages && (
+          <Button size="sm" className="mt-3 h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere" onClick={() => smoothly(() => narrow(false))}>
+            辞書にもあります：{missing.slice(0, 3).map(({ word }) => word.written).join("、")}
+            {missing.length > 3 && ` ほか${missing.length - 3}件`}
+          </Button>
+        )}
         </Crossfade>
         <details className="mt-4 text-xs leading-relaxed text-subtle">
           <summary>非表示の語</summary>
