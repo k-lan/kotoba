@@ -394,6 +394,17 @@ test("the hourly run rewrites unreviewed cards from an older prompt and leaves r
   assert.equal(calls.claude.length, asked);
 });
 
+test("a rewrite that will be studied sooner goes before a new card", async t => {
+  t.mock.method(console, "log", () => {});
+  const { DB, env, calls, act } = setup(t);
+  await make(env, 5);
+  DB.sql.exec("UPDATE contexts SET raw=json_remove(raw,'$.edition')");
+  await act({ action: "switch", on: true });
+  calls.claude.length = 0;
+  await refill(env);
+  assert.deepEqual(new Set(calls.claude.map(({ word }) => word)), new Set(words.slice(0, 10).map(([word]) => word)));
+});
+
 test("rewriting stops at the day's recordings", async t => {
   t.mock.method(console, "log", () => {});
   const { DB, env, calls, act } = setup(t);

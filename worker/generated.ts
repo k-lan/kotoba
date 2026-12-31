@@ -89,7 +89,7 @@ async function learnedWords(db: D1Database, words: Entry[]) {
 }
 
 type Clip = { audio: ArrayBuffer; voice: string };
-type Job = { entry: Entry; save: (ja: string, clip: Clip, reused: string[]) => Promise<void> };
+type Job = { entry: Entry; cost: number; old: boolean; save: (ja: string, clip: Clip, reused: string[]) => Promise<void> };
 
 async function store(env: Env, name: string, { audio }: Clip, token: string, statements: D1PreparedStatement[]) {
   const pack = "mining/" + token;
@@ -102,10 +102,10 @@ async function store(env: Env, name: string, { audio }: Clip, token: string, sta
   }
 }
 
-function fresh(env: Env, entry: Entry, attempt: number): Job {
+function fresh(env: Env, entry: Entry, cost: number, attempt: number): Job {
   const [word, reading, meaning] = entry;
   const definition = (reading === word ? "" : reading + "\n") + meaning;
-  return { entry, save: async (ja, clip, reused) => {
+  return { entry, cost, old: false, save: async (ja, clip, reused) => {
     const id = "gen-" + await digest(word + "\n" + attempt);
     const token = crypto.randomUUID();
     await store(env, id + ".wav", clip, token, cardRows(env.DB, id, { ja, target: word, definition, audio: id + ".wav" }, "listening", "generated",
@@ -121,11 +121,10 @@ async function outdated(env: Env, words: Entry[], order: ReturnType<typeof costs
     AND ((c.id GLOB 'gen-*' AND s.suspended=0) OR (${usable}))`).bind(edition).all<Old>();
   const entries = new Map(words.map(entry => [entry[0], entry]));
   return results.filter(({ word }) => !resting(word))
-    .sort((a, b) => a.suspended - b.suspended || order.cost(a.word) - order.cost(b.word) || 0)
-    .map(({ id, word, reading, definition }) => {
+    .map(({ id, word, reading, definition, suspended }) => {
       const [, , , spellings = [], parts = [], written = 0] = entries.get(word) ?? [];
       const meaning = definition.split("\n").filter(line => line !== reading).join("\n");
-      return { entry: [word, reading || word, meaning, spellings, parts, written], save: async (ja, clip, reused) => {
+      return { entry: [word, reading || word, meaning, spellings, parts, written], cost: suspended ? order.cost(word) : 0, old: true, save: async (ja, clip, reused) => {
         const token = crypto.randomUUID();
         const name = id + "-" + token + ".wav";
         await store(env, name, clip, token, [
@@ -152,41 +151,39 @@ export async function make(env: Env, limit = perRun, rewrite = false) {
   const words = await wordList(env);
   const vocabulary = await learnedWords(env.DB, words);
   const order = costs(words, new Set([...vocabulary.known, ...vocabulary.taken]));
-  const result = await write(env, vocabulary, order, limit);
+  let old: Job[] = [];
   if (rewrite) {
     const spent = await env.DB.prepare("SELECT count(*) n FROM contexts WHERE card_id GLOB 'gen-*' AND recorded_ms>?").bind(Date.now() - day).first<number>("n") ?? 0;
-    const room = Math.min(limit - result.made - result.failed, perDay - spent);
-    const jobs = room > 0 ? await outdated(env, words, order, vocabulary.resting) : [];
-    if (jobs.length) {
-      const { made, failed } = await produce(env, vocabulary, jobs.slice(0, room));
-      console.log(`Rewritten cards: ${made} done, ${failed} failed, ${jobs.length - made} left`);
-    }
+    if (spent < perDay) old = (await outdated(env, words, order, vocabulary.resting)).sort(sooner).slice(0, perDay - spent);
   }
+  const jobs = [...await missing(env, vocabulary, order, limit), ...old].sort(sooner).slice(0, limit);
+  const { rewritten, ...result } = jobs.length ? await produce(env, vocabulary, jobs) : { made: 0, failed: 0, rewritten: 0 };
+  if (rewritten) console.log(`Rewritten cards: ${rewritten}`);
   await arrange(env.DB, order, translationModel({ ANTHROPIC_API_KEY: await readKey(env, "ANTHROPIC_KEY") }, "claude-sonnet-5-6"));
   return result;
 }
 
 type Vocabulary = Awaited<ReturnType<typeof learnedWords>>;
 
-async function write(env: Env, vocabulary: Vocabulary, order: ReturnType<typeof costs>, limit: number) {
+const sooner = (a: Job, b: Job) => a.cost === b.cost ? 0 : a.cost - b.cost;
+
+async function missing(env: Env, vocabulary: Vocabulary, order: ReturnType<typeof costs>, limit: number): Promise<Job[]> {
   const { DB } = env;
   const { left, open, rejected } = vocabulary;
-  const result = { made: 0, failed: 0 };
   if (!left.length) {
     await event(DB, "generatedFinished", "generatedFinished", {}).run();
-    return result;
+    return [];
   }
   const queue = open.map(entry => ({ entry, cost: order.cost(entry[0]) })).sort((a, b) => a.cost - b.cost);
   const next = queue[0]?.cost ?? Infinity;
   const ahead = (await stock(DB)).filter(card => order.cost(card.word) < next).length;
   const count = Math.min(limit, ready - ahead);
-  if (count <= 0) return result;
-  return produce(env, vocabulary, queue.slice(0, count).map(({ entry }) => fresh(env, entry, rejected.get(entry[0])?.length ?? 0)));
+  return queue.slice(0, Math.max(0, count)).map(({ entry, cost }) => fresh(env, entry, cost, rejected.get(entry[0])?.length ?? 0));
 }
 
 async function produce(env: Env, { known, unknown, rejected, review }: Vocabulary, jobs: Job[]) {
   const { DB } = env;
-  const result = { made: 0, failed: 0 };
+  const result = { made: 0, failed: 0, rewritten: 0 };
   const [claude, gemini] = await Promise.all([readKey(env, "ANTHROPIC_KEY"), readKey(env, "GEMINI_KEY")]);
   const model = translationModel({ ...env, ANTHROPIC_API_KEY: claude });
   if (!model || !gemini) throw new Error("Provider keys are not configured");
@@ -208,7 +205,7 @@ async function produce(env: Env, { known, unknown, rejected, review }: Vocabular
   const pending = jobs.values();
   let errors = 0;
   async function work() {
-    for (const { entry, save } of pending) {
+    for (const { entry, old, save } of pending) {
       if (errors >= 3) return;
       const [word] = entry;
       try {
@@ -217,7 +214,8 @@ async function produce(env: Env, { known, unknown, rejected, review }: Vocabular
           const reused = review.find(written.words.map(({ base }) => base)).filter(other => other !== word);
           await save(written.ja, await speak(gemini, { ...written, text: written.ja }), reused);
           review.use(reused);
-          result.made++;
+          if (old) result.rewritten++;
+          else result.made++;
         } else {
           await event(DB, crypto.randomUUID(), "generatedFailed", { word, reason }).run();
           console.log(`No generated card for ${word}: ${reason}`);
