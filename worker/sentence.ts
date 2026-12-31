@@ -11,7 +11,7 @@ const schema = z.object({
   delivery: z.string(),
 });
 type Written = z.infer<typeof schema>;
-type Request = { word: string; reading: string; meaning: string; style: "spoken" | "written"; avoid: string[]; previous: string[] };
+type Request = { word: string; reading: string; meaning: string; style: "spoken" | "written"; avoid: string[]; previous: string[]; learned: string[] };
 
 const instruction = `Write the sentence for a flashcard that teaches a learner one Japanese word, with the given reading and meaning.
 A sentence is memorable when the learner keeps running into it in real life, so let the word decide everything about it: who is speaking or writing, to whom, about what, how politely and in what mood. Write what a Japanese person would really say or write there.
@@ -20,6 +20,7 @@ You see one word at a time, but the learner sees hundreds of these cards in a ro
 style says whether people mostly hear the word (spoken) or read it (written). ja should read like that.
 The learner knows only basic everyday words besides this one, and a card with a second unfamiliar word is thrown away. Keep everything else to very common words, and never use a word listed in avoid.
 Use the word exactly once, in 10 to 32 characters, with enough around it to make its meaning clear. Don't use names of people or places, digits or Latin letters.
+learned lists words the learner studied on earlier cards. Meeting one again in a new sentence makes it stick, so once you have the situations, look through learned for a word people would naturally say in one of them, and build ja around both. The new word still decides the situation: if every pairing would sound arranged, use none.
 The learner disliked the sentences in previous, so write something clearly different from them.
 A voice actor will read ja aloud. In speaker, say who would say it. In delivery, describe in one short English phrase how that person would sound in that moment, without quoting the Japanese.
 In words, split ja into every word in order, leaving out punctuation. text is the exact text as written, including its inflected ending, and base is its dictionary form.
