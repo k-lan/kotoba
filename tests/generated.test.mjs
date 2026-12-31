@@ -19,7 +19,7 @@ const set = (...words) => new Set(words.map(kana));
 const known = set("毎日", "公園", "友達", "行く", "見る", "食べる", "今", "とても", "楽しい", "人", "多い");
 const unknown = set("開催", "推進", "今朝", "向上");
 const parts = text => text.split(" ").map(part => { const [surface, base] = part.split("/"); return { text: surface, base: base ?? surface }; });
-const written = (ja, words) => ({ ja, words: parts(words), speaker: "man", delivery: "surprised" });
+const written = (ja, words) => ({ situations: ["at a park"], ja, words: parts(words), speaker: "man", delivery: "surprised" });
 const verdict = (ja, words, target = ["祭り"]) => check(written(ja, words), target, known, unknown);
 
 test("a sentence passes only when the target is its one unknown word", () => {
