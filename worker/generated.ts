@@ -18,6 +18,8 @@ export interface Env extends StoredKeys {
 }
 
 const perRun = 10;
+const perDay = 90;
+const edition = 2;
 
 function event(db: D1Database, id: string, kind: string, payload: object) {
   return db.prepare("INSERT OR IGNORE INTO observations(id,session,kind,at_ms,payload) VALUES(?,'generated',?,?,?)")
@@ -28,6 +30,20 @@ function related(word: string, spellings: string[]) {
   const [, verb, adverb, until, asked, polite] = word.match(/^(.+)する$|^(.{2,})に$|^(.+)まで$|^(どこ|なぜ|いつ|誰)か$|^[おご]([一-龯々].*)$/) ?? [];
   return [verb, adverb, until, asked, polite].filter(part => part !== undefined)
     .concat([word, ...spellings].filter(form => kanji.test(form)).flatMap(form => ["お" + form, "ご" + form]));
+}
+
+async function earlier(db: D1Database, known: ReadonlySet<string>) {
+  const { results: studied } = await db.prepare(`SELECT c.target word,min(s.state_json->>'$.stability') strength FROM cards c JOIN schedules s ON s.card_id=c.id
+    WHERE s.suspended=0 AND s.revision>0 AND c.target<>'' GROUP BY c.target ORDER BY strength`).all<{ word: string }>();
+  const { results: used } = await db.prepare(`SELECT r.value word,count(*) times FROM contexts x JOIN json_each(x.raw,'$.reused') r
+    WHERE x.source='generated' GROUP BY r.value`).all<{ word: string; times: number }>();
+  const times = new Map(used.map(row => [row.word, row.times]));
+  const words = studied.map(row => row.word).filter(word => known.has(kana(word)) && !grammatical(word));
+  return {
+    list: (target: string) => words.filter(word => word !== target).sort((a, b) => (times.get(a) ?? 0) - (times.get(b) ?? 0)).slice(0, 100),
+    find: (bases: string[]) => words.filter(word => bases.some(base => kana(base) === kana(word))),
+    use: (found: string[]) => { for (const word of found) times.set(word, (times.get(word) ?? 0) + 1); },
+  };
 }
 
 async function learnedWords(db: D1Database, words: Entry[]) {
@@ -65,29 +81,59 @@ async function learnedWords(db: D1Database, words: Entry[]) {
     if (forms.some(form => known.has(form))) for (const form of forms) known.add(form);
     else for (const form of forms) if (!grammatical(form)) unknown.add(form);
   }
+  const review = await earlier(db, known);
+  const resting = (word: string) => waiting.has(word) || (failed.get(word) ?? 0) >= 3;
   const has = (form: string) => taken.has(kana(form));
   const left = words.filter(([word, , , spellings]) => !grammatical(word) && ![word, ...spellings].some(has) && !related(word, spellings).some(has));
-  return { known, taken, unknown, rejected, left, open: left.filter(([word]) => !waiting.has(word)) };
+  return { known, taken, unknown, rejected, review, resting, left, open: left.filter(([word]) => !waiting.has(word)) };
 }
 
-async function save(env: Env, entry: Entry, attempt: number, ja: string, clip: { audio: ArrayBuffer; voice: string }) {
-  const [word, reading, meaning] = entry;
-  const { DB, MEDIA } = env;
-  const id = "gen-" + await digest(word + "\n" + attempt);
-  const token = crypto.randomUUID();
+type Clip = { audio: ArrayBuffer; voice: string };
+type Job = { entry: Entry; save: (ja: string, clip: Clip, reused: string[]) => Promise<void> };
+
+async function store(env: Env, name: string, { audio }: Clip, token: string, statements: D1PreparedStatement[]) {
   const pack = "mining/" + token;
-  const definition = (reading === word ? "" : reading + "\n") + meaning;
-  await MEDIA.put("v1/" + pack, clip.audio);
+  await env.MEDIA.put("v1/" + pack, audio);
   try {
-    await DB.batch([
-      ...cardRows(DB, id, { ja, target: word, definition, audio: id + ".wav" }, "listening", "generated",
-        { token, voice: clip.voice, targetReading: reading }, 1),
-      DB.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,0,?)").bind(id + ".wav", pack, clip.audio.byteLength),
-    ]);
+    await env.DB.batch([...statements, env.DB.prepare("INSERT INTO media(name,pack,start,bytes) VALUES(?,?,0,?)").bind(name, pack, audio.byteLength)]);
   } catch (error) {
-    await MEDIA.delete("v1/" + pack);
+    await env.MEDIA.delete("v1/" + pack);
     throw error;
   }
+}
+
+function fresh(env: Env, entry: Entry, attempt: number): Job {
+  const [word, reading, meaning] = entry;
+  const definition = (reading === word ? "" : reading + "\n") + meaning;
+  return { entry, save: async (ja, clip, reused) => {
+    const id = "gen-" + await digest(word + "\n" + attempt);
+    const token = crypto.randomUUID();
+    await store(env, id + ".wav", clip, token, cardRows(env.DB, id, { ja, target: word, definition, audio: id + ".wav" }, "listening", "generated",
+      { token, voice: clip.voice, targetReading: reading, edition, reused }, 1));
+  } };
+}
+
+async function outdated(env: Env, words: Entry[], order: ReturnType<typeof costs>, resting: (word: string) => boolean): Promise<Job[]> {
+  type Old = { id: string; word: string; reading: string | null; definition: string; suspended: number };
+  const { DB } = env;
+  const { results } = await DB.prepare(`SELECT c.id,c.target word,x.raw->>'$.targetReading' reading,c.definition,s.suspended FROM cards c
+    JOIN schedules s ON s.card_id=c.id JOIN contexts x ON x.id=c.id WHERE s.revision=0 AND coalesce(x.raw->>'$.edition',1)<?
+    AND ((c.id GLOB 'gen-*' AND s.suspended=0) OR (${usable}))`).bind(edition).all<Old>();
+  const entries = new Map(words.map(entry => [entry[0], entry]));
+  return results.filter(({ word }) => !resting(word))
+    .sort((a, b) => a.suspended - b.suspended || order.cost(a.word) - order.cost(b.word) || 0)
+    .map(({ id, word, reading, definition }) => {
+      const [, , , spellings = [], parts = [], written = 0] = entries.get(word) ?? [];
+      const meaning = definition.split("\n").filter(line => line !== reading).join("\n");
+      return { entry: [word, reading || word, meaning, spellings, parts, written], save: async (ja, clip, reused) => {
+        const token = crypto.randomUUID();
+        const name = id + "-" + token + ".wav";
+        await store(env, name, clip, token, [
+          DB.prepare("UPDATE cards SET sentence=?,audio_key=? WHERE id=? AND EXISTS(SELECT 1 FROM schedules WHERE card_id=cards.id AND revision=0)").bind(ja, name, id),
+          DB.prepare("UPDATE contexts SET raw=json_patch(raw,?) WHERE id=?").bind(JSON.stringify({ edition, reused, voice: clip.voice }), id),
+        ]);
+      } };
+    });
 }
 
 async function waiting(db: D1Database) {
@@ -102,17 +148,29 @@ async function wordList(env: Env) {
   return (await response.json<{ words: Entry[] }>()).words;
 }
 
-export async function make(env: Env, limit = perRun) {
+export async function make(env: Env, limit = perRun, rewrite = false) {
   const words = await wordList(env);
   const vocabulary = await learnedWords(env.DB, words);
   const order = costs(words, new Set([...vocabulary.known, ...vocabulary.taken]));
   const result = await write(env, vocabulary, order, limit);
+  if (rewrite) {
+    const spent = await env.DB.prepare("SELECT count(*) n FROM contexts WHERE card_id GLOB 'gen-*' AND recorded_ms>?").bind(Date.now() - day).first<number>("n") ?? 0;
+    const room = Math.min(limit - result.made - result.failed, perDay - spent);
+    const jobs = room > 0 ? await outdated(env, words, order, vocabulary.resting) : [];
+    if (jobs.length) {
+      const { made, failed } = await produce(env, vocabulary, jobs.slice(0, room));
+      console.log(`Rewritten cards: ${made} done, ${failed} failed, ${jobs.length - made} left`);
+    }
+  }
   await arrange(env.DB, order, translationModel({ ANTHROPIC_API_KEY: await readKey(env, "ANTHROPIC_KEY") }, "claude-sonnet-5-6"));
   return result;
 }
 
-async function write(env: Env, { known, unknown, rejected, left, open }: Awaited<ReturnType<typeof learnedWords>>, order: ReturnType<typeof costs>, limit: number) {
+type Vocabulary = Awaited<ReturnType<typeof learnedWords>>;
+
+async function write(env: Env, vocabulary: Vocabulary, order: ReturnType<typeof costs>, limit: number) {
   const { DB } = env;
+  const { left, open, rejected } = vocabulary;
   const result = { made: 0, failed: 0 };
   if (!left.length) {
     await event(DB, "generatedFinished", "generatedFinished", {}).run();
@@ -123,6 +181,12 @@ async function write(env: Env, { known, unknown, rejected, left, open }: Awaited
   const ahead = (await stock(DB)).filter(card => order.cost(card.word) < next).length;
   const count = Math.min(limit, ready - ahead);
   if (count <= 0) return result;
+  return produce(env, vocabulary, queue.slice(0, count).map(({ entry }) => fresh(env, entry, rejected.get(entry[0])?.length ?? 0)));
+}
+
+async function produce(env: Env, { known, unknown, rejected, review }: Vocabulary, jobs: Job[]) {
+  const { DB } = env;
+  const result = { made: 0, failed: 0 };
   const [claude, gemini] = await Promise.all([readKey(env, "ANTHROPIC_KEY"), readKey(env, "GEMINI_KEY")]);
   const model = translationModel({ ...env, ANTHROPIC_API_KEY: claude });
   if (!model || !gemini) throw new Error("Provider keys are not configured");
@@ -132,7 +196,7 @@ async function write(env: Env, { known, unknown, rejected, left, open }: Awaited
     const avoid = new Set<string>();
     let reason = "";
     for (let i = 0; i < 5; i++) {
-      const written = await writeSentence(model, { word, reading, meaning, style: mostlyWritten ? "written" : "spoken", avoid: [...avoid], previous: rejected.get(word) ?? [] });
+      const written = await writeSentence(model, { word, reading, meaning, style: mostlyWritten ? "written" : "spoken", avoid: [...avoid], previous: rejected.get(word) ?? [], learned: review.list(word) });
       const verdict = check(written, [word, ...spellings], known, unknown);
       if (verdict.ok) return { written };
       reason = verdict.reason;
@@ -141,16 +205,18 @@ async function write(env: Env, { known, unknown, rejected, left, open }: Awaited
     return { reason };
   }
 
-  const pending = queue.slice(0, count).map(({ entry }) => entry).values();
+  const pending = jobs.values();
   let errors = 0;
   async function work() {
-    for (const entry of pending) {
+    for (const { entry, save } of pending) {
       if (errors >= 3) return;
       const [word] = entry;
       try {
         const { written, reason } = await compose(entry);
         if (written) {
-          await save(env, entry, rejected.get(word)?.length ?? 0, written.ja, await speak(gemini, { ...written, text: written.ja }));
+          const reused = review.find(written.words.map(({ base }) => base)).filter(other => other !== word);
+          await save(written.ja, await speak(gemini, { ...written, text: written.ja }), reused);
+          review.use(reused);
           result.made++;
         } else {
           await event(DB, crypto.randomUUID(), "generatedFailed", { word, reason }).run();
@@ -171,7 +237,7 @@ async function write(env: Env, { known, unknown, rejected, left, open }: Awaited
 export async function refill(env: Env) {
   try {
     if (!await enabled(env.DB)) return console.log("Hourly cards: switched off");
-    const { made, failed } = await make(env);
+    const { made, failed } = await make(env, perRun, true);
     console.log(`Hourly cards: ${made} made, ${failed} failed, ${await waiting(env.DB)} of ${ready} waiting`);
   } catch (error) {
     console.error("Hourly cards stopped: " + (error instanceof Error ? error.message : "unknown"));

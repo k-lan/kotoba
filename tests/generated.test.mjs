@@ -369,6 +369,60 @@ test("a graded card can still be marked known, and undoing that keeps its progre
   assert.equal(await unseen(), 0);
 });
 
+test("the hourly run rewrites unreviewed cards from an older prompt and leaves reviewed ones alone", async t => {
+  t.mock.method(console, "log", () => {});
+  const { DB, env, calls, behavior, act, one, packs } = setup(t, words.slice(0, 3));
+  await make(env);
+  await act({ action: "switch", on: true });
+  DB.sql.exec("UPDATE contexts SET raw=json_remove(raw,'$.edition')");
+  const [reviewed, bad, stale] = words.slice(0, 3).map(([word]) => DB.sql.prepare("SELECT id,target,sentence,audio_key audio FROM cards WHERE target=?").get(word));
+  DB.sql.prepare("UPDATE schedules SET revision=1 WHERE card_id=?").run(reviewed.id);
+  const now = ({ id }) => ({ ...DB.sql.prepare("SELECT id,target,sentence,audio_key audio FROM cards WHERE id=?").get(id) });
+  calls.claude.length = 0;
+  behavior.sentence = word => word === bad.target ? written("公園を見た。", "公園 を 見た/見る") : written("公園の" + word + "を見る。", "公園 の " + word + " を 見る");
+  await refill(env);
+  assert.deepEqual(now(reviewed), { ...reviewed });
+  assert.deepEqual(now(bad), { ...bad });
+  assert.equal(now(stale).sentence, "公園の" + stale.target + "を見る。");
+  assert.notEqual(now(stale).audio, stale.audio);
+  assert.ok(packs.has("v1/" + one("SELECT pack FROM media WHERE name=?", now(stale).audio)));
+  assert.equal(one("SELECT revision FROM schedules WHERE card_id=?", stale.id), 0);
+  assert.equal(one("SELECT sentence FROM contexts WHERE id=?", stale.id), stale.sentence);
+  assert.equal(calls.claude.find(({ word }) => word === stale.target).meaning, words[2][2]);
+  const asked = calls.claude.length;
+  await refill(env);
+  assert.equal(calls.claude.length, asked);
+});
+
+test("rewriting stops at the day's recordings", async t => {
+  t.mock.method(console, "log", () => {});
+  const { DB, env, calls, act } = setup(t);
+  await make(env, 5);
+  await act({ action: "switch", on: true });
+  DB.sql.exec("UPDATE contexts SET raw=json_remove(raw,'$.edition')");
+  for (let i = 0; i < 90; i++) DB.sql.prepare("INSERT INTO contexts(id,source,card_id,sentence,raw) SELECT ?,'edit',card_id,sentence,'{}' FROM contexts WHERE source='generated' LIMIT 1").run("x" + i);
+  const before = DB.sql.prepare("SELECT id,sentence FROM cards ORDER BY id LIMIT 5").all();
+  await refill(env);
+  for (const { id, sentence } of before) assert.equal(DB.sql.prepare("SELECT count(*) n FROM contexts WHERE card_id=? AND source='edit' AND id NOT GLOB 'x*'").get(id).n, 0, sentence);
+  assert.ok(calls.claude.length);
+});
+
+test("sentences are offered studied words, least reused first", async t => {
+  const { DB, env, calls, behavior } = setup(t, words.slice(0, 6));
+  for (const [word, stability, revision] of [["花", 9, 1], ["牛", 2, 1], ["坂", 5, 0], ["墓", 1, 1]]) {
+    if (word !== "墓") DB.sql.prepare("INSERT INTO vocabulary VALUES(?,?,'','KNOWN')").run(word, word);
+    DB.sql.prepare("INSERT INTO cards(id,sentence,target,created_ms) VALUES(?,?,?,0)").run(word, word, word);
+    DB.sql.prepare("INSERT INTO schedules(card_id,skill,revision,due_ms,state_json) VALUES(?,'reading',?,0,?)").run(word, revision, JSON.stringify({ stability }));
+  }
+  await make(env, 1);
+  assert.deepEqual(calls.claude[0].learned, ["牛", "花"]);
+  behavior.sentence = word => written("牛が" + word + "を見た。", "牛 が " + word + " を 見た/見る");
+  await make(env, 1);
+  behavior.sentence = word => written("公園で" + word + "を見た。", "公園 で " + word + " を 見た/見る");
+  await make(env, 1);
+  assert.deepEqual(calls.claude[2].learned, ["花", "牛"]);
+});
+
 test("a rejected word gets one different sentence, and a second rejection ends it", async t => {
   const { env, act, calls, one } = setup(t, words.slice(0, 1));
   const [word] = words[0];
