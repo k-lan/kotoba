@@ -81,7 +81,7 @@ export function Review({
   const [earlier] = useState(() => lookups.current);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
-  const { details, analysis, target, definition, sentence, parts } = useMemo(() =>
+  const { details, analysis, target, definition, sentence, parts, kanji } = useMemo(() =>
     cardText(note && (submitted && submitted.source === source ? { ...note, analysis: null } : note)), [note, submitted, source]);
   function rate(index: number) {
     if (!shown || saving || draft) return;
@@ -373,6 +373,13 @@ export function Review({
                         <div id="definition" className="whitespace-pre-line text-ink">
                           <Japanese text={parts} />
                         </div>
+                        {kanji.length > 0 && (
+                          <ul id="kanji" aria-label="漢字の意味" className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-1 text-base text-subtle">
+                            {kanji.map(({ kanji, meaning }) => (
+                              <li key={kanji}><span lang="ja" className="mr-1.5 text-ink">{kanji}</span>{meaning}</li>
+                            ))}
+                          </ul>
+                        )}
                       </>
                     )}
                   </section>

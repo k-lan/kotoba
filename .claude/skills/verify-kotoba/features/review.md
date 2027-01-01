@@ -39,6 +39,7 @@ Preconditions: a new session. The home page shows 5 cards due.
 - **Generated card.** With `open web --phone`, turn generated cards on, then grade until a card shows 却下. `click "本" --role button` in its sentence shows ほん.
 - **First time only.** On a generated card's answer, `press 2`, then `press Mod+z` and reveal it again. 知っている and 却下 still show. Click 知っている: the count drops by one. `press Mod+z` brings the card back with both. `press 1` instead and wait just over a minute for the card to return: neither shows on its answer.
 - **Written word.** Turn generated cards on, then grade until the front shows 書き言葉 above 申し込みには下の紙を用いてください。 The sentence is set in a serif face on a gray panel with 用い underlined, and no sound plays until the reveal.
+- **Kanji meanings.** Turn generated cards on, then reveal the 付近 card. Under its definition are 付 attach and 近 near. A word with one kanji, such as 用いる, or none shows no such line.
 - **Tools.** `click "メニュー"`, then `click "辞書"` or `click "単語帳"`. A dialog opens and the address stays `/review`. `press Escape` returns to the card.
 - **Proof.** `shot review-answer` on an answer and `shot review-finished` at the end.
 

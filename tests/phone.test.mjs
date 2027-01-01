@@ -211,6 +211,9 @@ test("the front follows the prompt setting and missing audio", async t => {
   assert.equal(core.state().card.prompt, "text");
   assert.equal(core.state().card.before, "用いる");
   assert.deepEqual(core.state().card.definition[1], { text: "日本語", reading: "にほんご" });
+  assert.deepEqual(core.state().card.kanji, []);
+  show({ ...card, target: "国民" });
+  assert.deepEqual(core.state().card.kanji, [{ kanji: "国", meaning: "country" }, { kanji: "民", meaning: "people" }]);
   const removable = first => {
     show({ ...card, id: "gen-a", first });
     return core.state().card.removable;

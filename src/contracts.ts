@@ -112,6 +112,7 @@ export const skillName = (skill: string) => (skill === "listening" ? "聞き取�
 export const clock = (seconds: number) => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 export type WordDetail = readonly string[];
 export type WordPiece = { text: string; detail?: WordDetail | undefined };
+export type KanjiMeaning = { kanji: string; meaning: string };
 export type Furigana = { text: string; reading?: string | undefined };
 
 export function overlay(pieces: readonly WordPiece[], known: readonly WordPiece[]) {

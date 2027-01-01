@@ -80,6 +80,14 @@ final class ReviewTests: XCTestCase {
     XCTAssertTrue(app.buttons["知っている"].waitForNonExistence(timeout: 5))
     app.buttons["直前の操作を取り消す"].tap()
     XCTAssertTrue(app.staticTexts["書き言葉"].waitForExistence(timeout: 5))
+    var meanings = false
+    for _ in 0..<9 where !meanings {
+      tap(app)
+      XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
+      meanings = app.descendants(matching: .any)["kanji"].exists
+      if meanings { shot("dark-kanji") } else { tap(app) }
+    }
+    XCTAssertTrue(meanings)
   }
 
   private func reviewed() async throws -> Int {
