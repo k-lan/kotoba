@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { Link } from "@tanstack/react-router";
 import { NavigationMenu } from "radix-ui";
+import { topBar } from "../../ui.tsx";
 
 const destinations = [
   { to: "/", label: "今日", id: "today" },
@@ -26,7 +27,7 @@ export function Navigation({
   return (
     <header
       id="navigation"
-      className="grid w-full shrink-0 grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 select-none sm:grid-cols-[minmax(max-content,1fr)_minmax(0,32.5rem)_1fr] sm:px-6"
+      className={topBar + " grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 sm:grid-cols-[minmax(max-content,1fr)_minmax(0,32.5rem)_1fr]"}
     >
       <NavigationMenu.Root aria-label="メイン" className="min-w-0">
         <NavigationMenu.List data-slot="navigation-menu-list" className="flex items-center gap-1 sm:-ml-3">
@@ -38,7 +39,7 @@ export function Navigation({
                   id={id}
                   onClick={() => leave(to)}
                   activeOptions={{ exact: true, includeSearch: false }}
-                  className="flex min-h-10 items-center rounded-full px-3 text-[15px] whitespace-nowrap text-subtle transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-oak aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+                  className="flex min-h-10 items-center rounded-full px-3 text-[15px] whitespace-nowrap text-subtle transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-oak aria-[current=page]:font-semibold aria-[current=page]:text-oak"
                 >
                   {label}
                 </Link>
@@ -68,7 +69,7 @@ export function Navigation({
           className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
         />
       </form>}
-      <div className="flex items-center justify-end max-sm:col-start-2 max-sm:row-start-1">{children}</div>
+      <div className="flex items-center justify-end sm:-mr-3 max-sm:col-start-2 max-sm:row-start-1">{children}</div>
     </header>
   );
 }

@@ -315,10 +315,8 @@ function Shell() {
       <main
         data-watching={page.watching ? "" : undefined}
         className={
-          "relative mx-auto flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] " +
-          (reviewing
-            ? "max-w-230"
-            : "pb-[env(safe-area-inset-bottom)]")
+          "relative flex h-dvh flex-col items-center overflow-y-auto bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] [scrollbar-gutter:stable] " +
+          (reviewing ? "" : "pb-[env(safe-area-inset-bottom)]")
         }
       >
         <p

@@ -191,6 +191,9 @@ export function LoadingRows({ rows = 6, tall = false }: { rows?: number; tall?: 
   );
 }
 
+export const topBar = "w-full shrink-0 items-center px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 select-none sm:px-6";
+export const topIcon = "text-oak hover:text-oak data-[state=open]:bg-ink/10";
+
 const press = "motion-safe:enabled:active:scale-95";
 const variants = {
   default: press + " bg-oak text-on-oak hover:opacity-90 active:opacity-80",

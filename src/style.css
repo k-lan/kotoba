@@ -93,8 +93,7 @@
 #desktop + main header, #desktop + main::before { -webkit-app-region: drag; }
 #desktop + main :is(button, input, a, select, textarea) { -webkit-app-region: no-drag; }
 #desktop + main::before { content: ""; position: fixed; inset: 0 0 auto; height: 68px; pointer-events: none; }
-#desktop + main header:not(#navigation) { padding-left: clamp(12px, 96px + 26.25rem - 50vw, 96px); padding-block: 12px; }
-#desktop + main #navigation { padding-left: 92px; }
+#desktop + main :is(#navigation, #toolbar) { padding-left: 92px; }
 #desktop[hidden] + main[data-watching] { padding-top: 68px; }
 #desktop:not([hidden]) + main > :not(#navigation) { visibility: hidden; }
 #desktop:not([hidden]) + main > #navigation { display: grid; }
@@ -191,14 +190,6 @@
 }
 ::view-transition-old(*), ::view-transition-new(*) { height: 100%; object-fit: none; object-position: top left; }
 
-.review-toolbar {
-  margin-top: env(safe-area-inset-top);
-  isolation: isolate;
-}
-.review-toolbar button { backdrop-filter: none; -webkit-backdrop-filter: none; }
-@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
-  .review-toolbar { padding-top: 24px; }
-}
 .grade-feedback {
   position: fixed;
   pointer-events: none;
