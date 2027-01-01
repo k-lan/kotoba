@@ -36,7 +36,7 @@
     "vocabulary": "web"
   },
   "screens": {
-    "src/features/flashcards/review.tsx": "6f09faf0c08cdf49",
+    "src/features/flashcards/review.tsx": "dec73638e99bbfe1",
     "src/features/flashcards/media.tsx": "839fe1ce30ab30d9",
     "src/features/flashcards/interactions.ts": "2dee2f180f3d7a61",
     "src/features/flashcards/attempt.ts": "c863d20a1d02fcd5",

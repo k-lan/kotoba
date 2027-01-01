@@ -178,12 +178,26 @@ struct ReviewView: View {
       VStack(spacing: 10) {
         if !card.target.isEmpty { Text(card.target).font(.largeTitle).foregroundStyle(Color.oak) }
         Japanese(parts: card.definition)
+        if !card.kanji.isEmpty { meanings(card.kanji) }
       }
     }
     .frame(maxWidth: 672)
     .accessibilityElement(children: .contain)
     .accessibilityAction(named: "正解") { grade(correct: true) }
     .accessibilityAction(named: "もう一度") { grade(correct: false) }
+  }
+
+  private func meanings(_ kanji: [KanjiMeaning]) -> some View {
+    VStack(spacing: 4) {
+      ForEach(kanji, id: \.kanji) { item in
+        Text(item.kanji).foregroundStyle(Color.ink) + Text("  " + item.meaning).foregroundStyle(Color.subtle)
+      }
+    }
+    .font(.callout)
+    .multilineTextAlignment(.center)
+    .padding(.top, 8)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("kanji")
   }
 
   private var finished: some View {
