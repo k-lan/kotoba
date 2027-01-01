@@ -58,6 +58,5 @@ export async function headwords() {
 
 export function notices() {
   const base = "node_modules/@johnmorrisdotca/jisho/";
-  return ["LICENSE", "NOTICE.md"].map((f) => readFileSync(base + f, "utf8")).join("\n") +
-    "\nKanji meanings: KANJIDIC2 © EDRDG · CC BY-SA 4.0 · Shortened and partly rewritten";
+  return ["LICENSE", "NOTICE.md"].map((f) => readFileSync(base + f, "utf8")).join("\n");
 }

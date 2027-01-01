@@ -76,8 +76,11 @@ import Observation
 
   func level(_ band: Int) -> Double {
     guard isPlaying else { return 0 }
-    let index = Int(position / Spectrum.step) * Spectrum.bands + band
-    return levels.indices.contains(index) ? Double(levels[index]) : 0
+    let time = position / Spectrum.step
+    let index = Int(time) * Spectrum.bands + band
+    let from = levels.indices.contains(index) ? Double(levels[index]) : 0
+    let to = levels.indices.contains(index + Spectrum.bands) ? Double(levels[index + Spectrum.bands]) : 0
+    return from + (to - from) * (time - time.rounded(.down))
   }
 
   nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
@@ -93,8 +96,10 @@ import Observation
 enum Spectrum {
   static let step = 1.0 / 24
   static let bands = edges.count - 1
-  private static let edges: [Double] = [90, 220, 450, 900, 1600, 2600, 3900]
-  private static let floor: Float = 0.08
+  private static let edges: [Double] = [40, 110, 320, 900, 2200, 5500, 11000]
+  private static let gains: [Float] = [0.5, 0.8, 1.2, 1.8, 2, 0.6]
+  private static let floor: Float = 0.05
+  private static let release: Float = 0.6
 
   static func read(_ url: URL) -> [Float] {
     guard let file = try? AVAudioFile(forReading: url),
@@ -116,11 +121,10 @@ enum Spectrum {
     let silence = [Float](repeating: 0, count: size)
     let padded = silence + samples + silence
     let ranges = (0..<bands).map { band in
-      let from = max(1, Int((edges[band] * Double(size) / rate).rounded()))
+      let from = min(half, max(1, Int((edges[band] * Double(size) / rate).rounded())))
       return from..<min(half, max(from + 1, Int((edges[band + 1] * Double(size) / rate).rounded())))
     }
     var levels = [Float](repeating: 0, count: frames * bands)
-    var peaks = [Float](repeating: 0, count: bands)
     var loudest: Float = 0
     var real = [Float](repeating: 0, count: half)
     var imaginary = [Float](repeating: 0, count: half)
@@ -139,16 +143,17 @@ enum Spectrum {
         }
       }
       for (band, range) in ranges.enumerated() where !range.isEmpty {
-        let level = vDSP.mean(energy[range]).squareRoot() / Float(half)
+        let level = gains[band] * vDSP.sum(energy[range]).squareRoot() / Float(half)
         levels[frame * bands + band] = level
-        peaks[band] = max(peaks[band], level)
         loudest = max(loudest, level)
       }
     }
     guard loudest >= 0.002 else { return [Float](repeating: 0, count: levels.count) }
-    return levels.enumerated().map { index, level in
-      let value = sqrt(level / max(peaks[index % bands], loudest * 0.2))
-      return value < floor ? 0 : min(1, value)
+    for index in levels.indices {
+      let value = pow(levels[index] / loudest, 0.7)
+      let before = index >= bands ? levels[index - bands] : 0
+      levels[index] = max(value < floor ? 0 : value, before * release - 0.01)
     }
+    return levels
   }
 }

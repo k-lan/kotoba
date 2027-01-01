@@ -1,7 +1,9 @@
 const step = 1 / 24;
-const edges = [90, 220, 450, 900, 1600, 2600, 3900];
+const edges = [40, 110, 320, 900, 2200, 5500, 11000];
+const gains = [0.5, 0.8, 1.2, 1.8, 2, 0.6];
 const bands = edges.length - 1;
-const floor = 0.08;
+const floor = 0.05;
+const release = 0.6;
 
 function transform(real: Float32Array, imaginary: Float32Array) {
   const n = real.length;
@@ -45,7 +47,6 @@ export function spectrum(samples: Float32Array, sampleRate: number) {
   const levels = new Float32Array(frames * bands);
   const real = new Float32Array(size);
   const imaginary = new Float32Array(size);
-  const peaks = new Float32Array(bands);
   let loudest = 0;
   for (let frame = 0; frame < frames; frame++) {
     const start = frame * hop + (hop >> 1) - (size >> 1);
@@ -58,30 +59,31 @@ export function spectrum(samples: Float32Array, sampleRate: number) {
       const to = Math.min(size >> 1, Math.max(from + 1, Math.round(((edges[band + 1] ?? 0) * size) / sampleRate)));
       let energy = 0;
       for (let bin = from; bin < to; bin++) energy += (real[bin] ?? 0) ** 2 + (imaginary[bin] ?? 0) ** 2;
-      const level = Math.sqrt(energy / Math.max(1, to - from)) / (size / 4);
+      const level = (gains[band] ?? 1) * Math.sqrt(energy) / (size / 4);
       levels[frame * bands + band] = level;
-      peaks[band] = Math.max(peaks[band] ?? 0, level);
       loudest = Math.max(loudest, level);
     }
   }
   if (loudest < 0.002) return levels.fill(0);
-  return levels.map((level, i) => {
-    const value = Math.sqrt(level / Math.max(peaks[i % bands] ?? 0, loudest * 0.2));
-    return value < floor ? 0 : Math.min(1, value);
-  });
+  for (let i = 0; i < levels.length; i++) {
+    const value = ((levels[i] ?? 0) / loudest) ** 0.7;
+    levels[i] = Math.max(value < floor ? 0 : value, (levels[i - bands] ?? 0) * release - 0.01);
+  }
+  return levels;
 }
 
 export function waveform(wave: HTMLElement | null, samples: Float32Array | undefined) {
   if (!wave || !samples) return;
   const bars = Array.from(wave.querySelectorAll("span"));
-  let last = -1;
   return {
     draw(time: number) {
       const index = Math.floor(time / step);
-      if (last === index) return;
-      last = index;
-      for (const [i, bar] of bars.entries())
-        bar.style.height = 3 + 45 * (samples[index * bands + i] ?? 0) + "px";
+      const part = time / step - index;
+      for (const [i, bar] of bars.entries()) {
+        const from = samples[index * bands + i] ?? 0;
+        const to = samples[(index + 1) * bands + i] ?? 0;
+        bar.style.height = 4 + 30 * (from + (to - from) * part) + "px";
+      }
     },
     reset() {
       for (const bar of bars) bar.style.removeProperty("height");

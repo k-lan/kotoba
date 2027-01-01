@@ -60,7 +60,7 @@ export function prepareAudio() {
   }
 }
 
-function decode(file: File, audio: AudioContext) {
+function decode(file: File, audio: BaseAudioContext) {
   const cached = clips.get(file);
   if (cached) return cached;
   const pending = file.arrayBuffer().then(bytes => audio.decodeAudioData(bytes)).then(buffer => ({
@@ -132,7 +132,13 @@ export function replay(file: File | undefined, report: (text: string) => void, c
       media.removeAttribute("src");
       URL.revokeObjectURL(url);
     };
-    media.play().then(() => animate(media), (error: unknown) => {
+    media.play().then(() => {
+      animate(media);
+      if (!controls || typeof OfflineAudioContext === "undefined") return;
+      void decode(file, new OfflineAudioContext(1, 1, 48000)).then(({ levels }) => {
+        if (active) wave = waveform(controls.wave.current, levels);
+      }, () => {});
+    }, (error: unknown) => {
       if (!active) return;
       report(error instanceof DOMException && error.name === "NotAllowedError"
         ? "再生ボタンを押してください。" : "再生できませんでした。");

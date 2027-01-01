@@ -10,7 +10,7 @@ export function useAttempt(
   observe: (kind: string, data: object) => void,
 ) {
   const slider = useRef<HTMLInputElement>(null);
-  const wave = useRef<HTMLDivElement>(null);
+  const wave = useRef<HTMLButtonElement>(null);
   const [timer] = useState(reviewTimer);
   const [attempt] = useState(() => newAttempt(crypto.randomUUID(), listening ? "audio" : "text", Date.now()));
   const [shown, reveal] = useState(false);

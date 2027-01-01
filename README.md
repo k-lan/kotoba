@@ -477,6 +477,4 @@ Word lookups use the analysis for the matching context version. New subtitle imp
 
 ### Mining dictionary
 
-A card whose word has two to four different kanji lists each kanji's meaning under the definition, on the website, the Mac and the iPhone. `node tools/kanji.mjs <kanjidic2.xml.gz>` writes them to `src/features/flashcards/kanji.ts` from [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), property of the Electronic Dictionary Research and Development Group, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `tools/kanji-meanings.txt` replaces entries that don't explain the words a kanji appears in. Edit that file, never the generated one.
-
 The build groups the first readings and English senses from [@langle/ja](https://www.npmjs.com/package/@langle/ja) and [@langle/ja-en](https://www.npmjs.com/package/@langle/ja-en) by spelling. These adapted data files are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each includes the source credits, including JMdict (EDRDG, Jim Breen and contributors), Wiktionary contributors and Langle's AI-assisted sense edits. The desktop app reads the files locally. Dictionary matches and inflected forms are approximate. Saving with **Q** copies the target's first reading and sense onto the card. Other lookups are never copied.

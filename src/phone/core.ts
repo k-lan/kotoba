@@ -1,4 +1,4 @@
-import type { Furigana, KanjiMeaning, PhoneCard, PhoneEvent, PhoneLibrary, PhoneRemoval, PhoneReply, PhoneSync } from "../contracts.ts";
+import type { Furigana, PhoneCard, PhoneEvent, PhoneLibrary, PhoneRemoval, PhoneReply, PhoneSync } from "../contracts.ts";
 import { cardText, cleanText, countReplay, frontText, newAttempt, promptFor, reviewTimer, type Attempt, type Prompt } from "../features/flashcards/shared.ts";
 import { advance, dayStart, rank, scheduler, type Scheduler } from "../features/study/shared.ts";
 
@@ -15,7 +15,6 @@ export type ReviewCard = {
   sentence: string;
   target: string;
   definition: Furigana[];
-  kanji: KanjiMeaning[];
   removable: boolean;
 };
 export type ReviewState = {
@@ -105,11 +104,11 @@ function present(id: string | undefined) {
 const prompt = (card: PhoneCard) => promptFor(!!card.written, !!card.audio && !silent, wordFirst);
 
 function face(card: PhoneCard): ReviewCard {
-  const { target, parts, kanji } = cardText(card);
+  const { target, parts } = cardText(card);
   return {
     key: card.id + "-" + turn, audio: card.audio, image: card.image, prompt: prompt(card),
     ...frontText(card.ja, target, !!card.written, wordFirst),
-    sentence: cleanText(card.ja), target: cleanText(target), definition: parts, kanji,
+    sentence: cleanText(card.ja), target: cleanText(target), definition: parts,
     removable: card.id.startsWith("gen-") && card.first === null,
   };
 }
