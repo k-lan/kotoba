@@ -36,12 +36,12 @@
     "vocabulary": "web"
   },
   "screens": {
-    "src/features/flashcards/review.tsx": "8dfedde7ed9cff6a",
+    "src/features/flashcards/review.tsx": "dec73638e99bbfe1",
     "src/features/flashcards/media.tsx": "839fe1ce30ab30d9",
     "src/features/flashcards/interactions.ts": "2dee2f180f3d7a61",
     "src/features/flashcards/attempt.ts": "c863d20a1d02fcd5",
     "src/features/flashcards/wave.ts": "96eab8998a59dedd",
-    "src/features/study/index.ts": "667a00ddec9c542f",
+    "src/features/study/index.ts": "aad69071f2b255a2",
     "src/features/controls/menu.tsx": "1c73307bcb223a43"
   }
 }

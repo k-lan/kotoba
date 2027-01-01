@@ -150,8 +150,9 @@ export function useStudy(reviewing: boolean) {
       if (action === "known") expire("words");
     });
   }
-  function discard() {
-    act({ deleted: true }, ({ id }) => changeDeleted({ action: "delete", id }), () => expire("cards", "deleted"));
+  function discard(unknown: boolean) {
+    act({ deleted: true }, ({ id }) => changeDeleted({ action: "delete", id, unknown }), () =>
+      expire("cards", "deleted", ...(unknown ? ["words"] : [])));
   }
   async function celebrated() {
     const current = client.getQueryData(queue.queryKey);

@@ -76,11 +76,11 @@ export type Suggestions = { videos: SuggestedVideo[]; choices: Record<string, Su
 
 export type DeletedAction =
   | { action: "list" }
-  | { action: "delete"; id: string }
+  | { action: "delete"; id: string; unknown: boolean }
   | { action: "restore"; eventId: string };
 export type DeletedCard = CardFields & { eventId: string; at: number };
 
-export type PhoneRemoval = "known" | "reject" | "delete";
+export type PhoneRemoval = "known" | "reject" | "delete" | "forget";
 export type PhoneEvent =
   | { kind: "grade"; eventId: string; id: string; at: number; rating: 1 | 3; elapsedMs: number; evidence: object }
   | { kind: "undo"; eventId: string }

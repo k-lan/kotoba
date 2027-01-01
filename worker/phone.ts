@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PhoneCard, PhoneEvent, PhoneReply, PhoneSync } from "../src/contracts.ts";
+import type { PhoneCard, PhoneEvent, PhoneRemoval, PhoneReply, PhoneSync } from "../src/contracts.ts";
 import { day, readState, type Scheduler } from "../src/features/study/shared.ts";
 import { active, settle } from "./daily.ts";
 import * as deleted from "./deleted.ts";
@@ -10,7 +10,7 @@ import { model, notes, record, revert, rowFields, summaryQuery, type Row } from 
 const ahead = 7 * day;
 const eventId = z.uuid();
 const id = z.string().min(1).max(512);
-const removal = z.enum(["known", "reject", "delete"]);
+const removal = z.enum(["known", "reject", "delete", "forget"]);
 const evidence = z.record(z.string(), z.unknown()).refine(value => JSON.stringify(value).length <= 8192);
 const schema: z.ZodType<PhoneSync> = z.object({
   library: z.boolean(),
@@ -24,6 +24,8 @@ const schema: z.ZodType<PhoneSync> = z.object({
     z.object({ kind: z.literal("restore"), eventId, removal }),
   ])).max(20),
 });
+
+const deletes = (kind: PhoneRemoval) => kind === "delete" || kind === "forget";
 
 async function grade(db: D1Database, scheduler: Scheduler, event: Extract<PhoneEvent, { kind: "grade" }>, now: number) {
   if (await db.prepare("SELECT 1 FROM reviews WHERE event_id=?").bind(event.eventId).first()) return true;
@@ -45,7 +47,7 @@ async function undo(db: D1Database, event: string) {
 
 async function remove(db: D1Database, { eventId, id, removal }: Extract<PhoneEvent, { kind: "remove" }>) {
   if (await db.prepare("SELECT 1 FROM observations WHERE id=?").bind(eventId).first()) return true;
-  return (removal === "delete" ? await deleted.remove(db, id, eventId) : await generated.remove(db, id, removal === "known", eventId)).ok;
+  return (deletes(removal) ? await deleted.remove(db, id, removal === "forget", eventId) : await generated.remove(db, id, removal === "known", eventId)).ok;
 }
 
 async function library(db: D1Database, weights: string) {
@@ -75,7 +77,7 @@ export async function syncPhone(db: D1Database, request: Request) {
   let skipped = 0;
   for (const event of parsed.data.events) {
     if (event.kind === "restore") {
-      await (event.removal === "delete" ? deleted : generated).restore(db, event.eventId);
+      await (deletes(event.removal) ? deleted : generated).restore(db, event.eventId);
       continue;
     }
     const saved = event.kind === "grade" ? await grade(db, scheduler, event, Date.now())
