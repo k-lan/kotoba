@@ -10,7 +10,7 @@ Grade due cards one at a time until none are left. The next card appears at once
 - `finish` shows 復習完了 when the queue is empty.
 - `return` puts a card that becomes due next in line, behind the card on screen.
 - `edit` changes the sentence, target or definition of the current card.
-- `delete` hides the current card for good, until it is restored from 削除したカード.
+- `delete` asks, then hides the current card until it is restored from 削除したカード. It can also mark the word 未習得.
 - `popup` shows a word's reading, meaning, history and examples. Choose any word in the sentence, target or definition, or select text.
 - `tools` opens 辞書 and 単語帳 over the review without leaving it.
 
@@ -32,7 +32,7 @@ Preconditions: a new session. The home page shows 5 cards due.
 - **Brief failure.** With `eval`, wrap `window.fetch` so the next `/api/today` answers 503 once. From the menu, `click "復習リストを更新"`. The queue is asked for again about a second later and 接続できませんでした never appears.
 - **Return.** `press Space`, then `press 1`, and note the card. Stay on the next card for just over a minute. The count goes up by one and the card on screen, revealed or not, doesn't change. Grade it and the noted card appears next.
 - **Edit.** On an answer, `click "メニュー"`, `click "カードを編集"`, `click "語義" --role textbox`, `type "テスト"`, then `click "完了"`. The answer shows テスト. `go /review` and reveal again to confirm it was saved.
-- **Delete.** On an answer, `click "メニュー"`, then `click "カードを削除"`. The next card appears, the count drops by one and the reviews done today don't change. `press Mod+z` brings the same card back. Delete it again, `go /review` and check it stays gone. See [Menu](menu.md) to restore it.
+- **Delete.** On an answer, `click "メニュー"`, then `click "カードを削除"`. カードを削除しますか？ opens. `press Escape` keeps the card. Open it again and `click "削除" --role button`, or `press Enter`, which the dialog focuses first. The next card appears, the count drops by one and the reviews done today don't change. `press Mod+z` brings the same card back. Delete it again, `go /review` and check it stays gone. Repeat on another card with `click "未習得にする" --role switch` first: 単語帳 lists its word under 未習得, and `press Mod+z` returns the earlier state. See [Menu](menu.md) to restore it.
 - **Pop-up.** On the 朝 answer, `click "朝" --role button --nth 1`. The dialog 単語の読み shows あさ and its meaning. `click "なった" --role button` shows なる, "to become": words beside the card's own word are read with the whole sentence. `click "用例・履歴"` loads its history, which is 記録なし in a new session. `press Escape` closes it.
 - **Definition words.** Edit the card so its definition is `日本語[にほんご]の図書館で食[た]べる。`. Each word is a button, and 食べる opens as one word with its reading still above the kanji.
 - **Selection.** Select 夜が in a definition with `eval` and `getSelection().addRange`. The same pop-up opens above the selection with 夜. Selecting inside the pop-up doesn't replace it.

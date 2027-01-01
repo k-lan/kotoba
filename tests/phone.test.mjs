@@ -174,6 +174,16 @@ test("removing and restoring cards reaches the server", async t => {
   core.remove("delete");
   await sync(core);
   assert.equal((await post(api.deleted, { action: "list" })).body.length, 1);
+  core.undo();
+  core.flip();
+  core.remove("forget");
+  await sync(core);
+  const unknown = () => sql.prepare("SELECT count(*) n FROM word_marks WHERE status='UNKNOWN'").get().n;
+  assert.equal(unknown(), 1);
+  core.undo();
+  await sync(core);
+  assert.equal(unknown(), 0);
+  assert.equal((await post(api.deleted, { action: "list" })).body.length, 0);
 });
 
 test("a card reviewed on the website later keeps the newer review", async t => {
