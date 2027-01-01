@@ -58,8 +58,9 @@ export function Menu({ actions, review }: { actions: Actions; review?: ReviewToo
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button id="menu" size="icon" aria-label="メニュー">
-          <EqualsIcon size={20} weight="bold" />
+        <Button id="menu" size="icon" aria-label="メニュー"
+          {...(review && { variant: "ghost", className: "text-oak hover:text-oak data-[state=open]:bg-ink/10" })}>
+          <EqualsIcon size={20} weight={review ? "regular" : "bold"} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

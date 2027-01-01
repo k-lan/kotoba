@@ -41,7 +41,6 @@ struct ReviewView: View {
     .background(Color.canvas)
     .safeAreaInset(edge: .bottom) { actions }
     .overlay { feedback }
-    .navigationTitle("残り\(Int(state.due))枚")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar { tools }
     .alert("カードを削除しますか？", isPresented: $deleting) {
@@ -121,14 +120,15 @@ struct ReviewView: View {
 
   private var listening: some View {
     VStack(spacing: 20) {
-      Wave(player: player)
+      Button(action: replay) {
+        Wave(player: player)
+          .padding(.horizontal, 24)
+          .contentShape(.rect)
+      }
+      .buttonStyle(.plain)
+      .disabled(!player.isLoaded)
+      .accessibilityLabel("例文を再生")
       SeekBar(player: player) { library.replayed(seeking: true) }.frame(maxWidth: 256)
-      Button("例文を再生", systemImage: "arrow.clockwise", action: replay)
-        .labelStyle(.iconOnly)
-        .font(.title2)
-        .foregroundStyle(Color.subtle)
-        .frame(width: 44, height: 44)
-        .disabled(!player.isLoaded)
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("listening")
@@ -178,26 +178,12 @@ struct ReviewView: View {
       VStack(spacing: 10) {
         if !card.target.isEmpty { Text(card.target).font(.largeTitle).foregroundStyle(Color.oak) }
         Japanese(parts: card.definition)
-        if !card.kanji.isEmpty { meanings(card.kanji) }
       }
     }
     .frame(maxWidth: 672)
     .accessibilityElement(children: .contain)
     .accessibilityAction(named: "正解") { grade(correct: true) }
     .accessibilityAction(named: "もう一度") { grade(correct: false) }
-  }
-
-  private func meanings(_ kanji: [KanjiMeaning]) -> some View {
-    VStack(spacing: 4) {
-      ForEach(kanji, id: \.kanji) { item in
-        Text(item.kanji).foregroundStyle(Color.ink) + Text("  " + item.meaning).foregroundStyle(Color.subtle)
-      }
-    }
-    .font(.callout)
-    .multilineTextAlignment(.center)
-    .padding(.top, 8)
-    .accessibilityElement(children: .combine)
-    .accessibilityIdentifier("kanji")
   }
 
   private var finished: some View {
@@ -248,12 +234,12 @@ struct ReviewView: View {
         library.undo()
       }
       .disabled(!state.undoable)
-      .tint(.ink)
+      .tint(.oak)
       Menu("メニュー", systemImage: "line.3.horizontal") {
         if state.shown { Button("カードを削除", systemImage: "trash", role: .destructive) { deleting = true } }
         PromptPicker(wordFirst: $wordFirst)
       }
-      .tint(.ink)
+      .tint(.oak)
     }
   }
 }
@@ -279,8 +265,6 @@ private struct Wave: View {
       }
     }
     .frame(height: 56)
-    .accessibilityElement()
-    .accessibilityLabel("聞き取り")
   }
 }
 

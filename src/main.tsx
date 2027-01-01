@@ -540,8 +540,6 @@ function Study() {
   const { study, lookups, observe, actions, open } = usePage();
   const { card, last, undo } = study;
   const view = card?.id + "-" + card?.revision + "-" + actions.wordFirst;
-  const [first, arrive] = useState<string>();
-  if (!study.loading && !first) arrive(view);
   const back = () => {
     if (router.history.canGoBack()) router.history.back();
     else void router.navigate({ to: "/", replace: true });
@@ -550,7 +548,6 @@ function Study() {
     <>
     <Review
       key={study.loading ? "pending" : view}
-      arriving={first === view}
       wordFirst={actions.wordFirst}
       audioPending={study.audioPending}
       loading={study.loading}
@@ -558,7 +555,6 @@ function Study() {
       audio={study.audio}
       image={study.image}
       imagePending={study.imagePending}
-      due={card?.due ?? 0}
       reviewed={card?.reviewed ?? 0}
       wake={card?.wake ?? null}
       saving={study.saving}

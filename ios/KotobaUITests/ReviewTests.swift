@@ -38,8 +38,8 @@ final class ReviewTests: XCTestCase {
     return false
   }
 
-  @MainActor private func title(_ app: XCUIApplication, _ due: Int) -> Bool {
-    app.navigationBars["残り\(due)枚"].waitForExistence(timeout: 5)
+  @MainActor private func front(_ app: XCUIApplication) -> Bool {
+    app.buttons["メニュー"].waitForExistence(timeout: 5) && app.staticTexts["sentence"].waitForNonExistence(timeout: 5)
   }
 
   @MainActor private func playedToTheEnd(_ app: XCUIApplication) -> Bool {
@@ -94,14 +94,6 @@ final class ReviewTests: XCTestCase {
     }
     app.buttons["直前の操作を取り消す"].tap()
     XCTAssertTrue(app.staticTexts["書き言葉"].waitForExistence(timeout: 5))
-    var meanings = false
-    for _ in 0..<9 where !meanings {
-      tap(app)
-      XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
-      meanings = app.descendants(matching: .any)["kanji"].exists
-      if meanings { shot("dark-kanji") } else { tap(app) }
-    }
-    XCTAssertTrue(meanings)
   }
 
   private func reviewed() async throws -> Int {
@@ -121,14 +113,19 @@ final class ReviewTests: XCTestCase {
     app = launch(nowhere)
     XCTAssertTrue(app.staticTexts["オフライン"].waitForExistence(timeout: 30))
     app.buttons["復習を始める"].tap()
-    XCTAssertTrue(title(app, 5))
+    XCTAssertTrue(front(app))
 
     var fronts = 0
     for due in stride(from: 5, to: 0, by: -1) {
-      XCTAssertTrue(title(app, due))
+      XCTAssertTrue(front(app))
       let hidden = app.otherElements["listening"].exists
       if fronts == 0 || hidden { shot(hidden ? "front-listening-\(due)" : "front-text-\(due)") }
-      if hidden { XCTAssertTrue(playedToTheEnd(app)) }
+      if hidden {
+        XCTAssertTrue(playedToTheEnd(app))
+        app.buttons["例文を再生"].tap()
+        XCTAssertTrue(app.otherElements["listening"].exists)
+        XCTAssertTrue(playedToTheEnd(app))
+      }
       fronts += 1
       tap(app)
       XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
@@ -138,9 +135,9 @@ final class ReviewTests: XCTestCase {
       }
       if due == 4 {
         tap(app, left: true)
-        XCTAssertTrue(title(app, 3))
+        XCTAssertTrue(front(app))
         app.buttons["直前の操作を取り消す"].tap()
-        XCTAssertTrue(title(app, 4))
+        XCTAssertTrue(front(app))
         tap(app)
         XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
       }

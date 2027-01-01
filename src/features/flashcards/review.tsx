@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
-import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { alignWords, cleanText, editableDefinition } from "./definition.ts";
 import { cardText, frontText, promptFor } from "./shared.ts";
 import { trackPosition } from "./gestures.ts";
@@ -21,11 +20,9 @@ interface Props {
   imagePending: boolean;
   audioPending: boolean;
   wordFirst: boolean;
-  due: number;
   reviewed: number;
   wake: number | null;
   loading: boolean;
-  arriving: boolean;
   saving: boolean;
   canUndo: boolean;
   canEdit: boolean;
@@ -50,14 +47,12 @@ const card = "article:not([data-copy]), footer:not([data-copy])";
 
 export function Review({
   loading,
-  arriving,
   note: source,
   audio,
   image,
   imagePending,
   audioPending,
   wordFirst,
-  due,
   reviewed,
   wake,
   saving,
@@ -83,7 +78,7 @@ export function Review({
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
-  const { details, analysis, target, definition, sentence, parts, kanji } = useMemo(() =>
+  const { details, analysis, target, definition, sentence, parts } = useMemo(() =>
     cardText(note && (submitted && submitted.source === source ? { ...note, analysis: null } : note)), [note, submitted, source]);
   function rate(index: number) {
     if (!shown || saving || draft) return;
@@ -203,27 +198,25 @@ export function Review({
         <Button
           id="back"
           size="icon"
+          variant="ghost"
+          className="text-oak hover:text-oak"
           onClick={back}
           aria-label="ホームに戻る"
           aria-keyshortcuts="Escape"
         >
-          <CaretLeftIcon size={21} weight="bold" />
+          <CaretLeftIcon size={21} />
         </Button>
         <Button
           id="undo"
           size="icon"
+          variant="ghost"
+          className="mr-auto text-oak hover:text-oak"
           onClick={revert}
           disabled={!canUndo}
           aria-label="直前の操作を取り消す"
         >
-          <ArrowUUpLeftIcon size={22} weight="bold" />
+          <ArrowUUpLeftIcon size={22} />
         </Button>
-        <span
-          id="count"
-          className="mr-auto rounded-full px-2 py-1 whitespace-nowrap text-subtle tabular-nums max-[420px]:px-1 max-[420px]:text-xs"
-        >
-          <span className="max-[420px]:sr-only">残り</span>{loading ? <Placeholder text="000" /> : <span className={arriving ? "ui-enter" : ""}>{due}</span>}枚
-        </span>
         {children(shown ? { begin, discard: () => setDeleting(true), disabled: !canEdit } : undefined)}
       </header>
       {loading && (
@@ -238,7 +231,6 @@ export function Review({
                 </div>
                 <div className="grid h-11 w-[min(16rem,68vw)] items-center"><span className="skeleton h-1.5" /></div>
               </div>
-              <span className="grid size-11 place-items-center"><span className="skeleton size-6" /></span>
             </>
           )}
         </Loading>
@@ -263,12 +255,6 @@ export function Review({
           </div>
         ) : (
           <>
-            {!shown && listening && (
-              <Button id="play" size="icon" variant="ghost" className="ui-enter order-last" onClick={manualPlay} disabled={!audio}
-                aria-label="例文を再生" aria-keyshortcuts="R">
-                <ArrowClockwiseIcon size={24} />
-              </Button>
-            )}
             {!shown && !!note.written && (
               <div className="ui-enter my-auto w-full max-w-[34rem] rounded-panel bg-surface px-[clamp(20px,6vw,48px)] pt-5 pb-[clamp(32px,8vw,56px)]">
                 <p className="mb-[clamp(24px,6vw,40px)] border-b border-oak-soft pb-3 text-sm text-subtle">書き言葉</p>
@@ -315,11 +301,12 @@ export function Review({
             </div>
             {(audio || audioPending) && !shown && listening && (
               <div className="ui-enter my-auto grid justify-items-center gap-2">
-                <div ref={wave} className="flex h-14 items-center gap-[5px] text-oak" role="img" aria-label="聞き取り">
+                <Button id="play" ref={wave} variant="ghost" size="none" className="h-14 gap-[5px] px-6 text-oak hover:bg-ink/5 hover:text-oak"
+                  onClick={manualPlay} disabled={!audio} aria-label="例文を再生" aria-keyshortcuts="R">
                   {Array.from({ length: 6 }, (_, i) => (
                     <span key={i} className="h-[3px] w-[3px] rounded-full bg-current transition-[height] duration-75 ease-linear" />
                   ))}
-                </div>
+                </Button>
                 {seekBar}
               </div>
             )}
@@ -375,13 +362,6 @@ export function Review({
                         <div id="definition" className="whitespace-pre-line text-ink">
                           <Japanese text={parts} />
                         </div>
-                        {kanji.length > 0 && (
-                          <ul id="kanji" aria-label="漢字の意味" className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-1 text-base text-subtle">
-                            {kanji.map(({ kanji, meaning }) => (
-                              <li key={kanji}><span lang="ja" className="mr-1.5 text-ink">{kanji}</span>{meaning}</li>
-                            ))}
-                          </ul>
-                        )}
                       </>
                     )}
                   </section>
