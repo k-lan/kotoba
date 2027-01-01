@@ -7,6 +7,7 @@ struct ReviewView: View {
   @State private var player = Player()
   @State private var image: UIImage?
   @State private var mark: Mark?
+  @State private var deleting = false
 
   private struct Mark: Equatable {
     let id = UUID()
@@ -43,6 +44,15 @@ struct ReviewView: View {
     .navigationTitle("残り\(Int(state.due))枚")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar { tools }
+    .alert("カードを削除しますか？", isPresented: $deleting) {
+      Button("削除", role: .destructive) { remove(.delete) }
+      if let card = state.card, !card.target.isEmpty {
+        Button("削除して未習得にする", role: .destructive) { remove(.forget) }
+      }
+      Button("キャンセル", role: .cancel) {}
+    } message: {
+      Text("ウェブサイトの「削除したカード」からいつでも元に戻せます。")
+    }
     .task(id: state.card?.key) { await load() }
     .onChange(of: state.shown) { if state.shown { player.play() } }
     .onChange(of: phase) {
@@ -226,7 +236,7 @@ struct ReviewView: View {
       .disabled(!state.undoable)
       .tint(.ink)
       Menu("メニュー", systemImage: "line.3.horizontal") {
-        if state.shown { Button("カードを削除", systemImage: "trash", role: .destructive) { remove(.delete) } }
+        if state.shown { Button("カードを削除", systemImage: "trash", role: .destructive) { deleting = true } }
         PromptPicker(wordFirst: $wordFirst)
       }
       .tint(.ink)

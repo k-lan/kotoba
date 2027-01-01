@@ -256,9 +256,9 @@ The Mac app stores answers in `word-senses.json` in its data folder, keyed by a 
 
 ## Deleting cards
 
-**メニュー → カードを削除** on an answer hides that card. It works on every card, and the undo button brings it back at once. **メニュー → 削除したカード** lists deleted cards, newest first, and **元に戻す** restores one with its progress.
+**メニュー → カードを削除** on an answer asks first, then hides that card. The same dialog can also mark its word 未習得. It works on every card, and the undo button brings it back at once. **メニュー → 削除したカード** lists deleted cards, newest first, and **元に戻す** restores one with its progress.
 
-Nothing is erased. The card's row in `schedules` is suspended and a `cardDeleted` row in `observations` records the card and its word. Restoring reverses both. While a card is deleted, no generated card is made or shown for its word. Mining the word again still works.
+Nothing is erased. The card's row in `schedules` is suspended and a `cardDeleted` row in `observations` records the card, its word and the word's earlier mark. Restoring reverses both, and puts the earlier mark back unless the word was marked again since. While a card is deleted, no generated card is made or shown for its word. Mining the word again still works.
 
 ## Generated cards
 

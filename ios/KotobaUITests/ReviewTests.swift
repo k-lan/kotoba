@@ -80,6 +80,20 @@ final class ReviewTests: XCTestCase {
     XCTAssertTrue(app.buttons["知っている"].waitForNonExistence(timeout: 5))
     app.buttons["直前の操作を取り消す"].tap()
     XCTAssertTrue(app.staticTexts["書き言葉"].waitForExistence(timeout: 5))
+    for choice in ["キャンセル", "削除して未習得にする"] {
+      if !app.staticTexts["sentence"].exists { tap(app) }
+      XCTAssertTrue(app.staticTexts["sentence"].waitForExistence(timeout: 5))
+      app.buttons["メニュー"].tap()
+      app.buttons["カードを削除"].tap()
+      let alert = app.alerts["カードを削除しますか？"]
+      XCTAssertTrue(alert.waitForExistence(timeout: 5))
+      if choice == "キャンセル" { shot("dark-delete") }
+      alert.buttons[choice].tap()
+      XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+      XCTAssertEqual(app.buttons["却下"].exists, choice == "キャンセル")
+    }
+    app.buttons["直前の操作を取り消す"].tap()
+    XCTAssertTrue(app.staticTexts["書き言葉"].waitForExistence(timeout: 5))
   }
 
   private func reviewed() async throws -> Int {

@@ -358,7 +358,7 @@ function Shell() {
             : dialog === "generated"
               ? staged(<GeneratedLoading />, (loading) => <GeneratedCards play={actions.pronounce} refresh={study.refresh} loading={loading} />)
               : dialog === "deleted"
-                ? staged(<DeletedLoading />, (loading) => <DeletedCards clean={cleanText} refresh={study.refresh} loading={loading} />)
+                ? staged(<DeletedLoading />, (loading) => <DeletedCards clean={cleanText} refresh={() => { study.refresh(); void refreshWords(); }} loading={loading} />)
                 : <Vocabulary />}
         </Dialog>
       )}

@@ -9,6 +9,7 @@ import { interactions } from "./interactions.ts";
 import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
 import { silence } from "./audio.ts";
+import { ConfirmDelete } from "./confirm.tsx";
 import { Button, fadeCopies, Loading, Placeholder, smoothly, useWindowKey } from "../../ui.tsx";
 import { Japanese } from "../../words.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
@@ -31,7 +32,7 @@ interface Props {
   observe: (kind: string, data: object) => void;
   grade: (index: number, elapsed: number, evidence: object) => void;
   remove: ((action: "known" | "reject") => void) | undefined;
-  discard: () => void;
+  discard: (unknown: boolean) => void;
   undo: () => void;
   back: () => void;
   edit: (after: Fields) => Promise<void>;
@@ -81,6 +82,7 @@ export function Review({
   const [earlier] = useState(() => lookups.current);
   const [draft, setDraft] = useState<Fields>();
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const { details, analysis, target, definition, sentence, parts } = useMemo(() =>
     cardText(note && (submitted && submitted.source === source ? { ...note, analysis: null } : note)), [note, submitted, source]);
   function rate(index: number) {
@@ -222,7 +224,7 @@ export function Review({
         >
           <span className="max-[420px]:sr-only">残り</span>{loading ? <Placeholder text="000" /> : <span className={arriving ? "ui-enter" : ""}>{due}</span>}枚
         </span>
-        {children(shown ? { begin, discard: () => leave(discard), disabled: !canEdit } : undefined)}
+        {children(shown ? { begin, discard: () => setDeleting(true), disabled: !canEdit } : undefined)}
       </header>
       {loading && (
         <Loading className="flex w-full flex-1 flex-col items-center px-[min(5vw,40px)] pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
@@ -384,6 +386,10 @@ export function Review({
           </>
         )}
       </article>
+      {deleting && (
+        <ConfirmDelete word={cleanText(target)} close={() => setDeleting(false)}
+          remove={(unknown) => leave(() => discard(unknown))} />
+      )}
       {actions && (
         <footer className="ui-enter flex w-full shrink-0 justify-center px-2 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <div id="generatedActions" className="flex gap-1">

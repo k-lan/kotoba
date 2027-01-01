@@ -27,6 +27,7 @@ export function createChecker() {
     ["src/features/flashcards/attempt.ts", ["react"]],
     ["src/features/flashcards/media.tsx", ["react", "@phosphor-icons/react"]],
     ["src/features/flashcards/review.tsx", ["react", "@phosphor-icons/react"]],
+    ["src/features/flashcards/confirm.tsx", ["react", "radix-ui"]],
     ["src/features/vocabulary/lexicon.ts", ["@johnmorrisdotca/jisho/words", "@johnmorrisdotca/jisho/entries", "@johnmorrisdotca/jisho/examples"]],
     ["src/features/vocabulary/split.ts", ["@johnmorrisdotca/jisho/words"]],
     ["src/features/vocabulary/doubts.ts", ["@johnmorrisdotca/jisho/words"]],

@@ -619,3 +619,29 @@ test("a waiting generated card stays hidden while its word's mined card is delet
   assert.equal((await queue()).due, 0);
   assert.equal(one("SELECT suspended FROM schedules WHERE card_id GLOB 'gen-*'"), 1);
 });
+
+test("deleting a card can mark its word unknown, and restoring brings the word's state back", async t => {
+  const { DB, mined, queue } = setup(t, words.slice(0, 1));
+  const change = body => deleted(DB, new Request("https://example.org" + api.deleted, { method: "POST", body: JSON.stringify(body) }));
+  const marks = () => DB.sql.prepare("SELECT v.term,m.status,m.after_seq FROM word_marks m JOIN vocabulary v ON v.id=m.word_id ORDER BY v.term").all().map(row => ({ ...row }));
+  mined("mine-a", review, "公園");
+  mined("mine-b", review, "難語");
+  mined("mine-c", review, "");
+  DB.sql.exec("INSERT INTO word_marks VALUES('公園','DECK',0)");
+  const before = marks();
+  const remove = async (id, unknown) => (await (await change({ action: "delete", id, unknown })).json()).eventId;
+  const plain = await remove("mine-a", false);
+  assert.deepEqual(marks(), before);
+  await change({ action: "restore", eventId: plain });
+  const events = [await remove("mine-a", true), await remove("mine-b", true), await remove("mine-c", true)];
+  assert.equal((await change({ action: "delete", id: "mine-a", unknown: true })).status, 409);
+  assert.deepEqual(marks().map(({ term, status }) => [term, status]), [["公園", "UNKNOWN"], ["難語", "UNKNOWN"]]);
+  assert.equal((await queue()).due, 0);
+  for (const eventId of events) assert.equal((await change({ action: "restore", eventId })).status, 204);
+  assert.deepEqual(marks(), before);
+  assert.equal((await queue()).due, 3);
+  const later = await remove("mine-a", true);
+  DB.sql.exec("UPDATE word_marks SET status='KNOWN' WHERE word_id='公園'");
+  await change({ action: "restore", eventId: later });
+  assert.equal(marks()[0].status, "KNOWN");
+});
