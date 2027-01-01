@@ -136,7 +136,7 @@ struct HomeView: View {
           }
         }
       }
-      .tint(.ink)
+      .tint(.oak)
     }
   }
 }

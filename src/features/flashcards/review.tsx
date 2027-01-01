@@ -9,7 +9,7 @@ import { useAttempt } from "./attempt.ts";
 import { ReviewMedia } from "./media.tsx";
 import { silence } from "./audio.ts";
 import { ConfirmDelete } from "./confirm.tsx";
-import { Button, fadeCopies, Loading, Placeholder, smoothly, useWindowKey } from "../../ui.tsx";
+import { Button, fadeCopies, Loading, Placeholder, smoothly, topBar, topIcon, useWindowKey } from "../../ui.tsx";
 import { Japanese } from "../../words.tsx";
 import type { CardFields as Fields } from "../../contracts.ts";
 
@@ -192,14 +192,15 @@ export function Review({
   return (
     <div className="contents" ref={bind}>
       <header
-        className="review-toolbar bg-canvas flex w-full max-w-210 shrink-0 items-center gap-1.5 px-3 py-1.5 text-sm font-medium max-[420px]:gap-1 max-[420px]:px-2 max-[360px]:gap-0.5 max-[360px]:px-1 max-[350px]:[&_button]:w-10 max-[350px]:[&_button]:px-0"
+        id="toolbar"
+        className={topBar + " flex gap-1 bg-canvas"}
         inert={!!draft || saving}
       >
         <Button
           id="back"
           size="icon"
           variant="ghost"
-          className="text-oak hover:text-oak"
+          className={topIcon + " sm:-ml-3"}
           onClick={back}
           aria-label="ホームに戻る"
           aria-keyshortcuts="Escape"
@@ -210,14 +211,14 @@ export function Review({
           id="undo"
           size="icon"
           variant="ghost"
-          className="mr-auto text-oak hover:text-oak"
+          className={topIcon + " mr-auto"}
           onClick={revert}
           disabled={!canUndo}
           aria-label="直前の操作を取り消す"
         >
           <ArrowUUpLeftIcon size={22} />
         </Button>
-        {children(shown ? { begin, discard: () => setDeleting(true), disabled: !canEdit } : undefined)}
+        <div className="flex sm:-mr-3">{children(shown ? { begin, discard: () => setDeleting(true), disabled: !canEdit } : undefined)}</div>
       </header>
       {loading && (
         <Loading className="flex w-full flex-1 flex-col items-center px-[min(5vw,40px)] pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
