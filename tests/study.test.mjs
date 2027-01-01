@@ -202,7 +202,7 @@ test("the six listening bars follow frequency bands from low to high and stay fl
   const tone = hz => Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / rate));
   const low = spectrum(tone(80), rate);
   const high = spectrum(tone(8000), rate);
-  assert.equal(low.length, 25 * 6);
+  assert.equal(low.length, 24 * 6);
   const frame = (values, at) => [...values.slice(at * 6, at * 6 + 6)];
   assert.equal(frame(low, 12).indexOf(Math.max(...frame(low, 12))), 0);
   assert.equal(frame(high, 12).indexOf(Math.max(...frame(high, 12))), 5);

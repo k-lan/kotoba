@@ -46,7 +46,7 @@ import Testing
     func loudest(_ pitch: Double) -> Int? {
       let samples = (0..<Int(rate)).map { Float(0.5 * sin(2 * Double.pi * pitch * Double($0) / rate)) }
       let levels = Spectrum.measure(samples, rate: rate)
-      #expect(levels.count == 25 * Spectrum.bands)
+      #expect(levels.count == 24 * Spectrum.bands)
       let frame = Array(levels[(12 * Spectrum.bands)..<(13 * Spectrum.bands)])
       return frame.firstIndex(of: frame.max() ?? 0)
     }
