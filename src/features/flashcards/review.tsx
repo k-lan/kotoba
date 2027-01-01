@@ -226,8 +226,8 @@ export function Review({
           ) : (
             <>
               <div className="my-auto grid justify-items-center gap-2">
-                <div className="flex h-14 items-center gap-[5px] text-oak/40">
-                  {Array.from({ length: 6 }, (_, i) => <span key={i} className="size-[3px] rounded-full bg-current" />)}
+                <div className="flex h-14 items-center gap-1 text-oak/40">
+                  {Array.from({ length: 6 }, (_, i) => <span key={i} className="size-1 rounded-full bg-current" />)}
                 </div>
                 <div className="grid h-11 w-[min(16rem,68vw)] items-center"><span className="skeleton h-1.5" /></div>
               </div>
@@ -301,10 +301,10 @@ export function Review({
             </div>
             {(audio || audioPending) && !shown && listening && (
               <div className="ui-enter my-auto grid justify-items-center gap-2">
-                <Button id="play" ref={wave} variant="ghost" size="none" className="h-14 gap-[5px] px-6 text-oak hover:bg-ink/5 hover:text-oak"
+                <Button id="play" ref={wave} variant="ghost" size="none" className="h-14 gap-1 px-6 text-oak hover:bg-transparent hover:text-oak"
                   onClick={manualPlay} disabled={!audio} aria-label="例文を再生" aria-keyshortcuts="R">
                   {Array.from({ length: 6 }, (_, i) => (
-                    <span key={i} className="h-[3px] w-[3px] rounded-full bg-current transition-[height] duration-75 ease-linear" />
+                    <span key={i} className="size-1 rounded-full bg-current" />
                   ))}
                 </Button>
                 {seekBar}

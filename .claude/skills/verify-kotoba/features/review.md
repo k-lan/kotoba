@@ -25,7 +25,7 @@ Preconditions: a new session. The home page shows 5 cards due.
 
 - **Start.** `click "復習を始める"`. The first card appears.
 - **Reveal.** `press Space`. The answer appears with no grade buttons.
-- **Replay.** On a front with a soundwave, `click "例文を再生"`. The soundwave itself is the button: the sound starts again and the answer stays hidden. `press r` does the same.
+- **Replay.** On a front with a soundwave, `click "例文を再生"`. The soundwave itself is the button: the sound starts again and the answer stays hidden. `press r` does the same. The middle bars move most. The left edge moves only for very low sounds and the right edge only for very high ones.
 - **Grade.** `press Space` again, `press 2` or `press 3` for 正解, or `press 1` for もう一度. A green check or red × flashes and the next card appears. No count shows during a review: `click "メニュー"`, then `click "統計"` reads 残り, which drops by one. `press 4` does nothing.
 - **Tap.** With `open web --phone`, reveal, then `tap` open space on the left half for もう一度, or the right half for 正解.
 - **Undo.** `press Mod+z`. The same card returns and 残り in 統計 goes back up.

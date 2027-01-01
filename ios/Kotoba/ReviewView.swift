@@ -259,9 +259,9 @@ private struct Wave: View {
   let player: Player
 
   var body: some View {
-    HStack(spacing: 5) {
+    HStack(spacing: 4) {
       ForEach(0..<Spectrum.bands, id: \.self) { band in
-        Capsule().fill(Color.oak).frame(width: 4, height: 4 + 48 * player.level(band))
+        Capsule().fill(Color.oak).frame(width: 4, height: 4 + 30 * player.level(band))
       }
     }
     .frame(height: 56)

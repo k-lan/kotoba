@@ -42,7 +42,7 @@ import Testing
   }
 
   @Test func theListeningBarsFollowThePitch() {
-    let rate = 8000.0
+    let rate = 24000.0
     func loudest(_ pitch: Double) -> Int? {
       let samples = (0..<Int(rate)).map { Float(0.5 * sin(2 * Double.pi * pitch * Double($0) / rate)) }
       let levels = Spectrum.measure(samples, rate: rate)
@@ -50,8 +50,9 @@ import Testing
       let frame = Array(levels[(12 * Spectrum.bands)..<(13 * Spectrum.bands)])
       return frame.firstIndex(of: frame.max() ?? 0)
     }
-    #expect(loudest(150) == 0)
-    #expect(loudest(3000) == 5)
-    #expect(Spectrum.measure([Float](repeating: 0, count: 8000), rate: rate).allSatisfy { $0 == 0 })
+    #expect(loudest(80) == 0)
+    #expect(loudest(600) == 2)
+    #expect(loudest(8000) == 5)
+    #expect(Spectrum.measure([Float](repeating: 0, count: 24000), rate: rate).allSatisfy { $0 == 0 })
   }
 }
