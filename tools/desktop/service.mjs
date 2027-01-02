@@ -15,7 +15,8 @@ import { attachments } from "../../src/youtube/bridge.ts";
 import { cardForm } from "../../src/features/study/index.ts";
 import { interfaceFile } from "./interface.mjs";
 import { textType } from "../../worker/reply.ts";
-import { libraryOrigin, trusted, youtubePage } from "./policy.mjs";
+import { fetchNetflix, netflixFile } from "../mining/netflix.mjs";
+import { libraryOrigin, playerPage, trusted, validId } from "./policy.mjs";
 
 async function asset(root, path, ui) {
   const file = pagePaths.includes(path) ? "/index.html" : path;
@@ -75,22 +76,24 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
     return response.json();
   }
 
-  async function fromYoutube(url, message) {
-    if (!youtubePage(url)) return { error: "このページからは利用できません。" };
-    const id = new URL(url).searchParams.get("v");
-    if (subtitles && id && message?.kind === "subtitles" && message.id === id && new URL(url).pathname === "/watch")
+  async function fromPlayer(url, message) {
+    const page = playerPage(url);
+    if (!page) return { error: "このページからは利用できません。" };
+    const { site, id } = page;
+    const source = site + ":" + id;
+    if (subtitles && id && site === "youtube" && message?.kind === "subtitles" && message.id === id && new URL(url).pathname === "/watch")
       return subtitles.request(message);
     if (message?.kind === "lookup" && typeof message.text === "string") {
       const entry = await findEntry(message.text, n => dictionary("dict/" + n));
       if (message.text.length <= 100)
-        void post(api.events, [miningLookup(message.text, entry, "youtube:" + id)]).catch(() => undefined);
+        void post(api.events, [miningLookup(message.text, entry, source)]).catch(() => undefined);
       return { entry };
     }
     if (message?.kind === "time") {
       const { id: video, activity, ms } = message;
-      if (!/^[\w-]{11}$/.test(video) || !["watching", "mining"].includes(activity) || !(ms >= 1000 && ms <= 120000))
+      if (!validId(site, video) || !["watching", "mining"].includes(activity) || !(ms >= 1000 && ms <= 120000))
         return { error: "時間を記録できません。" };
-      const result = await post(api.events, [studyTime(activity, ms, "youtube:" + video)]);
+      const result = await post(api.events, [studyTime(activity, ms, site + ":" + video)]);
       return result.ok ? { timed: true } : { error: "時間を記録できません。" };
     }
     if (message?.kind === "dictionary" && typeof message.text === "string" && message.text && message.text.length <= 100) {
@@ -127,17 +130,20 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
       return { words: words.map(({ word, reading, status, choice }) => ({ word, reading, status, ...(choice && { choice }) })) };
     }
     if (id && message?.kind === "captions" && message.id === id) {
-      return { cues: await watched(id, AbortSignal.timeout(35000)) };
+      const signal = AbortSignal.timeout(35000);
+      if (site === "youtube") return { cues: await watched(id, signal) };
+      if (!validId(site, id) || !netflixFile(message.url)) return { error: "字幕を取得できません。" };
+      return { cues: await watched("netflix-" + id, signal, () => fetchNetflix(message.url, signal)) };
     }
-    if (id && message?.kind === "undoCreation" && message.source === "youtube:" + id) {
+    if (id && message?.kind === "undoCreation" && message.source === source) {
       const response = await post(api.undoCreation, { receipt: message.receipt, source: message.source });
       if (response.ok) notify();
       if (!response.ok && response.status !== 409) return { error: "保存を取り消せませんでした。" };
       return { removed: response.ok };
     }
-    if (id && message?.kind === "save" && message.card?.origin?.source === "youtube:" + id &&
+    if (id && message?.kind === "save" && message.card?.origin?.source === source && (site === "netflix" ? !message.audio && !message.image :
       message.audio?.type === "audio/webm" && message.image?.type === "image/jpeg" &&
-      message.audio.data?.length + message.image.data?.length < 4 * (Math.ceil(maxCardBytes / 3) + 1)) {
+      message.audio.data?.length + message.image.data?.length < 4 * (Math.ceil(maxCardBytes / 3) + 1))) {
       const response = await handle(request(api.create, cardForm(attachments(message))));
       if (!response.ok) return { error: "カードを保存できませんでした。" };
       const result = await response.json();
@@ -146,5 +152,5 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
     }
     return { error: "動画と選択範囲を確認してください。" };
   }
-  return { handle, fromYoutube, subtitles };
+  return { handle, fromPlayer, subtitles };
 }

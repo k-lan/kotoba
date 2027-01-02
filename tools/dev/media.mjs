@@ -17,6 +17,8 @@ const captions = [
   { text: "この物語は、海の近くの小さな町で、毎日楽しく暮らしている家族の話です。", start: 17, end: 20 },
   { text: "朝になると、父は船に乗って魚を取りに行き、母は庭で花を育てています。", start: 20, end: 23 },
 ];
+export const timedText = `<tt xmlns="http://www.w3.org/ns/ttml" ttp:tickRate="10000000"><body><div>` + captions.map(({ text, start, end }) =>
+  `<p begin="${start * 1e7}t" end="${end * 1e7}t">${text}</p>`).join("") + "</div></body></tt>";
 const duration = 23;
 const speechFile = i => "tools/dev/speech/" + (i + 1) + ".mp3";
 export const speech = i => readFileSync(speechFile(i));

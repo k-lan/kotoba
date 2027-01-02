@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, WebContentsView, protocol, session, ipcMain, shell } from "electron";
+import electron, { app, BrowserWindow, Menu, WebContentsView, protocol, session, ipcMain, shell } from "electron";
 import { join, delimiter } from "node:path";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -8,7 +8,7 @@ import { dictionaryVersion, fetchInterface } from "./interface.mjs";
 import { watchProgress } from "./progress.mjs";
 import { desktopService } from "./service.mjs";
 import { builtFrom, desktopUpdates } from "./updates.mjs";
-import { accountOrigin, allowedPage, destination, libraryOrigin, trusted, youtubeOrigin, youtubePage } from "./policy.mjs";
+import { accountOrigin, allowedPage, destination, libraryOrigin, netflixOrigin, playerPage, trusted, youtubeOrigin, youtubePage } from "./policy.mjs";
 
 if (!app.commandLine.hasSwitch("user-data-dir")) {
   const library = join(app.getPath("appData"), "Kotoba");
@@ -39,7 +39,7 @@ async function start() {
   const win = new BrowserWindow({
     title: "復習", width: 1230, height: 810, minWidth: 780, minHeight: 560,
     backgroundColor: "#000000", titleBarStyle: "hiddenInset", trafficLightPosition: { x: 18, y: 27 },
-    webPreferences: { ...settings, preload: join(__dirname, "local.cjs") },
+    webPreferences: { ...settings, preload: join(__dirname, "local.cjs"), additionalArguments: electron.components ? ["--netflix"] : [] },
   });
   const local = win.webContents;
   const study = session.fromPartition("persist:study");
@@ -114,8 +114,9 @@ async function start() {
     service.handle(request).catch(() => new Response("処理できませんでした。", { status: 400 })));
   const remote = session.fromPartition("persist:youtube");
   for (const partition of [session.defaultSession, study, remote]) {
-    partition.setPermissionRequestHandler((_, permission, callback) => callback(permission === "fullscreen"));
-    partition.setPermissionCheckHandler((_, permission) => permission === "fullscreen");
+    const allowed = partition === remote ? ["fullscreen", "mediaKeySystem"] : ["fullscreen"];
+    partition.setPermissionRequestHandler((_, permission, callback) => callback(allowed.includes(permission)));
+    partition.setPermissionCheckHandler((_, permission) => allowed.includes(permission));
     partition.on("will-download", event => event.preventDefault());
   }
   const progress = watchProgress(join(app.getPath("userData"), "watching.json"));
@@ -127,7 +128,7 @@ async function start() {
     const url = page?.getURL() ?? "";
     service.subtitles.leave(youtubePage(url) ? new URL(url).searchParams.get("v") : null);
     local.send("browser", {
-      visible, progress: progress.current, account: accountOrigin(url), url: youtubePage(url) ? url : "",
+      visible, progress: progress.current, account: accountOrigin(url), url: playerPage(url) ? url : "",
       back: page?.navigationHistory.canGoBack() ?? false,
       forward: page?.navigationHistory.canGoForward() ?? false, loading: page?.isLoading() ?? false,
     });
@@ -152,9 +153,18 @@ async function start() {
       if (!visible) page.send("pause");
     });
     page.on("dom-ready", () => {
-      if (youtubePage(page.getURL())) void page.insertCSS(readFileSync(join(__dirname, "player.css"), "utf8"));
+      if (playerPage(page.getURL())) void page.insertCSS(readFileSync(join(__dirname, "player.css"), "utf8"));
     });
     return view;
+  }
+
+  async function load(page, url) {
+    try {
+      if (playerPage(url)?.site === "netflix") await electron.components?.whenReady();
+      await page.loadURL(url);
+    } catch {
+      update();
+    }
   }
 
   function navigate(action, value) {
@@ -175,13 +185,14 @@ async function start() {
       visible = true;
       browser.setVisible(true);
       resize();
-      const link = action === "resume" && progress.link(page.getURL());
-      if (link) void page.loadURL(link).catch(update);
-      else if (action === "open" || !page.getURL()) void page.loadURL(destination(value ?? "")).catch(update);
+      const home = { youtube: youtubeOrigin, netflix: netflixOrigin }[action];
+      const link = action === "resume" ? progress.link(page.getURL()) : home && playerPage(page.getURL())?.site !== action && home;
+      if (link) void load(page, link);
+      else if (action === "open" || !page.getURL()) void load(page, destination(value ?? ""));
       else if (action === "back" && page.navigationHistory.canGoBack()) page.navigationHistory.goBack();
       else if (action === "forward" && page.navigationHistory.canGoForward()) page.navigationHistory.goForward();
       else if (action === "reload") page.reload();
-      else if (action === "toggle" && youtubePage(page.getURL())) page.send("toggle");
+      else if (action === "toggle" && playerPage(page.getURL())) page.send("toggle");
       page.focus();
     }
     update();
@@ -230,7 +241,7 @@ async function start() {
     if (!browser || event.sender !== browser.webContents || event.senderFrame !== event.sender.mainFrame)
       return { error: "この接続は許可されていません。" };
     try {
-      return await service.fromYoutube(event.senderFrame.url, message);
+      return await service.fromPlayer(event.senderFrame.url, message);
     } catch {
       return { error: "字幕またはカードを処理できませんでした。" };
     }

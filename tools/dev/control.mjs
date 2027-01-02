@@ -83,7 +83,7 @@ async function targets({ port }) {
   return pages.filter(page => page.type === "page" || page.type === "webview");
 }
 
-const isYoutube = page => /^https:\/\/(www|consent|accounts)\.(youtube|google)\.com/.test(page.url);
+const isYoutube = page => /^https:\/\/(www|consent|accounts)\.(youtube|google|netflix)\.com/.test(page.url);
 
 async function connect(current) {
   const wanted = page => isYoutube(page) === (flags.view === "youtube") && page.url !== "about:blank" && page.url !== "";

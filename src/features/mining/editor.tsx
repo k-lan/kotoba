@@ -3,10 +3,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog, fileSource } from "../../ui.tsx";
 import { timing, validate, type Clip, type Media, type Save, type Selection } from "./model.ts";
 
-const Preview = memo(function Preview({ media }: { media: Media }) {
+const Preview = memo(function Preview({ media: { audio, image } }: { media: Partial<Media> }) {
   return <>
-    <img id="framePreview" ref={fileSource(media.image)} alt="カードの画像" />
-    <audio controls id="audioPreview" ref={fileSource(media.audio)} />
+    {image && <img id="framePreview" ref={fileSource(image)} alt="カードの画像" />}
+    {audio && <audio controls id="audioPreview" ref={fileSource(audio)} />}
   </>;
 });
 

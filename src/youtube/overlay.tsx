@@ -8,15 +8,16 @@ import {
   type Annotate, type Cue, type Lookup, type ReportTime, type Save, type SubtitleOption, type UndoCreation,
 } from "../features/mining/index.ts";
 import type { Marked } from "../features/vocabulary/index.ts";
-import { streamingSource } from "./capture.ts";
 import { OverlayEditor } from "./editor.tsx";
-import { displayedCaption, liveCaptions } from "./captions.ts";
+import { liveCaptions } from "./captions.ts";
 import type { Command, Panel } from "./menu.ts";
 import type { Reply, SubtitleAction } from "./bridge.ts";
+import type { Site } from "./site.ts";
 
 const kana = /[ぁ-ゖァ-ヺ]/;
 
 type Props = {
+  site: Site;
   host: HTMLElement;
   video: HTMLVideoElement;
   player: HTMLElement;
@@ -39,7 +40,7 @@ type Props = {
   command: (action: Command) => void;
 };
 
-export function Overlay({ host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, reportTime, panel, command }: Props) {
+export function Overlay({ site, host, video, player, id, active, connect, connectCommon, annotate, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, reportTime, panel, command }: Props) {
   const open = panel.menu === "open";
   const { editor, capturing, busy, notice: cardNotice, report, mine, chooser } = useCards(save, undo, OverlayEditor);
   const [external, attach] = useState<Cue[]>();
@@ -55,7 +56,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
     },
   });
   const price = useQuery({
-    queryKey: ["price", id, !!generated], enabled: options && !generating && active() && Number.isFinite(video.duration), gcTime: 0,
+    queryKey: ["price", id, !!generated], enabled: site.generates && options && !generating && active() && Number.isFinite(video.duration), gcTime: 0,
     queryFn: async () => {
       const reply = await generate("price");
       return "refresh" in reply ? reply : null;
@@ -122,7 +123,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
         show(lines[current]);
         remember(lines[previous]);
       } else {
-        const result = live.current.update(displayedCaption(player), now);
+        const result = live.current.update(site.caption(player), now);
         show(result.current);
         remember(result.previous);
       }
@@ -138,7 +139,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
       video.removeEventListener("seeking", reset);
       video.removeEventListener("play", clear);
     };
-  }, [lines, video, player, active, paused]);
+  }, [lines, video, player, active, paused, site]);
 
   async function select(chosen?: Cue, target = "", preview = false) {
     if (!active() || !Number.isFinite(video.duration) || !video.duration || busy || editor) return;
@@ -152,7 +153,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
     const end = !lines?.length && cue && cue === line ? Math.max(selected.end, time + 0.5) : selected.end;
     const following = grouped?.following ?? lines?.slice(locate(lines, selected.start).next) ?? [];
     await mine({
-      source: streamingSource(video, id, active), cue: { ...selected, end }, following, time,
+      source: site.source(video, id, active), cue: { ...selected, end }, following, time,
       target: /[\p{L}\p{N}]/u.test(target) ? target : "",
       unknown: unknownWords((grouped?.texts ?? [selected.text]).map(wordsIn)),
     }, preview);
@@ -162,7 +163,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
   function jump(cue?: Cue) {
     if (!cue || busy) return;
     meaning.clear();
-    video.currentTime = cue.start + 0.01;
+    site.seek(video, cue.start + 0.01);
     void video.play().catch(() => {});
   }
 
@@ -226,10 +227,10 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
   const { wordsIn, understanding } = useWords(texts, line?.text, split, refine, paint);
   const parts = line && wordsIn(line.text);
   const rows = useMemo(() => (lines ?? []).map(cue => ({ ...cue, parts: wordsIn(cue.text) })), [lines, wordsIn]);
-  const source = generated ? "generated" : external ? "external" : "youtube";
+  const source = generated ? "generated" : external ? "external" : site.key;
   const choices: SubtitleOption[] = [
-    { id: "youtube", label: "YouTube", disabled: generating },
-    { id: "generated", label: "AI字幕", note: generating ? (stage.data || "準備中") + "・中止" : generated ? "" : price.data ? price.data.load || "保存済み" : "", disabled: busy && !generating },
+    { id: site.key, label: site.name, disabled: generating },
+    ...(site.generates ? [{ id: "generated", label: "AI字幕", note: generating ? (stage.data || "準備中") + "・中止" : generated ? "" : price.data ? price.data.load || "保存済み" : "", disabled: busy && !generating }] : []),
     ...(generated && !generating ? [{ id: "refresh", label: "再生成", note: price.data?.refresh ?? "", disabled: busy }] : []),
     ...(generated && localGrouping && !generating ? [{ id: "regroup", label: "区切りを再試行", note: price.data?.regroup ?? "", disabled: busy }] : []),
     ...(external ? [{ id: "external", label: "追加した字幕" }] : []),
@@ -246,7 +247,7 @@ export function Overlay({ host, video, player, id, active, connect, connectCommo
     meaning.clear();
     if (generating) return;
     if (generated) setGenerated(undefined);
-    if (option === "youtube") attach(undefined);
+    if (option === site.key) attach(undefined);
   }
   const hint = words.error?.message ||
     (!line && !lines?.length && (subs.isFetching ? "日本語字幕を取得中…" : subs.error?.message));

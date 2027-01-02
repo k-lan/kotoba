@@ -4,11 +4,11 @@ import { fetchCaptions } from "../mining/youtube.mjs";
 import { saveJson } from "./senses.mjs";
 
 export function captionLibrary({ folder, temp, fetch = fetchCaptions }) {
-  return async (id, signal) => {
+  return async (id, signal, load = () => fetch(id, temp, signal)) => {
     const path = folder && join(folder, id + ".json");
     let found;
     try {
-      found = await fetch(id, temp, signal);
+      found = await load();
     } catch (error) {
       const saved = path && await readFile(path, "utf8").then(JSON.parse).catch(() => undefined);
       if (!saved) throw error;

@@ -465,6 +465,7 @@ function WordRows({
 
 function sourceName(source: string) {
   if (source.startsWith("youtube:")) return "YouTube";
+  if (source.startsWith("netflix:")) return "Netflix";
   if (source === "mkv") return "動画ファイル";
   if (source === "deck" || source === "edit" || source === "card") return "カード";
   return source;

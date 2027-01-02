@@ -15,7 +15,7 @@ async function cleanupMedia(db: D1Database, bucket: R2Bucket) {
   }
 }
 
-const validSource = (source: string) => source === "mkv" || /^youtube:[\w-]{11}$/.test(source);
+const validSource = (source: string) => source === "mkv" || /^(?:youtube:[\w-]{11}|netflix:\d{5,12})$/.test(source);
 
 export async function savedCards(db: D1Database, url: URL) {
   const cursor = Number(url.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER);

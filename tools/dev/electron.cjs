@@ -59,7 +59,11 @@ app.on("web-contents-created", (_, contents) => {
 if (hidden) hide();
 app.whenReady().then(() => {
   redirect("persist:study", "");
-  if (!live) redirect("persist:youtube", "/youtube");
+  if (!live) {
+    redirect("persist:youtube", "/youtube");
+    const online = globalThis.fetch;
+    globalThis.fetch = (url, options) => online(String(url).startsWith("https://sample.nflxvideo.net/") ? library + "/netflix.xml" : url, options);
+  }
   if (!site) return;
   window = new BrowserWindow(bounds ?? (phone ? { width: 390, height: 844 } : { width: 1230, height: 810 }));
   void window.loadURL(site);

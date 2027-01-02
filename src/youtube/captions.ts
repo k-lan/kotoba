@@ -1,7 +1,7 @@
 import type { Cue } from "../features/mining/index.ts";
 
-export function displayedCaption(player: Element) {
-  return Array.from(player.querySelectorAll(".ytp-caption-segment"), el => el.textContent ?? "")
+export function displayedCaption(player: Element, selector: string) {
+  return Array.from(player.querySelectorAll(selector), el => el.textContent ?? "")
     .join("").trim();
 }
 

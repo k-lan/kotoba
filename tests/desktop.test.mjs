@@ -48,10 +48,10 @@ test("desktop clients share cards, binary media and ratings through the hosted A
   const launch = fixture(t);
   const one = launch();
   assert.equal((await (await one.post("today")).json()).due, 0);
-  assert.equal((await one.fromYoutube(page, message)).added, true);
+  assert.equal((await one.fromPlayer(page, message)).added, true);
   assert.equal(one.updates(), 1);
   const two = launch();
-  assert.deepEqual(await two.fromYoutube(page, message), { added: false });
+  assert.deepEqual(await two.fromPlayer(page, message), { added: false });
   assert.equal(two.updates(), 1);
   const { id, note, due } = await (await two.post("today")).json();
   assert.equal(due, 1);
@@ -66,7 +66,7 @@ test("desktop clients share cards, binary media and ratings through the hosted A
 
 test("a fresh development Worker has no cards or media from another fixture", async t => {
   const first = fixture(t)();
-  assert.equal((await first.fromYoutube(page, message)).added, true);
+  assert.equal((await first.fromPlayer(page, message)).added, true);
   const { note } = await (await first.post("today")).json();
   const fresh = fixture(t)();
   assert.equal((await (await fresh.post("today")).json()).due, 0);
@@ -78,13 +78,13 @@ test("the isolated browser can only save captures from its current YouTube video
   const app = fixture(t)();
   for (const other of ["https://example.org/", "https://www.youtube.com.example.org", "file:///"]) {
     assert.equal(youtubePage(other), false);
-    assert.ok((await app.fromYoutube(other, message)).error);
+    assert.ok((await app.fromPlayer(other, message)).error);
   }
   assert.equal(trusted("kotoba://library.example/"), false);
   assert.equal((await app.handle(new Request(page))).status, 403);
-  assert.ok((await app.fromYoutube(page + "x", message)).error);
-  assert.ok((await app.fromYoutube(page, { kind: "captions", id: id + "x" })).error);
-  assert.ok((await app.fromYoutube(page, { kind: "file" })).error);
+  assert.ok((await app.fromPlayer(page + "x", message)).error);
+  assert.ok((await app.fromPlayer(page, { kind: "captions", id: id + "x" })).error);
+  assert.ok((await app.fromPlayer(page, { kind: "file" })).error);
   assert.equal(app.updates(), 0);
   assert.equal(destination("雨"), "https://www.youtube.com/results?search_query=%E9%9B%A8");
   assert.equal(destination("youtu.be/" + id), page);
@@ -100,7 +100,7 @@ test("YouTube sign-in pages can navigate without access to captions, cards or vo
     assert.equal(accountOrigin(url), "https://" + host);
     assert.equal(youtubePage(url), false);
     for (const request of [{ kind: "words" }, { kind: "captions", id }, message])
-      assert.ok((await app.fromYoutube(url, request)).error);
+      assert.ok((await app.fromPlayer(url, request)).error);
   }
   for (const url of [
     "https://accounts.google.com.example.org/", "https://accounts.google.com@www.youtube.com/",
@@ -112,7 +112,7 @@ test("YouTube sign-in pages can navigate without access to captions, cards or vo
 
 test("YouTube sees the hosted vocabulary and its existing word status", async t => {
   const app = fixture(t, { sample: true })();
-  const { words } = await app.fromYoutube(page, { kind: "words" });
+  const { words } = await app.fromPlayer(page, { kind: "words" });
   assert.deepEqual(words, [
     { word: "朝", reading: "あさ", status: "KNOWN" },
     { word: "雨", reading: "あめ", status: "KNOWN" },
@@ -122,11 +122,11 @@ test("YouTube sees the hosted vocabulary and its existing word status", async t 
 test("YouTube time is saved for the video it was spent on, even after moving to another", async t => {
   const app = fixture(t)();
   const spent = { kind: "time", id, activity: "watching", ms: 60000 };
-  assert.deepEqual(await app.fromYoutube("https://www.youtube.com/watch?v=abcdef12345", spent), { timed: true });
-  assert.deepEqual(await app.fromYoutube("https://www.youtube.com/", { ...spent, activity: "mining", ms: 5000 }), { timed: true });
+  assert.deepEqual(await app.fromPlayer("https://www.youtube.com/watch?v=abcdef12345", spent), { timed: true });
+  assert.deepEqual(await app.fromPlayer("https://www.youtube.com/", { ...spent, activity: "mining", ms: 5000 }), { timed: true });
   for (const change of [{ ms: 9e9 }, { ms: "x" }, { ms: 10 }, { activity: "speaking" }, { id: "../x" }])
-    assert.ok((await app.fromYoutube(page, { ...spent, ...change })).error);
-  assert.ok((await app.fromYoutube("https://accounts.google.com/", spent)).error);
+    assert.ok((await app.fromPlayer(page, { ...spent, ...change })).error);
+  assert.ok((await app.fromPlayer("https://accounts.google.com/", spent)).error);
   const today = (await (await app.post("stats")).json()).at(-1);
   assert.equal(today.watching, 60000);
   assert.equal(today.mining, 5000);
@@ -138,35 +138,35 @@ test("the desktop shell splits bounded subtitle batches for the YouTube player",
   mkdirSync(join(root, "ui/assets/dict"), { recursive: true });
   writeFileSync(join(root, "ui/assets/dict/verbs.json"), '{"stems":{"会い":"会う"}}');
   const app = desktopService({ root });
-  const { lines } = await app.fromYoutube(page, { kind: "split", texts: ["会いに行った", ""] });
+  const { lines } = await app.fromPlayer(page, { kind: "split", texts: ["会いに行った", ""] });
   assert.deepEqual(lines, [[
     { text: "会い", word: true, lemma: "会う" }, { text: "に", word: true }, { text: "行った", word: true, lemma: "行く" },
   ], []]);
   for (const texts of ["雨", [1], Array(51).fill("雨"), ["雨".repeat(2001)]])
-    assert.ok((await app.fromYoutube(page, { kind: "split", texts })).error);
-  const named = await app.fromYoutube(page, { kind: "split", texts: ["雪乃丞が来た"], names: ["雪乃丞"] });
+    assert.ok((await app.fromPlayer(page, { kind: "split", texts })).error);
+  const named = await app.fromPlayer(page, { kind: "split", texts: ["雪乃丞が来た"], names: ["雪乃丞"] });
   assert.equal(named.lines[0][0].text, "雪乃丞");
   for (const names of ["雪", [1], ["雪".repeat(7)], Array(201).fill("雪乃")])
-    assert.ok((await app.fromYoutube(page, { kind: "split", texts: ["雨"], names })).error);
-  assert.ok((await app.fromYoutube("https://accounts.google.com/", { kind: "split", texts: ["雨"] })).error);
+    assert.ok((await app.fromPlayer(page, { kind: "split", texts: ["雨"], names })).error);
+  assert.ok((await app.fromPlayer("https://accounts.google.com/", { kind: "split", texts: ["雨"] })).error);
 });
 
 test("only the original YouTube video can undo a new card and the removal survives restart", async t => {
   const launch = fixture(t);
   const app = launch();
-  const { receipt } = await app.fromYoutube(page, message);
+  const { receipt } = await app.fromPlayer(page, message);
   const undo = { kind: "undoCreation", source: message.card.origin.source, receipt };
   const other = "https://www.youtube.com/watch?v=abcdef12345";
-  assert.ok((await app.fromYoutube(other, undo)).error);
-  assert.ok((await app.fromYoutube("https://accounts.google.com/", undo)).error);
-  assert.deepEqual(await app.fromYoutube(other, { ...undo, source: "youtube:abcdef12345" }), { removed: false });
+  assert.ok((await app.fromPlayer(other, undo)).error);
+  assert.ok((await app.fromPlayer("https://accounts.google.com/", undo)).error);
+  assert.deepEqual(await app.fromPlayer(other, { ...undo, source: "youtube:abcdef12345" }), { removed: false });
   assert.equal(app.updates(), 1);
-  assert.deepEqual(await app.fromYoutube(page, undo), { removed: true });
+  assert.deepEqual(await app.fromPlayer(page, undo), { removed: true });
   assert.equal(app.updates(), 2);
-  assert.deepEqual(await app.fromYoutube(page, undo), { removed: false });
+  assert.deepEqual(await app.fromPlayer(page, undo), { removed: false });
   const reopened = launch();
   assert.equal((await (await reopened.post("today")).json()).due, 0);
-  assert.equal((await reopened.fromYoutube(page, message)).added, true);
+  assert.equal((await reopened.fromPlayer(page, message)).added, true);
 });
 
 test("web and desktop share dictionary searches and repeated opens without creating cards", async t => {
@@ -302,7 +302,7 @@ test("network failures never report success or retry a write", async () => {
     fetch() { attempts++; throw new Error("Offline"); },
   }, assert.fail, assert.fail);
   const app = desktopService({ api, notify: assert.fail });
-  await assert.rejects(app.fromYoutube(page, message), /Offline/);
+  await assert.rejects(app.fromPlayer(page, message), /Offline/);
   assert.equal(attempts, 1);
 });
 
@@ -333,10 +333,10 @@ test("desktop and web translate automatically in opposite directions without gra
 });
 
 test("desktop subtitle vocabulary carries web exclusions and restoration", async t => {
-  const { webPost, fromYoutube } = fixture(t, { sample: true })();
+  const { webPost, fromPlayer } = fixture(t, { sample: true })();
   for (const choice of ["exclude","include",null]) {
     assert.ok((await webPost("words/choice",JSON.stringify({ id:"雨",choice }))).ok);
-    const { words } = await fromYoutube(page,{kind:"words"});
+    const { words } = await fromPlayer(page,{kind:"words"});
     assert.equal(words.find(w => w.word === "雨").choice ?? null,choice);
   }
 });
@@ -379,15 +379,15 @@ test("installed UI refreshes from the authenticated host as one compatible relea
 });
 
 test("YouTube and web marks change vocabulary without grading or creating cards", async t => {
-  const { webPost, fromYoutube, updates } = fixture(t, { sample: true })();
+  const { webPost, fromPlayer, updates } = fixture(t, { sample: true })();
   const data = async path => (await webPost(path)).json();
   const original = await data("today");
   const mark = { word: "マジか", reading: "", status: "KNOWN" };
   const send = { kind: "mark", mark, id };
-  assert.ok((await fromYoutube(page, { ...send, id:"wrong" })).error);
-  assert.ok((await fromYoutube("https://accounts.google.com/", send)).error);
+  assert.ok((await fromPlayer(page, { ...send, id:"wrong" })).error);
+  assert.ok((await fromPlayer("https://accounts.google.com/", send)).error);
   assert.equal(updates(), 0);
-  assert.ok((await fromYoutube(page, send)).marked);
+  assert.ok((await fromPlayer(page, send)).marked);
   assert.equal(updates(), 1);
   const read = async () => (await data("words")).filter(row => row.word === mark.word);
   assert.equal((await read())[0].status, "KNOWN");
@@ -395,7 +395,7 @@ test("YouTube and web marks change vocabulary without grading or creating cards"
     assert.ok((await webPost("words/choice",JSON.stringify({ ...mark, status }))).ok);
     const matches = await read();
     assert.equal(matches.length, 1);
-    const { words } = await fromYoutube(page,{kind:"words"});
+    const { words } = await fromPlayer(page,{kind:"words"});
     const result = words.find(w => w.word === mark.word);
     if (status === "IGNORED") assert.equal(result.choice, "exclude");
     else {
@@ -444,8 +444,23 @@ test("subtitle lines come from a complete reply, and the transcript is sent with
 test("a word on a YouTube video opens the dictionary, and no other page can open it", async () => {
   const sent = [];
   const app = desktopService({ api: assert.fail, notify: (...event) => sent.push(event) });
-  assert.deepEqual(await app.fromYoutube(page, { kind: "dictionary", text: "要約" }), { opened: true });
-  assert.ok((await app.fromYoutube("https://accounts.google.com/?v=" + id, { kind: "dictionary", text: "要約" })).error);
-  for (const text of ["", "あ".repeat(101), { word: "要約" }]) assert.ok((await app.fromYoutube(page, { kind: "dictionary", text })).error);
+  assert.deepEqual(await app.fromPlayer(page, { kind: "dictionary", text: "要約" }), { opened: true });
+  assert.ok((await app.fromPlayer("https://accounts.google.com/?v=" + id, { kind: "dictionary", text: "要約" })).error);
+  for (const text of ["", "あ".repeat(101), { word: "要約" }]) assert.ok((await app.fromPlayer(page, { kind: "dictionary", text })).error);
   assert.deepEqual(sent, [["dictionary", "要約"]]);
+});
+
+test("a Netflix line is saved as text and can be undone only from its title", async t => {
+  const app = fixture(t)();
+  const netflix = "https://www.netflix.com/watch/81234567";
+  const source = "netflix:81234567";
+  const card = { ...message.card, origin: { ...message.card.origin, source } };
+  assert.ok((await app.fromPlayer(netflix, { ...message, card })).error);
+  assert.ok((await app.fromPlayer(page, { kind: "save", card })).error);
+  const { added, receipt } = await app.fromPlayer(netflix, { kind: "save", card });
+  assert.equal(added, true);
+  const [saved] = (await (await app.post("cards")).json()).items;
+  assert.deepEqual([saved.source, saved.startMs, saved.audio], [source, 500, null]);
+  assert.ok((await app.fromPlayer("https://www.netflix.com/watch/81234568", { kind: "undoCreation", source, receipt })).error);
+  assert.deepEqual(await app.fromPlayer(netflix, { kind: "undoCreation", source, receipt }), { removed: true });
 });

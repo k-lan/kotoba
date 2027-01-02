@@ -1,15 +1,16 @@
 import type { MarkWord, SplitLines } from "../contracts.ts";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { youtubeLink, type ReportTime, type Save } from "../features/mining/index.ts";
+import { type ReportTime, type Save } from "../features/mining/index.ts";
 import type { annotator, applyMark, Marked } from "../features/vocabulary/index.ts";
 import { encode, type Reply, type Request, type SubtitleAction } from "./bridge.ts";
 import { changePanel, type Panel, type Command } from "./menu.ts";
 import { Overlay } from "./overlay.tsx";
+import type { Site } from "./site.ts";
 
 declare const OVERLAY_CSS: string;
 
-export function startYoutube(send: (message: Request) => Promise<Reply>, vocabulary: { annotator: typeof annotator; applyMark: typeof applyMark }) {
+export function startPlayer(site: Site, send: (message: Request) => Promise<Reply>, vocabulary: { annotator: typeof annotator; applyMark: typeof applyMark }) {
   async function request(message: Request) {
     const reply = await send(message);
     if ("error" in reply) throw new Error(reply.error);
@@ -45,15 +46,10 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     void send({ kind: "dictionary", text }).catch(() => undefined);
   }
 
-  async function captions(id: string) {
-    const reply = await request({ kind: "captions", id });
-    if (!("cues" in reply)) throw new Error("字幕を取得できません。");
-    return reply.cues;
-  }
+  const captions = (id: string) => site.captions(id, request);
 
   const save: Save = async ({ audio, image, ...card }) => {
-    if (!audio || !image) throw new Error("音声と画像が必要です。");
-    const reply = await request({ kind: "save", card, audio: await encode(audio), image: await encode(image) });
+    const reply = await request({ kind: "save", card, audio: audio && await encode(audio), image: image && await encode(image) });
     if (!("added" in reply)) throw new Error("保存できませんでした。");
     if (reply.added) refreshWords();
     return reply;
@@ -85,8 +81,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     shadow.adoptedStyleSheets = [sheet];
     player.append(host);
     const root = createRoot(shadow);
-    const active = () => host.isConnected && video.isConnected && id === youtubeLink(location.href)?.id &&
-      !player.matches(".ad-showing,.ad-interrupting");
+    const active = () => host.isConnected && video.isConnected && id === site.id() && !site.busy(player);
     const markWord: MarkWord = {
       preview(mark) {
         const words = client.getQueryData<Marked[]>(["words"]);
@@ -103,7 +98,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
       refresh: () => void client.invalidateQueries({ queryKey: ["words"] }),
     };
     async function undo(receipt: string) {
-      const reply = await request({ kind: "undoCreation", receipt, source: "youtube:" + id });
+      const reply = await request({ kind: "undoCreation", receipt, source: site.key + ":" + id });
       if (!("removed" in reply)) throw new Error("保存を取り消せませんでした。");
       if (reply.removed) refreshWords();
       return reply.removed;
@@ -116,7 +111,7 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
     };
     function render() {
       root.render(<QueryClientProvider client={client}>
-        <Overlay {...{ player, video, host, id, active, panel, command, connect, connectCommon, annotate: vocabulary.annotator, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, reportTime }} />
+        <Overlay {...{ site, player, video, host, id, active, panel, command, connect, connectCommon, annotate: vocabulary.annotator, split, refine, lookup, markWord, dictionary, captions, generate, save, undo, reportTime }} />
       </QueryClientProvider>);
     }
     render();
@@ -124,17 +119,18 @@ export function startYoutube(send: (message: Request) => Promise<Reply>, vocabul
   }
 
   function sync() {
-    const id = youtubeLink(location.href)?.id;
-    const player = document.getElementById("movie_player");
-    const video = player?.querySelector("video.html5-main-video");
+    const id = site.id();
+    const player = site.player();
+    const video = player?.querySelector("video");
     if (mounted && mounted.id === id && video === mounted.video && mounted.host.isConnected) return;
     mounted?.remove();
     panel = { ...panel, transcript: false };
-    mounted = id && player && video instanceof HTMLVideoElement ? mount(player, video, id) : undefined;
+    mounted = id && player && video ? mount(player, video, id) : undefined;
   }
 
   document.addEventListener("yt-navigate-finish", sync);
   document.addEventListener("loadedmetadata", sync, true);
+  document.addEventListener("playing", sync, true);
   sync();
   return { toggle: () => command("toggle") };
 }

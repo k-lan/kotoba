@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("kotoba", {
     if (ok) required = false;
     return ok;
   },
+  netflix: process.argv.includes("--netflix"),
   open: file => ipcRenderer.invoke("movie", webUtils.getPathForFile(file)),
   navigate: (action, value) => ipcRenderer.send("navigate", action, value),
   updates: {

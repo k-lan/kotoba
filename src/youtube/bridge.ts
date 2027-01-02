@@ -5,11 +5,11 @@ type Draft = Parameters<Save>[0];
 type Attachment = { type: string; data: string };
 type Word = { word: string; reading: string; status: string; choice?: "exclude" | "include" };
 export type SubtitleAction = "load" | "regroup" | "refresh" | "cancel" | "status" | "price";
-export type Request = { kind: "subtitles"; id: string; action: SubtitleAction; duration: number } | { kind: "split" | "refine"; texts: string[]; names: readonly string[] } | { kind: "mark"; id: string; mark: WordMark } | { kind: "lookup" | "dictionary"; text: string } | { kind: "undoCreation"; receipt: string; source: string } | { kind: "captions"; id: string } | { kind: "time"; id: string; activity: Parameters<ReportTime>[0]; ms: number } | { kind: "words" } | { kind: "common" } | {
+export type Request = { kind: "subtitles"; id: string; action: SubtitleAction; duration: number } | { kind: "split" | "refine"; texts: string[]; names: readonly string[] } | { kind: "mark"; id: string; mark: WordMark } | { kind: "lookup" | "dictionary"; text: string } | { kind: "undoCreation"; receipt: string; source: string } | { kind: "captions"; id: string; url?: string } | { kind: "time"; id: string; activity: Parameters<ReportTime>[0]; ms: number } | { kind: "words" } | { kind: "common" } | {
   kind: "save";
   card: Omit<Draft, "audio" | "image">;
-  audio: Attachment;
-  image: Attachment;
+  audio?: Attachment | undefined;
+  image?: Attachment | undefined;
 };
 export type Reply = { stage: string } | { load: string; refresh: string; regroup: string } | { lines: Token[][] } | { marked: true } | { timed: true } | { opened: true } | {entry: Entry | null} | { cues: Cue[]; localGrouping?: boolean } | { words: Word[] } | { common: string[] } | Awaited<ReturnType<Save>> | { removed: boolean } | { error: string };
 
@@ -30,5 +30,5 @@ export function decode({ type, data }: Attachment) {
 }
 
 export function attachments({ card, audio, image }: Extract<Request, { kind: "save" }>) {
-  return { ...card, audio: decode(audio), image: decode(image) };
+  return { ...card, ...(audio && { audio: decode(audio) }), ...(image && { image: decode(image) }) };
 }

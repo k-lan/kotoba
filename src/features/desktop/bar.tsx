@@ -7,9 +7,9 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
 import { SubtitlesIcon } from "@phosphor-icons/react/Subtitles";
 
-type Progress = { id: string; title: string; time: number };
+type Progress = { site?: "youtube" | "netflix"; id: string; title: string; time: number };
 type State = { progress?: Progress; visible: boolean; account: string; url: string; back: boolean; forward: boolean; loading: boolean };
-type Action = "open" | "study" | "youtube" | "resume" | "back" | "forward" | "reload" | "toggle" | "external";
+type Action = "open" | "study" | "show" | "youtube" | "netflix" | "resume" | "back" | "forward" | "reload" | "toggle" | "external";
 
 type Update = "none" | "available" | "preparing" | "ready" | "failed";
 
@@ -17,6 +17,7 @@ declare global {
   interface Desktop {
     login: () => Promise<boolean>;
     onLogin: (listener: () => void) => () => void;
+    netflix?: boolean;
     navigate: (action: Action, value?: string) => void;
     listen: (update: (state: State) => void) => () => void;
     updates?: { prepare: () => void; restart: () => void; listen: (update: (state: Update) => void) => () => void };
@@ -40,7 +41,10 @@ export function useYoutube(opened: () => void) {
     marker: window.kotoba && <div id="desktop" ref={listen} hidden={!page?.visible} />,
     progress: page?.progress,
     open(link?: string) {
-      window.kotoba?.navigate(link ? "open" : "youtube", link);
+      window.kotoba?.navigate(link ? "open" : "show", link);
+    },
+    visit(site: "youtube" | "netflix") {
+      window.kotoba?.navigate(site);
     },
     resume() {
       window.kotoba?.navigate("resume");
@@ -61,8 +65,10 @@ export function YoutubeAccount({ page }: { page: State }) {
 export function YoutubeTools({ page }: { page: State }) {
   const navigate = window.kotoba?.navigate;
   if (!navigate) return null;
-  const video = page.url && new URL(page.url).searchParams.has("v");
-  return <div role="group" aria-label="YouTube" className="flex h-11 items-center gap-1">
+  const { hostname, pathname, searchParams } = new URL(page.url || "https://www.youtube.com");
+  const netflix = hostname === "www.netflix.com";
+  const video = netflix ? pathname.startsWith("/watch/") : searchParams.has("v");
+  return <div role="group" aria-label={netflix ? "Netflix" : "YouTube"} className="flex h-11 items-center gap-1">
     <Button variant="ghost" size="icon" className="size-9" aria-label="戻る" disabled={!page.back} onClick={() => navigate("back")}><CaretLeftIcon size={18} /></Button>
     <Button variant="ghost" size="icon" className="size-9" aria-label="進む" disabled={!page.forward} onClick={() => navigate("forward")}><CaretRightIcon size={18} /></Button>
     <Button variant="ghost" size="icon" className="size-9" aria-label="更新" onClick={() => navigate("reload")}><ArrowClockwiseIcon size={18} /></Button>

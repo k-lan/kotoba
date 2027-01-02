@@ -10,13 +10,25 @@ import electron from "electron";
 import { createServer as createVite } from "vite";
 import { fileResponse } from "../desktop/media.mjs";
 import { answer } from "./http.mjs";
-import { sampleMedia } from "./media.mjs";
+import { sampleMedia, timedText } from "./media.mjs";
 import { sampleLibrary } from "./study.mjs";
 import { sampleUpdate } from "./update.mjs";
 
 const video = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Sample video</title>
 <body style="margin:0;background:#0f0f0f"><div id="movie_player" class="html5-video-player" style="position:relative;width:100vw;height:100vh">
 <video class="html5-main-video" src="/sample.mp4" style="width:100%;height:100%"></video></div>`;
+
+const netflix = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Netflix</title>
+<body style="margin:0;background:#000"><div data-uia="player" class="active" style="position:relative;width:100vw;height:100vh">
+<video src="/sample.mp4" style="width:100%;height:100%"></video><div data-uia="video-title"><h4>見本の番組</h4><span>第1話</span></div></div>
+<script>
+const video = document.querySelector("video");
+JSON.parse(JSON.stringify({ result: { movieId: 81234567, timedtexttracks: [{ language: "ja", rawTrackType: "closedcaptions",
+  ttDownloadables: { "imsc1.1": { urls: [{ url: "https://sample.nflxvideo.net/?o=1" }] } } }] } }));
+window.netflix = { appContext: { state: { playerApp: { getAPI: () => ({ videoPlayer: {
+  getAllPlayerSessionIds: () => ["watch-1"], getVideoPlayerBySessionId: () => ({ seek(ms) { video.currentTime = ms / 1000; } }),
+} }) } } } };
+</script>`;
 
 const { values, positionals: [kind = "app"] } = parseArgs({
   allowPositionals: true,
@@ -34,8 +46,9 @@ async function desktop() {
       if (await library.serve(req, res)) return;
       if (req.url === "/youtube/sample.mp4")
         return await answer(req, res, "http://localhost", async request => fileResponse(mp4, request));
-      const page = req.url.startsWith("/youtube/");
-      res.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" }).end(page ? video : "");
+      if (req.url === "/netflix.xml") return res.writeHead(200, { "Content-Type": "text/xml; charset=utf-8" }).end(timedText);
+      const page = /^\/youtube\/watch\/\d/.test(req.url) ? netflix : req.url.startsWith("/youtube/") ? video : "";
+      res.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" }).end(page);
     } catch (error) {
       console.error(error);
       res.writeHead(500).end();

@@ -14,7 +14,7 @@ export function clipOrigin(source: string, { start, end, frame }: Clip): CardOri
   };
 }
 
-type Capture = CardMedia & { origin?: CardOrigin };
+type Capture = Partial<CardMedia> & { origin?: CardOrigin };
 
 export type Source = {
   duration: number;

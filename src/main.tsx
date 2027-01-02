@@ -497,7 +497,7 @@ function Home() {
   </>;
   function start() {
     if (card?.due === 0) {
-      if (canMine) youtube.open();
+      if (canMine) youtube.visit("youtube");
       else refresh();
     } else {
       prepareAudio();
@@ -516,7 +516,7 @@ function Home() {
       {canMine ? (
         <Suspense fallback={<>{linksLoading}{lists}</>}>
           <Links
-            youtube={() => youtube.open()}
+            visit={youtube.visit}
             resume={youtube.resume}
             progress={youtube.progress}
             movie={movie}

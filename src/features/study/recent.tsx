@@ -4,6 +4,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { FilmStripIcon } from "@phosphor-icons/react/FilmStrip";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
+import { TelevisionSimpleIcon } from "@phosphor-icons/react/TelevisionSimple";
 import { YoutubeLogoIcon } from "@phosphor-icons/react/YoutubeLogo";
 import { api, clock, type CardPage, type SavedCard } from "../../contracts.ts";
 import { Button, Crossfade, smoothly } from "../../ui.tsx";
@@ -48,8 +49,9 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
       </div>
       <ul>
         {(expanded ? items : items.slice(0, 3)).map((card, i) => {
-          const youtube = card.source.startsWith("youtube:");
-          const Icon = youtube ? YoutubeLogoIcon : card.source === "mkv" ? FilmStripIcon : PencilSimpleIcon;
+          const [Icon, source] = card.source.startsWith("youtube:") ? [YoutubeLogoIcon, "YouTube"]
+            : card.source.startsWith("netflix:") ? [TelevisionSimpleIcon, "Netflix"]
+            : card.source === "mkv" ? [FilmStripIcon, "動画ファイル"] : [PencilSimpleIcon, "手入力"];
           const open = selected === card.id;
           return (
             <li key={card.id} style={{ viewTransitionName: "recent-" + i }}>
@@ -67,7 +69,7 @@ export default function RecentCards({ loading }: { loading: ReactNode }) {
                   {open ? <Japanese text={card.ja} /> : card.ja}
                 </span>
                 <span className="pointer-events-none relative hidden w-28 text-left text-sm sm:block">
-                  {youtube ? "YouTube" : card.source === "mkv" ? "動画ファイル" : "手入力"}
+                  {source}
                 </span>
                 <span className="pointer-events-none relative w-11 text-right text-sm tabular-nums">{stamp(card)}</span>
                 <span className="pointer-events-none relative">{open ? <CaretDownIcon /> : <CaretRightIcon />}</span>

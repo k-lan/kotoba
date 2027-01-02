@@ -20,7 +20,7 @@ test("a video's place survives a restart and opens at the same second", t => {
   assert.equal(watchProgress(path).current, undefined);
   assert.equal(watchProgress(path).save(page, message), true);
   const later = watchProgress(path);
-  assert.deepEqual(later.current, { id, title: "雨の日", time: 83.7 });
+  assert.deepEqual(later.current, { site: "youtube", id, title: "雨の日", time: 83.7 });
   assert.equal(later.link(""), page + "&t=83s");
   assert.equal(later.link("https://www.youtube.com/"), page + "&t=83s");
   assert.equal(later.link(page + "&t=5s"), undefined);
@@ -48,4 +48,14 @@ test("only the open YouTube video can save its place", t => {
   assert.equal(progress.current, undefined);
   writeFileSync(path, "broken");
   assert.equal(watchProgress(path).current, undefined);
+});
+
+test("a Netflix title keeps its place and older saved places still open on YouTube", t => {
+  const path = file(t);
+  writeFileSync(path, JSON.stringify(message));
+  assert.equal(watchProgress(path).link(""), page + "&t=83s");
+  const netflix = "https://www.netflix.com/watch/81234567";
+  assert.equal(watchProgress(path).save(netflix, { ...message, id: "81234567" }), true);
+  assert.equal(watchProgress(path).link(page), netflix + "?t=83");
+  assert.equal(watchProgress(path).save("https://www.netflix.com/browse", { ...message, id: "81234567" }), false);
 });
