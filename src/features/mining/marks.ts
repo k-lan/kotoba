@@ -1,4 +1,4 @@
-import { japaneseText, wordStates } from "../../contracts.ts";
+import { japaneseText, wordStates, type WordMark } from "../../contracts.ts";
 
 export const statusNames = { UNKNOWN: "未習得", DECK: "学習中", KNOWN: "習得済み", IGNORED: "無視" };
 
@@ -9,4 +9,10 @@ export function markShortcut(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctr
 
 export function markable(text: string) {
   return text.length <= 100 && japaneseText.test(text);
+}
+
+export function markedWord(status: WordMark["status"], pointed: string | undefined, coloured: readonly string[]) {
+  const [only, ...others] = new Set(coloured);
+  const word = pointed || (status === "KNOWN" && !others.length ? only : undefined);
+  return word && markable(word) ? word : undefined;
 }

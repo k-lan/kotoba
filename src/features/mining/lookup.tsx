@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { wordStates, type MarkWord, type WordMark } from "../../contracts.ts";
-import { markable, markShortcut, statusNames } from "./marks.ts";
+import { markable, markedWord, markShortcut, statusNames } from "./marks.ts";
 import { WordCard } from "../../words.tsx";
 import { IconButton } from "./captions.tsx";
 import type { Lookup } from "./dictionary.ts";
@@ -95,16 +95,20 @@ export function useMeaning<T>(lookup: Lookup, mark: MarkWord, openDictionary: (t
   });
   const change = update.variables;
   const failure = update.error?.message ?? "";
-  function shortcut(event: KeyboardEvent, container: HTMLElement) {
+  const held = useRef(false);
+  function shortcut(event: KeyboardEvent, container: HTMLElement, choosing = false) {
     const status = markShortcut(event);
     if (!status || event.defaultPrevented || event.composedPath().some(node =>
       node instanceof HTMLElement && (node.isContentEditable || node.matches("input, textarea, select, [role=textbox]")))) return false;
     const open = container.querySelector<HTMLElement>(".mining-meaning:popover-open");
-    const word = (open ? picked?.text : target(container.querySelector("[data-term]:hover")))?.trim();
-    if (!word || !markable(word)) return false;
+    const pointed = (open ? picked?.text : target(container.querySelector("[data-term]:hover")))?.trim();
+    const coloured = choosing ? [] : Array.from(container.querySelectorAll(".subtitle-line [data-unknown]"), node => target(node) ?? "");
+    const word = markedWord(status, pointed, coloured);
+    if (!event.repeat) held.current = !!word;
+    if (!held.current) return false;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!event.repeat) update.mutate({ word, reading: open?.dataset["reading"] ?? "", status });
+    if (word && !event.repeat) update.mutate({ word, reading: open?.dataset["reading"] ?? "", status });
     return true;
   }
   const state = !update.isError && change?.word === picked?.text ? change?.status : undefined;

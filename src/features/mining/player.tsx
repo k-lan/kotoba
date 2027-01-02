@@ -191,7 +191,7 @@ export function Player({ markWord, dictionary, find, file, external, annotate, s
     if (!container) return;
     if (document.querySelector("#editor, #dictionary") || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
       typing(event.target)) return;
-    if (meaning.shortcut(event, container)) return;
+    if (meaning.shortcut(event, container, busy)) return;
     const key = event.key.toLowerCase();
     const action = key === "m" ? "save" : shortcut({
       key: event.key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false,
