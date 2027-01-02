@@ -5,6 +5,7 @@ import { EditorDialog } from "./editor.tsx";
 import { Player } from "./player.tsx";
 import { saveTime, trackTime } from "./time.ts";
 import { subtitleFile, useOpening, type Movie } from "./opening.ts";
+import type { Find } from "./dictionary.ts";
 import type { Annotate, Save, UndoCreation } from "./model.ts";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
   left: (time: number) => void;
   markWord: MarkWord;
   dictionary: (term: string) => void;
+  find: Find;
   annotate: Annotate | undefined;
   split: SplitLines;
   refine: SplitLines;
@@ -21,7 +23,7 @@ interface Props {
   undo: UndoCreation;
 }
 
-export function Mining({ movie, play, leave, left, markWord, dictionary, annotate, split, refine, save, undo }: Props) {
+export function Mining({ movie, play, leave, left, markWord, dictionary, find, annotate, split, refine, save, undo }: Props) {
   const [external, setExternal] = useState(movie.subtitles);
   const { editing, busy, notice, report, mine, editor, chooser } = useCards(save, undo, EditorDialog);
   const { opening, open, choose, scope } = useOpening(play, report, (file) => setExternal(subtitleFile(file)));
@@ -60,6 +62,7 @@ export function Mining({ movie, play, leave, left, markWord, dictionary, annotat
           refine={refine}
           markWord={markWord}
           dictionary={dictionary}
+          find={find}
           busy={busy}
           leave={leave}
           left={left}

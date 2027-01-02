@@ -110,6 +110,30 @@ test("mining lookups resolve stems locally and return no guesses for missing ter
   assert.equal(await findEntry("constructor", load), null);
 });
 
+test("every whole phrase the splitter finds has a meaning in the pop-up", async () => {
+  const { findEntry } = await import("../src/features/mining/dictionary.ts");
+  const { findWord } = await import("../src/features/vocabulary/lexicon.ts");
+  const load = async () => ({ words: { "料理": ["りょうり", "cooking"] } });
+  const [, phrase] = await split("また何もなかったみたいに接してくれるのかな…");
+  assert.deepEqual(phrase, { text: "何もなかった", word: true, lemma: "何もない" });
+  assert.match((await findEntry(phrase.lemma, load, findWord)).meaning, /nothing/);
+  for (const term of ["その日", "ご覧の通り", "ギーク"]) assert.ok((await findEntry(term, load, findWord)).meaning, term);
+  assert.equal((await findEntry("料理", load, findWord)).meaning, "cooking");
+  assert.equal(await findEntry("澤村", load, findWord), null);
+});
+
+test("words clear from known parts stay quiet while idioms, names and unknown parts are coloured", async () => {
+  const { annotator } = await import("../src/features/vocabulary/annotate.ts");
+  const words = ["何", "誰", "子", "人", "普通", "魔法", "学校", "今", "一般", "市民", "手", "出す", "目", "見える", "見", "取り", "扱う", "奥", "脳", "みそ", "シナ", "リオ", "成"]
+    .map(word => ({ word, reading: "", status: "KNOWN" }));
+  const coloured = (text, known = words) => annotator(known)([{ text, word: true }])[0].unknown;
+  for (const text of ["何もない", "何を", "誰も", "あの子", "普通に", "魔法学校", "今まで", "一般市民", "三人"]) assert.equal(coloured(text), false, text);
+  for (const text of ["手を出す", "目に見える", "取り扱う", "奥の手", "脳みそ", "シナリオ", "成す", "魔法使い"]) assert.equal(coloured(text), true, text);
+  assert.equal(coloured("魔法学校", []), true);
+  assert.equal(coloured("何もない", [...words, { word: "何もない", reading: "", status: "UNKNOWN" }]), true);
+  assert.deepEqual(annotator(words)([{ text: "何もなかった", lemma: "何もない", word: true }])[0], { text: "何もなかった", lemma: "何もない", unknown: false });
+});
+
 test("caption noise and explicit exclusions stay quiet without hiding real vocabulary", async () => {
   const { annotator } = await import("../src/features/vocabulary/annotate.ts");
   const annotate = annotator([{ word:"雑音", reading:"", status:"UNKNOWN",choice:"exclude" }]);
@@ -137,12 +161,14 @@ test("conjugated forms use a dictionary verb for selection and knowledge without
   assert.equal((await segment("致、します"))[0].lemma,undefined);
 });
 
-test("phrases built only from known kana words stay quiet while unfamiliar ones are coloured", async () => {
+test("basic grammar and phrases built only from known kana words stay quiet while unfamiliar ones are coloured", async () => {
   const { annotator } = await import("../src/features/vocabulary/annotate.ts");
   const entry = word => ({ word, reading:"", status:"KNOWN" });
   const parts = await split("雨かもしれない");
   assert.equal(parts.map(part => part.text).join("/"),"雨/かもしれない");
-  assert.equal(annotator([entry("雨")])(parts)[1].unknown,true);
+  assert.equal(annotator([entry("雨")])(parts)[1].unknown,false);
+  assert.equal(annotator([])([{ text:"がさつく", word:true }])[0].unknown,true);
+  assert.equal(annotator([{ ...entry("かもしれない"), status:"UNKNOWN" }])(parts)[1].unknown,true);
   assert.equal(annotator(["雨", "かも", "し", "れ", "ない"].map(entry))(parts)[1].unknown,false);
 });
 

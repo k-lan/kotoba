@@ -460,6 +460,7 @@ function Watch({ movie }: { movie: Movie }) {
           refine={refineLines}
           markWord={markWord}
           dictionary={actions.dictionary}
+          find={findWord}
           save={save}
           undo={removeCreation}
         />

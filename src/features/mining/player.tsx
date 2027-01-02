@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState, type ComponentProps } from "rea
 import { useQuery } from "@tanstack/react-query";
 import { label, preferred, type LocalVideo } from "./local.ts";
 import { locate, recentClip, unknownWords, type Annotate, type Selection } from "./model.ts";
-import { lookupWord } from "./dictionary.ts";
+import { lookupWord, type Find } from "./dictionary.ts";
 import { useMeaning } from "./lookup.tsx";
 import { useWords } from "./split.ts";
 import { readSubtitles, synchronize } from "./subtitles.ts";
@@ -19,6 +19,7 @@ type Props = {
   external: { id: string; file: File } | undefined;
   markWord: MarkWord;
   dictionary: (term: string) => void;
+  find: Find;
   annotate: Annotate | undefined;
   split: SplitLines;
   refine: SplitLines;
@@ -34,9 +35,9 @@ function Control(props: ComponentProps<typeof IconButton>) {
   return <IconButton className="stage-button" {...props} />;
 }
 
-export function Player({ markWord, dictionary, file, external, annotate, split, refine, busy, choose, leave, left, report, mine }: Props) {
+export function Player({ markWord, dictionary, find, file, external, annotate, split, refine, busy, choose, leave, left, report, mine }: Props) {
   const { info } = file;
-  const meaning = useMeaning<number>(lookupWord, markWord, dictionary);
+  const meaning = useMeaning<number>(text => lookupWord(text, find), markWord, dictionary);
   const settings = useSubtitleSettings(meaning.clear);
   const [audio, selectAudio] = useState(() => preferred(info.audio, true));
   const [attachment, attach] = useState(external);

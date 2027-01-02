@@ -1,5 +1,5 @@
 import { japaneseText, segmenter, type ReadWord, type Token } from "../../contracts.ts";
-import { derivable } from "./derive.ts";
+import { derivable, obvious } from "./derive.ts";
 import { hidden, noise, soundCue, normalize, type Word } from "./data.ts";
 
 export function annotator(words: readonly Pick<Word, "word" | "reading" | "status" | "choice">[], common?: ReadonlySet<string>) {
@@ -34,6 +34,13 @@ export function annotator(words: readonly Pick<Word, "word" | "reading" | "statu
   function follows(text: string) {
     let result = plain.get(text);
     if (result === undefined) plain.set(text, result = !unknownTerms.has(normalize(text)) && derivable(text, knows));
+    return result;
+  }
+
+  const settled = new Map<string, boolean>();
+  function understood(text: string) {
+    let result = settled.get(text);
+    if (result === undefined) settled.set(text, result = obvious(text, knows));
     return result;
   }
 
@@ -73,6 +80,7 @@ export function annotator(words: readonly Pick<Word, "word" | "reading" | "statu
         }
       }
       if (unknown && !include.has(normalize(lemma ?? text)) && (quiet.has(start) || noise(text))) unknown = false;
+      if (unknown && ![text, lemma ?? text].some(value => unknownTerms.has(normalize(value))) && understood(lemma ?? text)) unknown = false;
       const rare = unknown && common && ![lemma ?? text, text].some(value => common.has(normalize(value)));
       const clear = unknown && (follows(text) || !!lemma && follows(lemma));
       result.push({ text, unknown, ...(lemma && { lemma }), ...(rare && { rare }), ...(clear && { plain: true }) });

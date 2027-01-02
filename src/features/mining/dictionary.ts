@@ -2,6 +2,7 @@ import { loadAsset } from "../../contracts.ts";
 import { queueLookups } from "../../lookup-queue.ts";
 export type Entry = { spelling: string; reading: string; meaning: string };
 export type Lookup = (text: string) => Promise<Entry | null>;
+export type Find = (text: string) => Promise<{ written: string; reading: string; meaning: string } | null>;
 type Page = { words: Record<string, [string, string]> };
 
 export function candidates(text: string) {
@@ -23,7 +24,7 @@ export function candidates(text: string) {
   return [...forms].filter(word => word[0] === text[0]);
 }
 
-export async function findEntry(text: string, load: (n: number) => Promise<Page>) {
+export async function findEntry(text: string, load: (n: number) => Promise<Page>, find?: Find): Promise<Entry | null> {
   if (!text || text.length > 100) return null;
   const { words } = await load(text.charCodeAt(0) % 128);
   for (const spelling of candidates(text)) {
@@ -31,7 +32,8 @@ export async function findEntry(text: string, load: (n: number) => Promise<Page>
     const pair = words[spelling];
     if (pair) return { spelling, reading: pair[0], meaning: pair[1] };
   }
-  return null;
+  const found = await find?.(text);
+  return found ? { spelling: found.written, reading: found.reading, meaning: found.meaning } : null;
 }
 
 const pages = new Map<number, Promise<Page>>();
@@ -54,8 +56,8 @@ export function miningLookup(text: string, entry: Entry | null, source: string) 
   };
 }
 
-export async function lookupWord(text: string) {
-  const entry = await findEntry(text, load);
+export async function lookupWord(text: string, find: Find) {
+  const entry = await findEntry(text, load, find);
   if (text.length <= 100) {
     void queueLookups([miningLookup(text, entry, "mine")]).catch(() => undefined);
   }
