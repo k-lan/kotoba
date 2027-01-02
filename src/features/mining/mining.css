@@ -289,6 +289,7 @@
 .clip-actions { display: flex; gap: 6px; margin: 6px 0 12px; }
 #cardForm .clip-actions button { min-width: 0; padding: 5px 10px; background: transparent; color: var(--oak); font-size: 13px; }
 #clipPreview { display: flex; align-items: center; gap: 12px; min-height: 108px; margin: 16px 0 8px; }
+#clipPreview:empty { display: none; }
 #framePreview { width: 40%; aspect-ratio: 16/9; border-radius: 10px; background: #000; object-fit: contain; }
 #framePreview:not([src]) { visibility: hidden; }
 #audioPreview { flex: 1; min-width: 0; }
