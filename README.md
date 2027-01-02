@@ -103,7 +103,9 @@ On `main` the workflow also uploads to TestFlight once these exist in the reposi
 - Variables `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_ISSUER_ID`
 - Secret `APPLE_API_KEY`: the contents of an App Store Connect team key (`.p8`) with the Admin role, which lets Apple manage the signing certificate
 
-The app record in App Store Connect uses the bundle ID `com.fluffest.kotoba`. A build expires after 90 days.
+The archive is unsigned and Apple signs it during the upload. Signing the archive too would need a registered iPhone and create a new development certificate on every run. An unsigned archive carries no entitlements, so adding a capability such as push notifications means changing this step.
+
+The app record in App Store Connect uses the bundle ID `com.fluffest.kotoba`. A build expires after 90 days, so the workflow also runs on the first of each month. GitHub turns that schedule off after 60 days without activity in the repository. Turn it back on from the workflow's page under Actions.
 
 ## Word marks, duplicates and undo
 
