@@ -9,6 +9,7 @@ The Mac app opens YouTube with its own subtitles and saves lines as cards.
 - `yt-save` records the line and saves a card.
 - `yt-undo` removes the saved card.
 - `yt-mark` changes a word's color and state with `1` to `4`.
+- `yt-clear` leaves words made of known parts uncolored and gives every dictionary phrase a meaning.
 - `yt-rare` colors unknown words oak instead of green when they are not common.
 - `yt-time` adds playing and mining time to 統計.
 - `yt-keep` keeps the Japanese captions of every video opened.
@@ -36,6 +37,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Undo.** `press Mod+z --view youtube`. About a second later, `cards` no longer lists it.
 - **Mark.** In a session opened with `--slow`, `hover` a green word in the line and `press 3`. `shot` straight away shows it white, before the three-second save ends, and another ten seconds later still does. `press 1` turns it green again at once.
 - **Dictionary.** Click a word, then `click "友達を辞書で調べる" --view youtube`. YouTube hides and 辞書 opens on the word in the main view. Closing it with `press Escape` brings back the same video, still paused.
+- **Clear words.** `seek 23.5 --view youtube`, then click 何もなかった: it has no color and the pop-up says "there is nothing", not 該当なし. 手を出す is colored.
 - **Rare words.** `seek 16.5 --view youtube`, then `shot`: 文字起こし is oak and 内容 is green, in the line and in the transcript.
 - **Time.** Play the video for over 70 seconds, looping it with `seek 0 --view youtube` if it ends. `seek` pauses the video and Space doesn't play the stand-in, so resume with `eval "document.querySelector('video').play()" --view youtube`. Then `eval "fetch('/api/stats',{method:'POST'}).then(r=>r.json()).then(d=>d.at(-1))"` in the main view shows `watching` near 60000. Pause, click a word, leave it open for a few seconds and wait for the next minute: `mining` rises. Paused with nothing open adds nothing.
 - **Edit.** `press e --view youtube` opens the editor. `tap 30,300 --view youtube`, in the gray area, closes it and the video stays paused.

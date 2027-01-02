@@ -6,6 +6,7 @@ import { studyTime } from "../../src/features/mining/time.ts";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { createSplitter } from "../../src/features/vocabulary/split.ts";
+import { findWord } from "../../src/features/vocabulary/lexicon.ts";
 import { commonTerms } from "../../src/features/vocabulary/common.ts";
 import { createRefiner } from "../../src/features/vocabulary/doubts.ts";
 import { captionLibrary } from "./captions.mjs";
@@ -81,7 +82,7 @@ export function desktopService({ root, ui, api: forward, temp, media, notify, sp
     if (subtitles && id && message?.kind === "subtitles" && message.id === id && new URL(url).pathname === "/watch")
       return subtitles.request(message);
     if (message?.kind === "lookup" && typeof message.text === "string") {
-      const entry = await findEntry(message.text, n => dictionary("dict/" + n));
+      const entry = await findEntry(message.text, n => dictionary("dict/" + n), findWord);
       if (message.text.length <= 100)
         void post(api.events, [miningLookup(message.text, entry, "youtube:" + id)]).catch(() => undefined);
       return { entry };
