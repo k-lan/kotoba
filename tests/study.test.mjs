@@ -196,6 +196,17 @@ test("mining numbers leave modified shortcuts and composition alone", async () =
   assert.equal(markable("♪"), false);
 });
 
+test("3 marks the only coloured word when no word is pointed at", async () => {
+  const { markedWord } = await import("../src/features/mining/marks.ts");
+  assert.equal(markedWord("KNOWN", undefined, ["友達"]), "友達");
+  assert.equal(markedWord("KNOWN", undefined, ["友達", "友達"]), "友達");
+  assert.equal(markedWord("KNOWN", undefined, ["友達", "駅"]), undefined);
+  assert.equal(markedWord("KNOWN", undefined, []), undefined);
+  assert.equal(markedWord("KNOWN", "駅", ["友達"]), "駅");
+  assert.equal(markedWord("KNOWN", "。", ["友達"]), undefined);
+  for (const status of ["UNKNOWN", "DECK", "IGNORED"]) assert.equal(markedWord(status, undefined, ["友達"]), undefined);
+});
+
 test("the six listening bars follow frequency bands from low to high and stay flat in silence", async () => {
   const { spectrum } = await import("../src/features/flashcards/wave.ts");
   const rate = 24000;

@@ -36,6 +36,7 @@ Preconditions: `open app`. Without `--live`, every YouTube address shows the sam
 - **Meaning.** Click a word in the line, then `press q --view youtube`. The new card in `cards` has the word as target and its reading and English meaning as definition.
 - **Undo.** `press Mod+z --view youtube`. About a second later, `cards` no longer lists it.
 - **Mark.** In a session opened with `--slow`, `hover` a green word in the line and `press 3`. `shot` straight away shows it white, before the three-second save ends, and another ten seconds later still does. `press 1` turns it green again at once.
+- **Mark the only one.** With no word under the pointer, `seek` to a line with one coloured word and `press 3`: the 習得済み message names it, its color goes and the video stays at the same time. Hovering it and `press 1` brings the color back.
 - **Dictionary.** Click a word, then `click "友達を辞書で調べる" --view youtube`. YouTube hides and 辞書 opens on the word in the main view. Closing it with `press Escape` brings back the same video, still paused.
 - **Phrases.** `seek 23.5 --view youtube`, then click 何もなかった: the pop-up says "there is nothing", not 該当なし.
 - **Rare words.** `seek 16.5 --view youtube`, then `shot`: 文字起こし is oak and 内容 is green, in the line and in the transcript.
