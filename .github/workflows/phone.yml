@@ -17,6 +17,8 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
+  schedule:
+    - cron: "0 15 1 * *"
 permissions:
   contents: read
 concurrency:
@@ -50,8 +52,8 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet
       - name: Build the release version for a real phone
         run: |
-          xcodebuild build -project ios/Kotoba.xcodeproj -scheme Kotoba -configuration Release -destination generic/platform=iOS \
-            -derivedDataPath "$RUNNER_TEMP/release" CODE_SIGNING_ALLOWED=NO -quiet
+          xcodebuild archive -project ios/Kotoba.xcodeproj -scheme Kotoba -destination generic/platform=iOS \
+            -archivePath "$RUNNER_TEMP/Kotoba.xcarchive" CODE_SIGNING_ALLOWED=NO -quiet
       - name: Test
         timeout-minutes: 20
         run: |
@@ -92,9 +94,9 @@ jobs:
           key="$RUNNER_TEMP/key.p8"
           trap 'rm -f "$key"' EXIT
           (umask 077 && printf '%s' "$KEY" > "$key")
-          sign=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           xcodebuild archive -project ios/Kotoba.xcodeproj -scheme Kotoba -destination generic/platform=iOS \
-            -archivePath "$RUNNER_TEMP/Kotoba.xcarchive" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${sign[@]}" -quiet
+            -archivePath "$RUNNER_TEMP/Kotoba.xcarchive" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO -quiet
+          sign=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           cp ios/ExportOptions.plist "$RUNNER_TEMP/options.plist"
           plutil -insert teamID -string "$TEAM" "$RUNNER_TEMP/options.plist"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Kotoba.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/options.plist" \
